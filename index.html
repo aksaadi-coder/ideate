@@ -271,7 +271,13 @@ body.v3d #viewSeg{display:flex}
 #elevTag.open{display:flex}
 #elevTag .sb2{width:32px;height:32px;border-radius:9px;font-size:18px}
 </style>
-<div id="viewsPop" class="panel chrome"></div><div id="vcube" class="chrome"></div>
+<div id="viewsPop" class="panel chrome"></div><div id="fdim"></div>
+<style>
+#fdim{position:fixed;display:none;padding:6px 10px;border-radius:10px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none;z-index:9;white-space:nowrap}
+#fdim.open{display:block}
+#hp .ftool{padding:2px}#hp .ftool button{width:40px;height:36px;padding:0;font-size:17px}
+#hp .pill.dark{background:var(--ink);color:var(--onInk)}
+</style><div id="vcube" class="chrome"></div>
 <style>
 :root{--panelSolid:#FFFFFF}:root.dark{--panelSolid:#2A2A2E}
 body.v3d #viewSeg{display:none!important}
@@ -1350,7 +1356,7 @@ function clearSel() { smoothSess = null; if (!sel) return; commitMove(); sel = n
 /* ---------- Undo ---------- */
 function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 function applyEntry(e, key) {
-  if (e.blk) { P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (v3d) { build3D(); refreshPill(); renderStack(); } renderAreas(); return; }
+  if (e.blk) { faceEd = null; fdraw = null; P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (v3d) { build3D(); refreshPill(); renderStack(); } renderAreas(); return; }
   for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); }
   if (e.blocks) { P.blocks = e.blocks[key].slice(); renderAreas(); }
   if (v3d) build3D();
@@ -1780,7 +1786,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.8 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.6 web · stage 2b, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -1851,6 +1857,14 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'blkToSheet': { $('#bsPop').classList.remove('open'); moveBlockToSheet(blkSel, v); break; }
+    case 'fTool': if (faceEd) { faceEd.tool = v; toast(v === 'line' ? 'Draw a line across the face to split it' : 'Draw a rectangle on the face'); refreshPill(); } break;
+    case 'fDone': commitFace(); break;
+    case 'fThrough': if (faceEd) {
+      if (faceEd.sel === -2) { toast('Tap one side of the line first'); break; }
+      const b = blocks().find(k => k.id === faceEd.id), pl = faceEd.plane, base = baseOf(b); let lo = 0;
+      for (const q of b.pts) for (const z of [base, base + b.h]) lo = Math.min(lo, V3.dot(V3.sub([q[0] / PXM, q[1] / PXM, z], pl.o), pl.N));
+      if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(lo - 0.5); refreshPill(); toast('Cut right through');
+    } break;
     case 'floorDone': floorSel = null; refreshPill(); build3D(); break;
     case 'stkClose': stkOpen = false; renderStack(); refreshPill(); break;
     case 'stkAdd': editStack(st => { const t = st.length - 1, top = st[t]; const plant = top && /plant/i.test(top.name || '') ; const g = { name: 'Floors', h: P.tf, n: 1, use: '' }; if (plant) st.splice(t, 0, g); else st.push(g); return st; }); break;
@@ -1972,7 +1986,7 @@ function renderAll() { renderTL(); renderTop(); renderRail(); renderPanel(); ren
 let floorSel = null, stkOpen = false, faceSel = null, v3d = false, T = null, blkSel = null, areasOpen = true, threeLoading = null;
 const BLOCK = { light: { bg: 0xF6F4EF, face: 0xFFFFFF, sel: 0xE8E5DD, edge: 0x2A2A2D, floor: 0x9A978F, cand: 0x1D1D1F }, dark: { bg: 0x17171A, face: 0xD8D6D0, sel: 0xBDBAB2, edge: 0x0E0E10, floor: 0x6E6C67, cand: 0xECEAE5 } };
 const pal3 = () => dark ? BLOCK.dark : BLOCK.light;
-const SEL_TINT = 0xE3A23B; // warm amber, used only to show what is selected in 3D
+const SEL_TINT = 0xF26B1D; // orange, used only to show what is selected in 3D
 const blocks = () => (P.blocks = P.blocks || []);
 const sheetOf = b => P.sheets.find(s => s.id === b.sheet);
 const baseOf = b => { const s = sheetOf(b); return s ? s.height : 0; };
@@ -2146,13 +2160,14 @@ function build3D() {
   for (const b of blocks()) {
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
     const base = baseOf(b), sel = blkSel === b.id;
-    const geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts), { depth: Math.max(0.05, b.h), bevelEnabled: false });
-    geo.rotateX(-Math.PI / 2);
+    const sol = hasOps(b) ? solidOf(b) : null; if (hasOps(b) && !MF) ensureManifold();
+    let geo; if (sol) geo = solidGeometry(THREE, sol); else { geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts), { depth: Math.max(0.05, b.h), bevelEnabled: false }); geo.rotateX(-Math.PI / 2); }
+    const yb = sol ? 0 : base;
     const m = new THREE.Mesh(geo, T.lineStyle ? new THREE.MeshBasicMaterial({ color: sel ? pc.sel : (dark ? 0x2A2A2C : 0xFFFFFF), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : new THREE.MeshLambertMaterial({ color: sel ? pc.sel : pc.face }));
-    m.position.y = base; m.castShadow = !T.lineStyle; m.receiveShadow = !T.lineStyle; m.userData = { kind: 'block', id: b.id };
+    m.position.y = yb; m.castShadow = !T.lineStyle; m.receiveShadow = !T.lineStyle; m.userData = { kind: 'block', id: b.id };
     gBlocks.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: T.lineStyle ? (dark ? 0xECEAE5 : 0x1D1D1F) : pc.edge, transparent: true, opacity: T.lineStyle || sel ? 0.95 : 0.7 }));
-    e.position.y = base; gBlocks.add(e);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: sel && sol && !(faceEd && faceEd.id === b.id) ? SEL_TINT : T.lineStyle ? (dark ? 0xECEAE5 : 0x1D1D1F) : pc.edge, transparent: true, opacity: T.lineStyle || sel ? 0.95 : 0.7 }));
+    e.position.y = yb; gBlocks.add(e);
     if (sel && floorSel && floorSel.id === b.id) {
       // A picked floor: its band takes the selection tint.
       const fl = expandStack(stackOf(b)); let y0 = 0; for (let i = 0; i < floorSel.i && i < fl.length; i++) y0 += fl[i].h;
@@ -2163,14 +2178,17 @@ function build3D() {
       band.position.y = base + y0; gBlocks.add(band);
       const be = new THREE.LineSegments(new THREE.EdgesGeometry(bg, 25), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }));
       be.position.y = base + y0; gBlocks.add(be);
-    } else if (sel) {
+    } else if (sel && !sol && !(faceEd && faceEd.id === b.id)) {
       // Selected: the top surface takes the selection tint and a firm outline.
       const tg = new THREE.ShapeGeometry(shapeOf(THREE, b.pts)); tg.rotateX(-Math.PI / 2);
       const top = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       top.position.y = base + b.h + 0.01; gBlocks.add(top);
       gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(b.pts.map(q => toV(THREE, q[0], q[1], base + b.h + 0.02))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })));
     }
-    if (showFloors) {
+    if (showFloors && sol) {
+      // Floor lines follow the carved shape: a slice through the solid at each floor.
+      for (const lv of levelsOf(b, b.h)) { const cs = sol.slice(base + lv); for (const l of cs.toPolygons()) { const pts = l.map(q => new THREE.Vector3(q[0], base + lv, q[1])); gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: pc.floor, transparent: true, opacity: 0.55 }))); } cs.delete(); }
+    } else if (showFloors) {
       const n = floorsOf(b), cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
       for (const lv of levelsOf(b, b.h)) {
         const y = base + lv;
@@ -2180,6 +2198,7 @@ function build3D() {
       }
     }
   }
+  drawFaceOverlay(THREE, gBlocks, dark);
   // Sketches lie on their sheet's level; closed shapes get a faint fill you can tap.
   const used = new Set(blocks().map(b => b.src));
   for (const sh of P.sheets) {
@@ -2282,13 +2301,14 @@ function pick(x, y) {
   const { THREE, raycaster } = T;
   raycaster.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
   const hits = raycaster.intersectObjects([...T.gBlocks.children.filter(o => o.userData.kind === 'block'), ...T.gCand.children], false);
-  return hits.length ? Object.assign({ point: hits[0].point }, hits[0].object.userData) : null;
+  return hits.length ? Object.assign({ point: hits[0].point, raw: hits[0] }, hits[0].object.userData) : null;
 }
 
 /* Gestures in 3D: one finger or the Pencil turns the model, two fingers move and zoom, a tap picks. */
 let g3 = null;
 function d3Down(e) {
   e.preventDefault();
+  if (faceEd && faceDown(e)) return;
   T.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, type: e.pointerType });
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   if (!g3) g3 = { t0: performance.now(), max: 0, moved: 0, cam0: Object.assign({}, T.cam) };
@@ -2299,6 +2319,7 @@ function snap3() {
   return { mx, my, n: p.length, d: p.length > 1 ? D(p[0].x - p[1].x, p[0].y - p[1].y) : 0 };
 }
 addEventListener('pointermove', e => {
+  if (fdraw && faceMove(e)) return;
   if (!T || !T.pointers.has(e.pointerId) || !g3) return;
   const q = T.pointers.get(e.pointerId); q.x = e.clientX; q.y = e.clientY;
   for (const t of T.pointers.values()) g3.moved = Math.max(g3.moved, D(t.x - t.x0, t.y - t.y0));
@@ -2320,6 +2341,7 @@ addEventListener('pointermove', e => {
   render3D();
 });
 function d3Up(e) {
+  if (fdraw && faceUp(e)) return;
   if (!T || !T.pointers.has(e.pointerId)) return;
   const last = T.pointers.size === 1, q = T.pointers.get(e.pointerId);
   if (last && g3) {
@@ -2334,9 +2356,16 @@ addEventListener('pointerup', d3Up); addEventListener('pointercancel', d3Up);
 function tap3(x, y) {
   if (panel || popOpen()) { closePops(); return; }
   const hit = pick(x, y);
+  if (faceEd) {
+    // Tapping off the face finishes the edit; another face of the same block starts on that one.
+    if (faceEd.d && faceEd.before) commitFace(); else exitFace();
+    if (hit && hit.kind === 'block' && hit.id === blkSel && hit.raw) { enterFace(blocks().find(k => k.id === hit.id), hit.raw.object, hit.raw); return; }
+    if (!hit) return;
+  }
   if (hit && hit.kind === 'block') {
     faceSel = null;
     const b = blocks().find(k => k.id === hit.id), y = hit.point ? hit.point.y - baseOf(b) : b.h;
+    if (blkSel === hit.id && hit.raw) { enterFace(b, hit.raw.object, hit.raw); return; }
     if (blkSel === hit.id && y < b.h - 0.08) {
       // Tap again on a side: pick the floor there.
       const fl = expandStack(stackOf(b)); let acc = 0, idx = fl.length - 1;
@@ -2360,7 +2389,16 @@ function recordBlocks(before) { H.push({ blk: true, before, after: blocks().slic
 
 /* Height pill: drag the arrows up or down, type a height, or step a floor at a time. */
 function placePill() {
-  const el = $('#hp'); const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
+  const el = $('#hp');
+  if (faceEd && v3d) {
+    const prof = faceProfile(), pl = faceEd.plane; let cu = 0, cv = 0, n = 0, mv = -Infinity; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; mv = Math.max(mv, q[1]); })); cu /= n; cv /= n;
+    const top = project3(toThree(T.THREE, planeToWorld(pl, cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
+    if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
+    const w = el.offsetWidth || 400;
+    el.style.left = clamp(top[0] - w / 2, 12, innerWidth - w - 12) + 'px';
+    el.style.top = clamp(top[1] - (el.offsetHeight || 54) - 26, 70, innerHeight - (el.offsetHeight || 54) - 12) + 'px';
+    return;
+  } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
@@ -2705,6 +2743,273 @@ function viewThumb() {
   try { const cam = placeCamera(); T.r.render(T.scene, cam); const k = document.createElement('canvas'), w = 240, h = Math.round(240 * innerHeight / innerWidth); k.width = w; k.height = h; k.getContext('2d').drawImage(T.c, 0, 0, w, h); return k.toDataURL('image/jpeg', 0.7); } catch (e) { return null; }
 }
 
+/* ---------- Drawing on faces, push and pull (solid modelling with Manifold) ----------
+   A block can carry edits: each is a shape drawn on one of its faces, pulled out (adds) or pushed in (carves).
+   Coordinates here are plan metres with z up: x right, y down the sheet, z height. */
+let MF = null, mfLoading = null;
+function ensureManifold() {
+  if (MF) return Promise.resolve(MF);
+  if (!mfLoading) mfLoading = import(new URL('manifold.js', location.href).href).then(m => m.default()).then(M => { M.setup(); MF = M; if (v3d) { build3D(); renderAreas(); } return M; }).catch(e => { mfLoading = null; toast("The modelling engine couldn't load. Check your connection and try again"); throw e; });
+  return mfLoading;
+}
+const V3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+const toPlan = v => [v.x, v.z, v.y];                 // three.js world -> plan metres
+const toThree = (THREE, p) => new THREE.Vector3(p[0], p[2], p[1]);
+// A face's own axes: U along it, V up it (or along plan y on a roof), N out of it. Right-handed, so extrusions stay solid.
+function faceAxes(n) {
+  n = V3.norm(n);
+  const U = Math.abs(n[2]) > 0.99 ? [1, 0, 0] : V3.norm(V3.cross([0, 0, 1], n));
+  return { U, V: V3.cross(n, U), N: n };
+}
+const hasOps = b => !!(b && b.ops && b.ops.length);
+// The world origin of an edit: stored against the block's base, or its top for edits on the roof, so they follow when the height changes.
+function opOrigin(b, op) { const base = baseOf(b); return [op.o[0], op.o[1], op.o[2] + (op.top ? base + b.h : base)]; }
+const solidCache = new Map();
+function solidOf(b) {
+  if (!MF || !hasOps(b)) return null;
+  const key = JSON.stringify([b.pts, b.h, baseOf(b), b.ops]);
+  const hit = solidCache.get(b.id); if (hit && hit.key === key) return hit.solid;
+  const { Manifold, CrossSection } = MF, base = baseOf(b);
+  let s = CrossSection.ofPolygons([b.pts.map(q => [q[0] / PXM, q[1] / PXM])], 'NonZero').extrude(Math.max(0.05, b.h)).translate([0, 0, base]);
+  for (const op of b.ops) {
+    if (!op.d || Math.abs(op.d) < 0.01) continue;
+    const { U, V, N } = op, o = opOrigin(b, op), out = op.d > 0, start = out ? -0.02 : op.d, len = Math.abs(op.d) + 0.02;
+    const O = V3.add(o, V3.mul(N, start));
+    let pr = CrossSection.ofPolygons(op.poly, 'EvenOdd').extrude(len).transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]);
+    const ns = out ? s.add(pr) : s.subtract(pr); s.delete(); pr.delete(); s = ns;
+  }
+  if (hit && hit.solid) hit.solid.delete();
+  solidCache.set(b.id, { key, solid: s });
+  return s;
+}
+function solidGeometry(THREE, s) {
+  const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, pos = new Float32Array(tv.length * 3);
+  // Plan (x, y, z up) to three.js (x, y up, z): a mirror, so each triangle is written in reverse to keep it facing out.
+  for (let t = 0; t < tv.length; t += 3) for (let k = 0; k < 3; k++) { const vi = tv[t + (k === 0 ? 0 : k === 1 ? 2 : 1)] * np, o = (t + k) * 3; pos[o] = vp[vi]; pos[o + 1] = vp[vi + 2]; pos[o + 2] = vp[vi + 1]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+// Floor areas from slices through the solid, so carving and adding count.
+function floorAreas(b) {
+  const fl = expandStack(stackOf(b)), s = solidOf(b);
+  if (!s) { const a = polyAreaM2(b.pts); return fl.map(() => a); }
+  const base = baseOf(b); let y = 0;
+  return fl.map(f => { const cs = s.slice(base + y + 0.05); const a = cs.area(); cs.delete(); y += f.h; return a; });
+}
+const gfaOf = b => floorAreas(b).reduce((a, x) => a + x, 0);
+
+/* Face editing state. */
+let faceEd = null;   // { id, plane: {o, U, V, N}, loops: [[u,v]...], tool, regions: [{poly, rect}], lines: [[a,b]], sel, dragD, op }
+// Collect the flat face under a hit: every triangle in the same plane, joined to the one hit, and the outline around them.
+function faceFromHit(mesh, hit) {
+  const g = mesh.geometry, pos = g.attributes.position, mw = mesh.matrixWorld, THREE = T.THREE;
+  const P3 = i => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mw);
+  const nTri = (g.index ? g.index.count : pos.count) / 3, idx = i => g.index ? g.index.getX(i) : i;
+  const tris = [];
+  for (let t = 0; t < nTri; t++) { const a = P3(idx(t * 3)), b = P3(idx(t * 3 + 1)), c = P3(idx(t * 3 + 2)); tris.push([a, b, c]); }
+  const nh = hit.face.normal.clone().transformDirection(mw).normalize(), d0 = nh.dot(hit.point);
+  const key = v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3);
+  const inPlane = tris.map(([a, b, c]) => { const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)); if (n.lengthSq() < 1e-12) return false; n.normalize(); return n.dot(nh) > 0.999 && Math.abs(nh.dot(a) - d0) < 0.01; });
+  // Join triangles that share a corner, starting from the one hit.
+  const start = tris.findIndex((tr, i) => inPlane[i] && pointInTri(hit.point, tr));
+  const keep = new Set(); const stack = [start >= 0 ? start : tris.findIndex((t, i) => inPlane[i])];
+  const vt = new Map(); tris.forEach((tr, i) => { if (!inPlane[i]) return; tr.forEach(v => { const k = key(v); if (!vt.has(k)) vt.set(k, []); vt.get(k).push(i); }); });
+  while (stack.length) { const i = stack.pop(); if (i < 0 || keep.has(i)) continue; keep.add(i); tris[i].forEach(v => vt.get(key(v)).forEach(j => { if (!keep.has(j)) stack.push(j); })); }
+  // Outline: edges used by one kept triangle only.
+  const ec = new Map(); for (const i of keep) { const tr = tris[i]; for (let k = 0; k < 3; k++) { const a = key(tr[k]), b = key(tr[(k + 1) % 3]), e = a < b ? a + '|' + b : b + '|' + a; ec.set(e, (ec.get(e) || 0) + 1); } }
+  const N = toPlan(nh), ax = faceAxes(N), O = toPlan(hit.point), pts = new Map();
+  for (const i of keep) tris[i].forEach(v => pts.set(key(v), toPlan(v)));
+  const uv = p => { const r = V3.sub(p, O); return [V3.dot(r, ax.U), V3.dot(r, ax.V)]; };
+  const adj = new Map(); for (const [e, c] of ec) if (c === 1) { const [a, b] = e.split('|'); (adj.get(a) || adj.set(a, []).get(a)).push(b); (adj.get(b) || adj.set(b, []).get(b)).push(a); }
+  const loops = [], seen = new Set();
+  for (const s of adj.keys()) { if (seen.has(s)) continue; const loop = []; let cur = s, prev = null; while (cur && !seen.has(cur)) { seen.add(cur); loop.push(uv(pts.get(cur))); const nx = (adj.get(cur) || []).find(x => x !== prev && !seen.has(x)); prev = cur; cur = nx; } if (loop.length > 2) loops.push(simplifyLoop(loop)); }
+  // Put the face's origin on its lower-left corner so the drawing grid lines up with its edges.
+  let mu = Infinity, mv = Infinity; loops.forEach(l => l.forEach(q => { mu = Math.min(mu, q[0]); mv = Math.min(mv, q[1]); }));
+  const o = V3.add(O, V3.add(V3.mul(ax.U, mu), V3.mul(ax.V, mv)));
+  return { plane: { o, U: ax.U, V: ax.V, N: ax.N }, loops: loops.map(l => l.map(q => [q[0] - mu, q[1] - mv])) };
+}
+function pointInTri(p, [a, b, c]) {
+  const v0 = c.clone().sub(a), v1 = b.clone().sub(a), v2 = p.clone().sub(a);
+  const d00 = v0.dot(v0), d01 = v0.dot(v1), d02 = v0.dot(v2), d11 = v1.dot(v1), d12 = v1.dot(v2), inv = 1 / (d00 * d11 - d01 * d01 || 1);
+  const u = (d11 * d02 - d01 * d12) * inv, v = (d00 * d12 - d01 * d02) * inv; return u >= -1e-3 && v >= -1e-3 && u + v <= 1.001;
+}
+function simplifyLoop(l) { const out = []; for (let i = 0; i < l.length; i++) { const a = l[(i - 1 + l.length) % l.length], b = l[i], c = l[(i + 1) % l.length]; const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) > 1e-4) out.push(b); } return out.length > 2 ? out : l; }
+const faceArea = loops => { const cs = MF.CrossSection.ofPolygons(loops, 'EvenOdd'); const a = cs.area(); cs.delete(); return a; };
+function planeToWorld(pl, u, v, lift) { return V3.add(V3.add(pl.o, V3.add(V3.mul(pl.U, u), V3.mul(pl.V, v))), V3.mul(pl.N, lift || 0)); }
+// Where a screen point meets the face's plane, in face coordinates.
+function screenToFace(x, y) {
+  const THREE = T.THREE, pl = faceEd.plane, rc = T.raycaster;
+  rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
+  const n = toThree(THREE, pl.N), o = toThree(THREE, pl.o), den = rc.ray.direction.dot(n); if (Math.abs(den) < 1e-6) return null;
+  const t = o.clone().sub(rc.ray.origin).dot(n) / den; if (t < 0 && !(T.cam.axo || T.cam.elev)) return null;
+  const p = toPlan(rc.ray.origin.clone().addScaledVector(rc.ray.direction, t)), r = V3.sub(p, pl.o);
+  return [V3.dot(r, pl.U), V3.dot(r, pl.V)];
+}
+function inLoops(q, loops) { let inside = false; for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
+// Snap to the face's corners and edges first, then to a half-metre grid.
+function snapFace(q, step) {
+  step = step || 0.5; let best = null, bd = 0.45;
+  for (const l of faceEd.loops) for (let i = 0; i < l.length; i++) {
+    const a = l[i], b = l[(i + 1) % l.length], dv = Math.hypot(q[0] - a[0], q[1] - a[1]); if (dv < bd) { bd = dv; best = a.slice(); }
+  }
+  if (best) return best;
+  let s = [Math.round(q[0] / step) * step, Math.round(q[1] / step) * step];
+  for (const l of faceEd.loops) for (let i = 0; i < l.length; i++) {
+    const a = l[i], b = l[(i + 1) % l.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1), px = a[0] + dx * t, py = a[1] + dy * t;
+    if (Math.hypot(q[0] - px, q[1] - py) < 0.35) { // on an edge: stay on it, but keep the grid along it
+      if (Math.abs(dx) > Math.abs(dy)) s = [s[0], py]; else s = [px, s[1]]; }
+  }
+  return s;
+}
+function enterFace(b, mesh, hit) {
+  if (!MF) { ensureManifold().then(() => { const m2 = T.gBlocks.children.find(o => o.userData.kind === 'block' && o.userData.id === b.id); toast('Ready. Tap the face again'); }); toast('Loading the modelling tools…'); return; }
+  const f = faceFromHit(mesh, hit); if (!f.loops.length) return;
+  faceEd = { id: b.id, plane: f.plane, loops: f.loops, tool: faceEd && faceEd.tool || 'rect', regions: [], lines: [], sel: -1, d: 0, draft: null };
+  floorSel = null; refreshPill(); build3D();
+  toast('Draw a rectangle or a line on this face, or pull the whole face');
+}
+function exitFace() { if (!faceEd) return; faceEd = null; $('#fdim').classList.remove('open'); refreshPill(); build3D(); }
+// The profile of what will be pushed or pulled: the picked region, or the whole face.
+function faceProfile() { if (!faceEd) return null; return faceEd.sel >= 0 && faceEd.regions[faceEd.sel] ? faceEd.regions[faceEd.sel] : faceEd.loops; }
+function regionAt(q) { let best = -1, ba = Infinity; faceEd.regions.forEach((r, i) => { if (inLoops(q, r)) { const a = faceArea(r); if (a < ba) { ba = a; best = i; } } }); return best; }
+// Cut a region in two along a line drawn across it.
+function splitByLine(poly, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 0.2) return null;
+  const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, R = 1e4, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const half = [[m[0] - ux * R, m[1] - uy * R], [m[0] + ux * R, m[1] + uy * R], [m[0] + ux * R + nx * R, m[1] + uy * R + ny * R], [m[0] - ux * R + nx * R, m[1] - uy * R + ny * R]];
+  const P = MF.CrossSection.ofPolygons(poly, 'EvenOdd'), H = MF.CrossSection.ofPolygons([half], 'NonZero');
+  const A = P.intersect(H), B = P.subtract(H), out = [A, B].map(c => c.area() > 0.05 ? c.toPolygons().map(l => l.map(p => [p[0], p[1]])) : null);
+  [P, H, A, B].forEach(c => c.delete()); return out[0] && out[1] ? out : null;
+}
+function clipToFace(rect) {
+  const P = MF.CrossSection.ofPolygons(faceEd.loops, 'EvenOdd'), R = MF.CrossSection.ofPolygons([rect], 'NonZero'), I = P.intersect(R);
+  const out = I.area() > 0.05 ? I.toPolygons().map(l => l.map(p => [p[0], p[1]])) : null; [P, R, I].forEach(c => c.delete()); return out;
+}
+// Drawing gestures on the face. Returns true when it took the pointer.
+let fdraw = null;
+function faceDown(e) {
+  if (!faceEd || e.button > 0) return false;
+  const q = screenToFace(e.clientX, e.clientY); if (!q) return false;
+  const onFace = inLoops(q, faceEd.loops) || faceEd.loops.some(l => l.some((a, i) => { const b = l[(i + 1) % l.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < 0.6; }));
+  if (!onFace) return false;
+  if (e.pointerType === 'touch' && T.pointers.size) return false;   // a second finger means move or zoom
+  fdraw = { id: e.pointerId, a: snapFace(q), b: null, x0: e.clientX, y0: e.clientY, moved: false, q0: q };
+  try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
+  return true;
+}
+function faceMove(e) {
+  if (!fdraw || e.pointerId !== fdraw.id) return false;
+  if (!fdraw.moved && Math.hypot(e.clientX - fdraw.x0, e.clientY - fdraw.y0) < 6) return true;
+  fdraw.moved = true;
+  const q = screenToFace(e.clientX, e.clientY); if (!q) return true;
+  let b = snapFace(q);
+  if (faceEd.tool === 'line') { const dx = b[0] - fdraw.a[0], dy = b[1] - fdraw.a[1]; if (Math.abs(dx) > Math.abs(dy) * 3) b = [b[0], fdraw.a[1]]; else if (Math.abs(dy) > Math.abs(dx) * 3) b = [fdraw.a[0], b[1]]; }
+  fdraw.b = b; faceEd.draft = { tool: faceEd.tool, a: fdraw.a, b };
+  showDim(e.clientX, e.clientY, faceEd.tool === 'line' ? Math.hypot(b[0] - fdraw.a[0], b[1] - fdraw.a[1]).toFixed(1) + ' m' : Math.abs(b[0] - fdraw.a[0]).toFixed(1) + ' × ' + Math.abs(b[1] - fdraw.a[1]).toFixed(1) + ' m');
+  build3D(); return true;
+}
+function faceUp(e) {
+  if (!fdraw || e.pointerId !== fdraw.id) return false;
+  const d = fdraw; fdraw = null; faceEd.draft = null; $('#fdim').classList.remove('open');
+  if (!d.moved) {
+    // A tap on the face picks the region under it, or the whole face. On a plain wall, tapping again picks the floor there.
+    const i = regionAt(d.q0), pl = faceEd.plane;
+    if (i < 0 && faceEd.sel === -1 && !faceEd.regions.length && Math.abs(pl.N[2]) < 0.01) {
+      const b = blocks().find(k => k.id === faceEd.id), y = pl.o[2] + d.q0[1] - baseOf(b), fl = expandStack(stackOf(b)); let acc = 0, idx = fl.length - 1;
+      for (let k = 0; k < fl.length; k++) { if (y < acc + fl[k].h) { idx = k; break; } acc += fl[k].h; }
+      faceEd = null; floorSel = { id: b.id, i: idx }; refreshPill(); build3D(); return true;
+    }
+    faceEd.sel = i; faceEd.d = 0; faceEd.opId = null; refreshPill(); build3D(); return true;
+  }
+  const a = d.a, b = d.b; if (!b) { build3D(); return true; }
+  if (faceEd.tool === 'rect') {
+    if (Math.abs(b[0] - a[0]) < 0.3 || Math.abs(b[1] - a[1]) < 0.3) { toast('Draw a little bigger'); build3D(); return true; }
+    const r = clipToFace([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]);
+    if (r) { faceEd.regions.push(r); faceEd.sel = faceEd.regions.length - 1; faceEd.d = 0; }
+  } else {
+    // Split whichever region (or the whole face) the line runs across.
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], i = regionAt(m), target = i >= 0 ? faceEd.regions[i] : faceEd.loops, parts = splitByLine(target, a, b);
+    if (parts) { if (i >= 0) faceEd.regions.splice(i, 1); faceEd.regions.push(parts[0], parts[1]); faceEd.lines.push([a, b]); faceEd.sel = -2; toast('Tap one side to push or pull it'); }
+    else toast('Draw the line across the face');
+  }
+  refreshPill(); build3D(); return true;
+}
+function showDim(x, y, t) { const el = $('#fdim'); el.textContent = t; el.classList.add('open'); el.style.left = (x + 18) + 'px'; el.style.top = (y - 44) + 'px'; }
+// Live push or pull: a pending edit on the block, replaced as the depth changes.
+function previewDepth(d) {
+  const b = blocks().find(k => k.id === faceEd.id); if (!b) return;
+  const prof = faceProfile(); if (!prof) return;
+  faceEd.d = Math.round(d * 10) / 10;
+  const pl = faceEd.plane, base = baseOf(b), top = Math.abs(pl.N[2] - 1) < 1e-3 && Math.abs(pl.o[2] - (base + b.h)) < 0.02;
+  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], pl.o[2] - (top ? base + b.h : base)], top, poly: prof, d: faceEd.d };
+  const ops = (b.ops || []).filter(o => o.id !== op.id).concat(faceEd.d ? [op] : []);
+  P.blocks = blocks().map(k => k.id === b.id ? Object.assign({}, k, { ops }) : k);
+  build3D(); renderAreas();
+}
+function commitFace() {
+  if (!faceEd) return;
+  const before = faceEd.before;
+  if (before && faceEd.d) { recordBlocks(before); toast(faceEd.d > 0 ? 'Pulled out ' + faceEd.d.toFixed(1) + ' m' : 'Pushed in ' + (-faceEd.d).toFixed(1) + ' m'); }
+  exitFace(); renderAreas(); dirty(true);
+}
+function cancelFace() { if (faceEd && faceEd.before) { P.blocks = faceEd.before; } exitFace(); renderAreas(); }
+// The face handle: drag along the face's normal, type a depth, cut through, finish.
+function renderFacePill(el) {
+  const f = faceEd, what = f.sel >= 0 ? 'Shape' : f.sel === -2 ? 'Pick a side' : 'Whole face', d = f.d || 0;
+  el.innerHTML = `<button class="grip" id="fpGrip" aria-label="Drag to pull out or push in"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
+  <label class="hv"><input id="fpIn" type="number" inputmode="decimal" step="0.1" value="${d.toFixed(1)}" aria-label="Depth in metres: plus pulls out, minus pushes in"><span>m</span></label>
+  <span class="fl">${d > 0 ? 'Out' : d < 0 ? 'In' : what}</span>
+  <span class="sdiv"></span>
+  <div class="seg ftool"><button data-act="fTool" data-v="rect" class="${f.tool === 'rect' ? 'on' : ''}" aria-label="Draw rectangles">▭</button><button data-act="fTool" data-v="line" class="${f.tool === 'line' ? 'on' : ''}" aria-label="Draw lines">╱</button></div>
+  <button class="pill" style="height:40px" data-act="fThrough" aria-label="Cut right through">Through</button>
+  <span class="sdiv"></span>
+  <button class="pill dark" style="height:40px" data-act="fDone">Done</button>`;
+  $('#fpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(clamp(v, -500, 500)); refreshPill(); });
+  $('#fpGrip').addEventListener('pointerdown', fgripDown);
+}
+let fgrip = null;
+function fgripDown(e) {
+  e.preventDefault(); e.stopPropagation();
+  if (faceEd.sel === -2) { toast('Tap one side of the line first'); return; }
+  const THREE = T.THREE, prof = faceProfile(), pl = faceEd.plane;
+  let cu = 0, cv = 0, n = 0; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; })); cu /= n; cv /= n;
+  const c = planeToWorld(pl, cu, cv, faceEd.d || 0), p0 = project3(toThree(THREE, c)), p1 = project3(toThree(THREE, V3.add(c, pl.N)));
+  const dir = [p1[0] - p0[0], p1[1] - p0[1]], ppm = Math.hypot(dir[0], dir[1]) || 1;
+  if (!faceEd.before) faceEd.before = blocks().slice();
+  fgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, d0: faceEd.d || 0, dir: [dir[0] / ppm, dir[1] / ppm], ppm };
+  try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+}
+addEventListener('pointermove', e => {
+  if (!fgrip || e.pointerId !== fgrip.id) return;
+  const along = ((e.clientX - fgrip.x0) * fgrip.dir[0] + (e.clientY - fgrip.y0) * fgrip.dir[1]) / fgrip.ppm;
+  setLo(true); previewDepth(fgrip.d0 + along);
+  const inp = $('#fpIn'); if (inp) inp.value = faceEd.d.toFixed(1);
+  showDim(e.clientX, e.clientY, (faceEd.d > 0 ? 'Out ' : faceEd.d < 0 ? 'In ' : '') + Math.abs(faceEd.d).toFixed(1) + ' m');
+});
+addEventListener('pointerup', e => { if (!fgrip || e.pointerId !== fgrip.id) return; fgrip = null; setLo(false); $('#fdim').classList.remove('open'); if (T) T.r.shadowMap.needsUpdate = true; refreshPill(); render3D(); });
+// Face overlay: the face in orange, drawn shapes and lines, the picked region stronger, and the shape being drawn.
+function drawFaceOverlay(THREE, g, dark) {
+  if (!faceEd) return;
+  const pl = faceEd.plane, ink = dark ? 0xECEAE5 : 0x1D1D1F;
+  const fill = (loops, op, lift) => {
+    const outer = loops.slice().sort((a, b) => Math.abs(polyArea(b)) - Math.abs(polyArea(a)));
+    const sh = new THREE.Shape(outer[0].map(q => new THREE.Vector2(q[0], q[1]))); outer.slice(1).forEach(h => sh.holes.push(new THREE.Path(h.map(q => new THREE.Vector2(q[0], q[1])))));
+    const sg = new THREE.ShapeGeometry(sh), p = sg.attributes.position;
+    for (let i = 0; i < p.count; i++) { const w = planeToWorld(pl, p.getX(i), p.getY(i), lift); p.setXYZ(i, w[0], w[2], w[1]); }
+    g.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })));
+  };
+  const line = (pts, closed, lift, col, opa) => g.add(new (closed ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map(q => toThree(THREE, planeToWorld(pl, q[0], q[1], lift)))), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: opa || 1, depthTest: false })));
+  if (!faceEd.d) {
+    fill(faceEd.loops, faceEd.sel === -1 ? 0.45 : 0.18, 0.015);
+    faceEd.loops.forEach(l => line(l, true, 0.02, SEL_TINT));
+    if (faceEd.sel >= 0 && faceEd.regions[faceEd.sel]) fill(faceEd.regions[faceEd.sel], 0.55, 0.025);
+  }
+  faceEd.regions.forEach(r => r.forEach(l => line(l, true, 0.03, ink, 0.9)));
+  faceEd.lines.forEach(([a, b]) => line([a, b], false, 0.03, ink));
+  const d = faceEd.draft;
+  if (d && d.b) { if (d.tool === 'rect') line([d.a, [d.b[0], d.a[1]], d.b, [d.a[0], d.b[1]]], true, 0.035, ink); else line([d.a, d.b], false, 0.035, ink); }
+}
+
 /* Floor stack panel: the block's floor groups, top floor first. */
 function editStack(fn) {
   const before = blocks().slice(), b = before.find(k => k.id === blkSel); if (!b) return;
@@ -2747,7 +3052,7 @@ function renderAreas() {
   if (!list.length) { el.classList.remove('open'); return; }
   el.classList.add('open'); el.classList.toggle('closed', !areasOpen);
   let tot = 0;
-  const rows = list.map(b => { const a = polyAreaM2(b.pts), n = floorsOf(b), g = a * n; tot += g; return { b, a, n, g }; });
+  const rows = list.map(b => { const a = polyAreaM2(b.pts), n = floorsOf(b), g = hasOps(b) && MF ? gfaOf(b) : a * n; tot += g; return { b, a, n, g }; });
   const fmt = v => Math.round(v).toLocaleString();
   if (!areasOpen) { el.innerHTML = `<button class="shead" data-act="areasToggle" aria-label="Show areas"><span class="lbl">Areas</span><span class="sub">${fmt(tot)} m² GFA</span>${LINE.up}</button>`; return; }
   el.innerHTML = `<button class="shead" data-act="areasToggle" aria-label="Collapse areas"><span class="lbl">Areas</span><span class="sub" style="display:flex;align-items:center;gap:6px">GFA${LINE.down}</span></button>
@@ -2760,7 +3065,7 @@ function renderAreas() {
 
 function byUseTable(list, fmt) {
   const by = new Map();
-  for (const b of list) { const a = polyAreaM2(b.pts); for (const f of expandStack(stackOf(b))) { const u = f.use || ''; by.set(u, (by.get(u) || 0) + a); } }
+  for (const b of list) { const fa = floorAreas(b); expandStack(stackOf(b)).forEach((f, i) => { const u = f.use || ''; by.set(u, (by.get(u) || 0) + (fa[i] || 0)); }); }
   if (![...by.keys()].some(u => u)) return '';
   const rows = [...by.entries()].sort((x, y) => y[1] - x[1]);
   return `<table><thead><tr><th>By use</th><th></th><th></th><th>GFA</th></tr></thead><tbody>${rows.map(([u, g]) => `<tr><td>${esc(u || 'No use set')}</td><td></td><td></td><td>${fmt(g)} m²</td></tr>`).join('')}</tbody></table>`;
@@ -2771,9 +3076,9 @@ async function enter3D() {
   closePops(); clearSel();
   try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; }
   if (!T) init3D(); else frameAll(); ensureRoom();
-  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
+  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); if (blocks().some(hasOps)) ensureManifold(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
 }
-function exit3D() { $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
+function exit3D() { if (faceEd) { if (faceEd.d && faceEd.before) commitFace(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
 addEventListener('resize', () => resize3D());
 
 /* Plan: blocks show as a light footprint with their floors and height. */
