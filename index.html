@@ -1123,6 +1123,21 @@ function renderSelbar() {
   <button id="selDone" data-act="selDone">Done</button>`;
   const pop = $('#selPop'); if (pop.classList.contains('open')) renderSelPop(pop.dataset.kind);
 }
+let smoothSess = null;
+// The slider always smooths from the strokes as they were when it opened, so dragging back undoes it.
+function smoothTo(level) {
+  const ss = smoothSess; if (!ss) return;
+  ss.level = level; $('#smLv').textContent = Math.round(level * 100) + '%';
+  const sh = P.sheets.find(x => x.id === ss.sheet), it = Math.round(level * 36);
+  sh.strokes = sh.strokes.map(x => ss.orig.has(x.id) ? Object.assign({}, x, { p: it ? smoothPts(ss.orig.get(x.id), it) : ss.orig.get(x.id) }) : x);
+  need();
+}
+function smoothCommit() {
+  const ss = smoothSess; if (!ss) return;
+  const sh = P.sheets.find(x => x.id === ss.sheet);
+  if (ss.entry && H[H.length - 1] === ss.entry) { ss.entry.after = sh.strokes.slice(); dirty(); }
+  else { record(sh, ss.before); ss.entry = H[H.length - 1]; }
+}
 function renderSelPop(kind) {
   const pop = $('#selPop'); pop.dataset.kind = kind;
   if (kind === 'filter') {
@@ -1131,23 +1146,34 @@ function renderSelPop(kind) {
       const on = k === 'all' ? all : !all && cutKinds.includes(k);
       return `<button class="it${on ? ' on' : ''}" data-act="${k === 'all' ? 'kindAll' : 'kind'}" data-v="${k}" aria-pressed="${on}"><span class="gi">${k === 'all' ? KIND_IC.all : k === 'shapes' ? KIND_IC.shapes : glyph(GLYPH_OF[k], 40, 20)}</span><b>${t}</b>${on ? LINE.check : ''}</button>`;
     }).join('');
+  } else if (kind === 'smooth') {
+    const sh = P.sheets.find(x => x.id === sel.sheet), list = sh.strokes.filter(x => sel.ids.has(x.id) && !x.crisp && x.p.length >= 4);
+    if (!smoothSess || smoothSess.sel !== sel || smoothSess.sheet !== sh.id) smoothSess = { sel, sheet: sh.id, before: sh.strokes.slice(), orig: new Map(list.map(x => [x.id, x.p])), level: 0, entry: null };
+    pop.innerHTML = `<div class="hd">Smooth</div><div style="padding:4px 10px 10px;display:flex;flex-direction:column;gap:6px">
+      <div class="row"><span style="font-size:14px;font-weight:500">Smoothness</span><span class="sub" id="smLv">${Math.round(smoothSess.level * 100)}%</span></div>
+      <input type="range" id="smSel" min="0" max="100" step="1" value="${Math.round(smoothSess.level * 100)}" aria-label="Smoothness of the selected strokes" ${list.length ? '' : 'disabled'}>
+      <span class="sub">${list.length ? 'Drag to smooth the ' + list.length + ' selected stroke' + (list.length > 1 ? 's' : '') + '. Ends stay where they are.' : 'Snapped shapes are already smooth.'}</span></div>`;
+    const sl = $('#smSel');
+    sl.addEventListener('input', e => smoothTo(e.target.value / 100));
+    sl.addEventListener('change', () => smoothCommit());
   } else {
     const others = P.sheets.filter(x => x.id !== sel.sheet).sort((a, b) => b.height - a.height);
     pop.innerHTML = `<div class="hd">Move to sheet</div>` + (others.length ? others.map(x => `<button class="it" data-act="selToSheet" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m</span></button>`).join('') : `<div class="sub" style="padding:8px 10px 10px">Only one sheet so far. Add one in Trace sheets first.</div>`);
   }
   pop.classList.add('open');
-  const btn = document.querySelector(kind === 'filter' ? '#selFilter' : '#selbar [data-act=selPopSheet]'), r = btn.getBoundingClientRect(), pw = 230;
+  const btn = document.querySelector(kind === 'filter' ? '#selFilter' : kind === 'smooth' ? '#selbar [data-act=selSmooth]' : '#selbar [data-act=selPopSheet]'), r = btn.getBoundingClientRect(), pw = kind === 'smooth' ? 280 : 230;
+  pop.style.width = pw + 'px';
   pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 12, W - pw - 12) + 'px';
   pop.style.bottom = (Hh - $('#selbar').getBoundingClientRect().top + 8) + 'px';
 }
 // One tap of Smooth: resample evenly, then relax each point towards its neighbours. Ends stay put.
-function smoothPts(p) {
+function smoothPts(p, iters = 10) {
   let len = 0; for (let i = 1; i < p.length; i++) len += D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
   const step = clamp(len / 120, 2.5, 10);
   let q = [p[0]];
   for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], d = D(b[0] - a[0], b[1] - a[1]), m = Math.floor(d / step); for (let j = 1; j <= m; j++) { const t = j / (m + 1); q.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); } q.push(b); }
   const closed = q.length > 6 && D(q[0][0] - q[q.length - 1][0], q[0][1] - q[q.length - 1][1]) < step * 2;
-  for (let it = 0; it < 10; it++) {
+  for (let it = 0; it < iters; it++) {
     const r = q.map(x => x.slice());
     for (let i = 1; i < q.length - 1; i++) for (let c = 0; c < 3; c++) r[i][c] = q[i][c] * 0.5 + (q[i - 1][c] + q[i + 1][c]) * 0.25;
     q = r;
@@ -1169,7 +1195,7 @@ function commitMove() {
   if (sel.loop) sel.loop = sel.loop.map(q => [q[0] + sel.dx, q[1] + sel.dy]);
   sel.ids = ids; sel.dx = sel.dy = 0; record(sh, before); need();
 }
-function clearSel() { if (!sel) return; commitMove(); sel = null; selBefore = null; need(); renderRail(); if (['colour', 'size', 'opacity'].includes(panel) && tool === 'cutter') { panel = null; renderPanel(); } }
+function clearSel() { smoothSess = null; if (!sel) return; commitMove(); sel = null; selBefore = null; need(); renderRail(); if (['colour', 'size', 'opacity'].includes(panel) && tool === 'cutter') { panel = null; renderPanel(); } }
 
 /* ---------- Undo ---------- */
 function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
@@ -1671,7 +1697,8 @@ document.addEventListener('click', async e => {
     case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids; record(sh, before); need(); break; }
     case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
     case 'selPopFilter': case 'selPopSheet': { const k = a === 'selPopFilter' ? 'filter' : 'sheet', pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === k) pop.classList.remove('open'); else renderSelPop(k); break; }
-    case 'selSmooth': {
+    case 'selSmooth': { const pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === 'smooth') pop.classList.remove('open'); else if (selEditing()) { commitMove(); renderSelPop('smooth'); } break; }
+    case 'selSmoothOld': {
       if (!selEditing()) break; commitMove();
       const sh = P.sheets.find(x => x.id === sel.sheet), before = sh.strokes.slice(); let n = 0;
       sh.strokes = sh.strokes.map(x => { if (!sel.ids.has(x.id) || x.crisp || x.p.length < 4) return x; n++; return Object.assign({}, x, { p: smoothPts(x.p) }); });
