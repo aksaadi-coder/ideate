@@ -985,7 +985,7 @@ function finishCut(pts) {
     cutKinds = ALL_KINDS.slice();
     const mode = loopMode(pts), ids = pickInLoop(sh, pts, mode);
     sel = { sheet: sh.id, ids, dx: 0, dy: 0, loop: pts, mode };
-    selToast(); renderSelbar();
+    selToast(); renderSelbar(); renderRail(); renderPanel();
     return;
   }
   const before = sh.strokes.slice(), out = []; let cut = 0;
@@ -1039,7 +1039,7 @@ function selToast() { const n = sel.ids.size, how = sel.mode === 'touch' ? ' · 
 function reselect() {
   if (!sel || !sel.loop) return;
   if (sel.dx || sel.dy) commitMove();
-  const sh = P.sheets.find(s => s.id === sel.sheet); sel.ids = pickInLoop(sh, sel.loop, sel.mode); selToast(); renderSelbar(); need();
+  const sh = P.sheets.find(s => s.id === sel.sheet); sel.ids = pickInLoop(sh, sel.loop, sel.mode); selToast(); renderSelbar(); renderRail(); renderPanel(); need();
 }
 function renderSelbar() {
   const k = $('#selKinds'); if (!k) return;
@@ -1061,11 +1061,11 @@ function commitMove() {
   if (sel.loop) sel.loop = sel.loop.map(q => [q[0] + sel.dx, q[1] + sel.dy]);
   sel.ids = ids; sel.dx = sel.dy = 0; record(sh, before); need();
 }
-function clearSel() { if (!sel) return; commitMove(); sel = null; need(); }
+function clearSel() { if (!sel) return; commitMove(); sel = null; selBefore = null; need(); renderRail(); if (['colour', 'size', 'opacity'].includes(panel) && tool === 'cutter') { panel = null; renderPanel(); } }
 
 /* ---------- Undo ---------- */
 function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
-function undo() { if (sel) { sel.dx = sel.dy = 0; sel = null; } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } const sh = P.sheets.find(s => s.id === e.id); if (sh) sh.strokes = e.before.slice(); F.push(e); need(); dirty(); renderTL(); }
+function undo() { if (sel) { sel.dx = sel.dy = 0; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } const sh = P.sheets.find(s => s.id === e.id); if (sh) sh.strokes = e.before.slice(); F.push(e); need(); dirty(); renderTL(); }
 function redo() { const e = F.pop(); if (!e) { toast('Nothing to redo'); return; } const sh = P.sheets.find(s => s.id === e.id); if (sh) sh.strokes = e.after.slice(); H.push(e); need(); dirty(); renderTL(); }
 
 /* ---------- Saving (IndexedDB on this iPad) ---------- */
@@ -1261,15 +1261,38 @@ function renderExportPop() {
 
 /* ---------- UI: tool rail and its panels ---------- */
 function glyph(k, w, h) { return `<svg width="${w}" height="${h}" viewBox="0 0 64 32" aria-hidden="true">${GLYPH[k]}</svg>`; }
+/* Editing a selection: colour, size and opacity on the rail apply to the selected strokes. */
+const selEditing = () => !!(sel && sel.ids.size);
+const SEL_DEF = { title: 'Selection', range: [0.05, 60], colour: true, def: {} };
+function selStrokes() { const sh = P.sheets.find(x => x.id === sel.sheet); return sh ? sh.strokes.filter(x => sel.ids.has(x.id)) : []; }
+function selProps() {
+  const list = selStrokes(); if (!list.length) return pen();
+  const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  const cs = new Set(list.map(x => x.c));
+  return { c: list[0].c, mixed: cs.size > 1, s: Math.round(med(list.map(x => x.w / 2.835)) * 100) / 100, o: med(list.map(x => x.o)), pr: false, presets: [] };
+}
+let selBefore = null;
+function selLive(fn) {
+  const sh = P.sheets.find(x => x.id === sel.sheet); if (!sh) return;
+  if (!selBefore) { commitMove(); selBefore = sh.strokes.slice(); }
+  sh.strokes = sh.strokes.map(x => sel.ids.has(x.id) ? Object.assign({}, x, fn(x)) : x);
+  need();
+}
+function selCommit() {
+  if (!selBefore) return;
+  const sh = P.sheets.find(x => x.id === sel.sheet); if (sh) record(sh, selBefore);
+  selBefore = null; renderRail();
+}
 function renderRail() {
-  const p = pen(), def = PENS[tool];
-  const sizeDot = clamp(p.s / def.range[1] * 18, 3, 20);
+  const editing = selEditing(), p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
+  const sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : p.s / def.range[1] * 18, 3, 20);
   $('#rail').innerHTML = `
   <button class="tool" data-act="panel" data-v="tools" aria-label="Tools: ${def.title}">${glyph(tool, 52, 26)}</button>
+  ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
   ${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}">Part</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}">Whole</button></div>` : ''}
   <div class="div"></div>
-  ${def.colour ? `<button class="rb${panel === 'colour' ? ' on' : ''}" data-act="panel" data-v="colour" aria-label="Colour" style="height:48px;justify-content:center"><span class="sw" style="background:${inkOf(p.c)}"></span></button>` : ''}
-  ${tool === 'cutter' ? '' : `<button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="Line size ${p.s} millimetres"><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(p.s)}</span></button>`}
+  ${def.colour ? `<button class="rb${panel === 'colour' ? ' on' : ''}" data-act="panel" data-v="colour" aria-label="Colour" style="height:48px;justify-content:center"><span class="sw" style="background:${p.mixed ? 'conic-gradient(#C8372D,#E3A23B,#5E8F5B,#5F8FCB,#7C6BB0,#C8372D)' : inkOf(p.c)}"></span></button>` : ''}
+  ${tool === 'cutter' && !editing ? '' : `<button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="Line size ${p.s} millimetres"><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(p.s)}</span></button>`}
   ${def.colour ? `<button class="rb${panel === 'opacity' ? ' on' : ''}" data-act="panel" data-v="opacity" aria-label="Opacity ${Math.round(p.o * 100)} percent"><span style="width:32px;height:32px;border-radius:16px;background:var(--sub);opacity:${Math.max(0.12, p.o)}"></span><span>${Math.round(p.o * 100)}%</span></button>` : ''}
   <div class="div"></div>
   <button class="gb${panel === 'guides' || guide ? ' on' : ''}" data-act="panel" data-v="guides" aria-label="Ruler, protractor and set square">${glyph('guides', 46, 23)}</button>`;
@@ -1279,7 +1302,8 @@ function renderPanel() {
   const rp = $('#rp');
   rp.classList.toggle('open', !!panel);
   if (!panel) { rp.innerHTML = ''; return; }
-  const p = pen(), def = PENS[tool];
+  const editing = selEditing() && ['colour', 'size', 'opacity'].includes(panel);
+  const p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
   if (panel === 'tools') {
     rp.style.width = '320px';
     rp.innerHTML = `<span class="lbl">Tools</span><div class="tgrid">${Object.keys(PENS).map(k => `<button class="tcell${k === tool ? ' on' : ''}${PENS[k].na ? ' na' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
@@ -1291,10 +1315,23 @@ function renderPanel() {
     rp.innerHTML = `<div class="row"><span class="lbl">Colour</span><span class="sub">${def.title}</span></div>
     <div class="pal">${PALETTE.map(c => `<button data-act="colour" data-v="${c}" class="${c === p.c ? 'on' : ''}" style="background:${inkOf(c)}" aria-label="Colour ${c}"></button>`).join('')}</div>
     ${rec.length ? `<span class="sub">Recent</span><div class="pal">${rec.map(c => `<button data-act="colour" data-v="${c}" class="${c === p.c ? 'on' : ''}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>` : ''}
-    <label class="row"><span class="lbl" style="font-weight:500">Pick any colour</span><input type="color" id="cPick" value="${p.c}" style="width:52px;height:36px;border:0;background:none;padding:0"></label>`;
-    $('#cPick').addEventListener('input', e => useColour(e.target.value.toUpperCase()));
+    <label class="row"><span class="lbl" style="font-weight:500">Pick any colour</span><input type="color" id="cPick" value="${p.c}" style="width:52px;height:36px;border:0;background:none;padding:0"></label>
+    ${editing ? `<div class="sub">${p.mixed ? 'The selection has several colours. ' : ''}A colour you pick here repaints the ${sel.ids.size} selected stroke${sel.ids.size > 1 ? 's' : ''}.</div>` : ''}`;
+    if (editing) {
+      $('#cPick').addEventListener('input', e => { const c = e.target.value.toUpperCase(); selLive(() => ({ c })); renderRail(); });
+      $('#cPick').addEventListener('change', e => { addRecent(e.target.value.toUpperCase()); selCommit(); renderPanel(); });
+    } else $('#cPick').addEventListener('input', e => useColour(e.target.value.toUpperCase()));
   }
-  if (panel === 'size') {
+  if (panel === 'size' && editing) {
+    rp.style.width = '300px';
+    const [a, b] = def.range;
+    rp.innerHTML = `<div class="row"><span class="lbl">Line size</span><span class="sub" id="szV">${fmtSize(p.s)} mm</span></div>
+    <div class="preset">${[0.18, 0.35, 0.7, 1.4, 3].map(v => `<button data-act="selSize" data-v="${v}" class="${Math.abs(v - p.s) < 1e-6 ? 'on' : ''}">${fmtSize(v)}</button>`).join('')}</div>
+    <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(clamp(p.s, a, b) / a) / Math.log(b / a) * 1000)}" aria-label="Line size of the selection">
+    <div class="sub">Sets every selected stroke to this size. Pressure strokes keep their light and heavy parts.</div>`;
+    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000), r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; selLive(() => ({ w: r * 2.835 })); $('#szV').textContent = fmtSize(r) + ' mm'; });
+    $('#sz').addEventListener('change', () => { selCommit(); renderPanel(); });
+  } else if (panel === 'size') {
     rp.style.width = '300px';
     const [a, b] = def.range;
     const prev = `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="round"/></svg>`;
@@ -1318,7 +1355,10 @@ function renderPanel() {
     rp.innerHTML = `<div class="row"><span class="lbl">Opacity</span><span class="sub" id="opV">${Math.round(p.o * 100)}%</span></div>
     <div style="height:34px;border-radius:10px;background:repeating-conic-gradient(var(--hair) 0 25%,transparent 0 50%) 0 0/12px 12px;overflow:hidden"><div id="opBar" style="height:100%;background:linear-gradient(90deg,transparent,${inkOf(p.c)})"></div></div>
     <input type="range" id="op" min="5" max="100" step="1" value="${Math.round(p.o * 100)}" aria-label="Opacity">`;
-    $('#op').addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { o: e.target.value / 100 }); $('#opV').textContent = e.target.value + '%'; dirty(true); renderRail(); });
+    if (editing) {
+      $('#op').addEventListener('input', e => { const o = e.target.value / 100; selLive(() => ({ o })); $('#opV').textContent = e.target.value + '%'; });
+      $('#op').addEventListener('change', () => { selCommit(); });
+    } else $('#op').addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { o: e.target.value / 100 }); $('#opV').textContent = e.target.value + '%'; dirty(true); renderRail(); });
   }
   if (panel === 'guides') {
     rp.style.width = '300px';
@@ -1330,8 +1370,10 @@ function renderPanel() {
     <div class="sub">Move a guide with one finger. Turn and scale it with two; it snaps to 15° steps as it turns. Double-tap the ruler to turn it 45°.</div>`;
   }
 }
+function addRecent(c) { recent = [c].concat(recent.filter(x => x !== c)).slice(0, 10); store.set('recent', recent); }
 function useColour(c) {
-  recent = [c].concat(recent.filter(x => x !== c)).slice(0, 10); store.set('recent', recent);
+  addRecent(c);
+  if (selEditing()) { selLive(() => ({ c })); selCommit(); renderPanel(); toast('Recoloured ' + sel.ids.size + ' stroke' + (sel.ids.size > 1 ? 's' : '')); return; }
   setPen(tool, { c });
 }
 
@@ -1484,6 +1526,7 @@ document.addEventListener('click', async e => {
     case 'pr': setPen(tool, { pr: !pen().pr }); break;
     case 'eraseMode': setPen('eraser', { pr: v === 'part' }); toast(v === 'part' ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break;
     case 'kind': toggleKind(v); break;
+    case 'selSize': if (selEditing()) { const r = +v; selLive(() => ({ w: r * 2.835 })); selCommit(); renderPanel(); } break;
     case 'kindAll': cutKinds = ALL_KINDS.slice(); reselect(); break;
     case 'guide': setGuide(guide === v && b.closest('#rp') ? null : v); break;
     case 'guideOff': setGuide(null); break;
@@ -1509,7 +1552,7 @@ document.addEventListener('click', async e => {
       if (s.strokes.length && !(await confirmBox('Delete ' + s.name + '?', 'Its drawing goes with it.', 'Delete'))) break;
       P.sheets = P.sheets.filter(x => x.id !== v); if (P.active === v) P.active = P.sheets[0].id; H = H.filter(h => h.id !== v); F = F.filter(h => h.id !== v); renderTL(); dirty(); need(); renderSheets(); break;
     }
-    case 'selDel': { if (!sel.ids.size) break; const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(); commitMove(); sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); sel = null; record(sh, before); need(); break; }
+    case 'selDel': { if (!sel.ids.size) break; const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(); commitMove(); sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); sel = null; record(sh, before); need(); renderRail(); break; }
     case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids; record(sh, before); need(); break; }
     case 'selDone': clearSel(); break;
     case 'close': closeModals(); break;
