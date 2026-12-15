@@ -211,10 +211,10 @@ const metres = v => (v / PXM).toFixed(1) + ' m';
 const D = Math.hypot;
 
 const PENS = {
-  fineliner: { title: 'Fineliner', sub: 'Crisp ink', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: true, presets: [0.18, 0.35, 0.7] }, prLabel: 'Pressure changes width' },
-  pencil: { title: 'Pencil', sub: 'Soft graphite', range: [0.2, 3], colour: true, def: { c: '#3A3A3D', s: 0.7, o: 0.9, pr: true, presets: [0.5, 0.7, 1.4] }, prLabel: 'Pressure changes width' },
-  marker: { title: 'Marker', sub: 'Felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: false, presets: [2, 3, 6] } },
-  tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, presets: [10, 20, 40] } },
+  fineliner: { title: 'Fineliner', sub: 'Crisp ink', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: true, sm: 0.3, presets: [0.18, 0.35, 0.7] }, prLabel: 'Pressure changes width' },
+  pencil: { title: 'Pencil', sub: 'Soft graphite', range: [0.2, 3], colour: true, def: { c: '#3A3A3D', s: 0.7, o: 0.9, pr: true, sm: 0.15, presets: [0.5, 0.7, 1.4] }, prLabel: 'Pressure changes width' },
+  marker: { title: 'Marker', sub: 'Felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: false, sm: 0.4, presets: [2, 3, 6] } },
+  tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
   cutter: { title: 'Cutter', sub: 'Select or slice', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
   text: { title: 'Text', sub: 'Coming soon', na: true },
@@ -956,15 +956,19 @@ function movePen(e) {
   if (live.kind === 'cut') { for (const c of list) live.pts.push(toWorld(c.clientX, c.clientY)); need('live'); return; }
   if (penDown.straight) { straightStroke(penDown, toWorld(e.clientX, e.clientY)); need('live'); return; }
   if (penDown.snapped) return;
+  // Smoothing: the ink follows a steadied copy of the Pencil's path; more smoothing, steadier line.
+  const sm = penDown.lock ? 0 : (pen(penDown.t).sm || 0), k = Math.max(0.06, 1 - 0.94 * Math.pow(sm, 0.6));
   for (const c of list) {
     let sp = [c.clientX, c.clientY];
     penDown.screen.push(sp);
     if (penDown.lock) sp = project(sp, penDown.lock);
-    const w = toWorld(...sp), arr = live.stroke.p, l = arr[arr.length - 1];
+    let w = toWorld(...sp); const arr = live.stroke.p, l = arr[arr.length - 1];
+    penDown.raw = w;
+    if (sm > 0) { const f = penDown.sm || [l[0], l[1]]; w = [f[0] + (w[0] - f[0]) * k, f[1] + (w[1] - f[1]) * k]; penDown.sm = w; }
     if (D(w[0] - l[0], w[1] - l[1]) * V.z < 0.6) { l[2] = Math.max(l[2], pressOf(c)); continue; }
     arr.push([w[0], w[1], pressOf(c)]);
   }
-  live.pred = penDown.lock ? [] : predicted(e);
+  live.pred = penDown.lock || sm > 0 ? [] : predicted(e);
   const sp = [e.clientX, e.clientY];
   if (D(sp[0] - penDown.last[0], sp[1] - penDown.last[1]) > 4) { penDown.last = sp; armHold(); }
   need('live');
@@ -981,6 +985,11 @@ function endPen() {
   if (live.kind === 'cut') { const pts = live.pts; live = null; finishCut(pts); need(); return; }
   if (!pd.snapped && guide === 'protractor' && !pd.lock && pd.screen.length > 3) {
     const r = protRadial(pd.screen); if (r) applyFit(r, false);
+  }
+  if (!pd.snapped && !pd.straight && pd.sm && pd.raw) {
+    // Let the smoothed ink catch up to where the Pencil lifted.
+    const arr = live.stroke.p, l = arr[arr.length - 1], r = pd.raw, d = D(r[0] - l[0], r[1] - l[1]);
+    if (d > 0.3) { const n = Math.min(8, Math.ceil(d / 2)); let f = [l[0], l[1]]; for (let i = 1; i <= n; i++) { f = [f[0] + (r[0] - f[0]) * (i === n ? 1 : 0.5), f[1] + (r[1] - f[1]) * (i === n ? 1 : 0.5)]; arr.push([f[0], f[1], l[2]]); } }
   }
   if (pd.straight) {
     if (!(live.len > 0.5)) { live = null; need(); return; }
@@ -1093,6 +1102,7 @@ const KIND_IC = {
   shapes: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="9" width="10" height="10" rx="1"/><circle cx="15.5" cy="8.5" r="5"/></svg>'
 };
 const SEL_IC = {
+  smooth: '<svg width="24" height="22" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-2 1.5 2.5L8.5 6l1.5 3 2-2.5" opacity=".45"/><path d="M3 18c3-5 6-5 9-2s7 2 11-4"/></svg>',
   flip: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/></svg>',
   sheet: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9l8-4 8 4-8 4z"/><path d="M4 14l8 4 8-4"/></svg>',
   down: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
@@ -1106,6 +1116,7 @@ function renderSelbar() {
   $('#selbar').innerHTML = `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>
   <span class="sdiv"></span>
   <button class="ib" data-act="selDup" aria-label="Duplicate" title="Duplicate">${LINE.copy}</button>
+  <button class="ib" data-act="selSmooth" aria-label="Smooth" title="Smooth">${SEL_IC.smooth}</button>
   <button class="ib" data-act="selFlip" aria-label="Flip" title="Flip">${SEL_IC.flip}</button>
   <button class="ib" data-act="selPopSheet" aria-label="Move to another sheet" title="To sheet">${SEL_IC.sheet}</button>
   <button class="ib" data-act="selDel" aria-label="Delete" title="Delete">${LINE.trash}</button>
@@ -1128,6 +1139,20 @@ function renderSelPop(kind) {
   const btn = document.querySelector(kind === 'filter' ? '#selFilter' : '#selbar [data-act=selPopSheet]'), r = btn.getBoundingClientRect(), pw = 230;
   pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 12, W - pw - 12) + 'px';
   pop.style.bottom = (Hh - $('#selbar').getBoundingClientRect().top + 8) + 'px';
+}
+// One tap of Smooth: resample evenly, then relax each point towards its neighbours. Ends stay put.
+function smoothPts(p) {
+  let len = 0; for (let i = 1; i < p.length; i++) len += D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+  const step = clamp(len / 120, 2.5, 10);
+  let q = [p[0]];
+  for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], d = D(b[0] - a[0], b[1] - a[1]), m = Math.floor(d / step); for (let j = 1; j <= m; j++) { const t = j / (m + 1); q.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); } q.push(b); }
+  const closed = q.length > 6 && D(q[0][0] - q[q.length - 1][0], q[0][1] - q[q.length - 1][1]) < step * 2;
+  for (let it = 0; it < 10; it++) {
+    const r = q.map(x => x.slice());
+    for (let i = 1; i < q.length - 1; i++) for (let c = 0; c < 3; c++) r[i][c] = q[i][c] * 0.5 + (q[i - 1][c] + q[i + 1][c]) * 0.25;
+    q = r;
+  }
+  return q.map(x => [Math.round(x[0] * 10) / 10, Math.round(x[1] * 10) / 10, Math.round(x[2] * 100) / 100]);
 }
 function selBox() {
   const sh = P.sheets.find(s => s.id === sel.sheet); if (!sh) return null;
@@ -1425,9 +1450,11 @@ function renderPanel() {
     <div class="preset">${p.presets.map((v, i) => `<button data-act="preset" data-i="${i}" class="${Math.abs(v - p.s) < 1e-6 ? 'on' : ''}">${fmtSize(v)}</button>`).join('')}</div>
     <div class="sub">Tap a preset to use it. Press and hold one to save the current size there.</div>
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(p.s / a) / Math.log(b / a) * 1000)}" aria-label="Line size">
-    ${def.prLabel ? `<div class="row"><span style="font-size:14px">${def.prLabel}</span><button class="tog${p.pr ? ' on' : ''}" data-act="pr" aria-label="${def.prLabel}" aria-pressed="${p.pr}"></button></div>` : ''}`;
+    ${def.prLabel ? `<div class="row"><span style="font-size:14px">${def.prLabel}</span><button class="tog${p.pr ? ' on' : ''}" data-act="pr" aria-label="${def.prLabel}" aria-pressed="${p.pr}"></button></div>` : ''}
+    ${p.sm !== undefined ? `<div class="hair"></div><label style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Smoothing</span><span class="sub" id="smV">${Math.round(p.sm * 100)}%</span></span><input type="range" id="smIn" min="0" max="100" step="5" value="${Math.round(p.sm * 100)}" aria-label="Smoothing"><span class="sub">Steadies the line as you draw. Higher is smoother, with the ink trailing a little behind the tip.</span></label>` : ''}`;
     $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000); const r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; P.pens[tool] = Object.assign(pen(), { s: r }); dirty(true); renderRail(); rp.querySelector('.sub').textContent = fmtSize(r) + ' mm'; });
     $('#sz').addEventListener('change', () => renderPanel());
+    const smIn = $('#smIn'); if (smIn) smIn.addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { sm: e.target.value / 100 }); $('#smV').textContent = e.target.value + '%'; dirty(true); });
     rp.querySelectorAll('[data-act=preset]').forEach(bt => {
       let t = 0;
       bt.addEventListener('pointerdown', () => { t = setTimeout(() => { t = -1; const pr = pen().presets.slice(); pr[+bt.dataset.i] = pen().s; setPen(tool, { presets: pr }); toast('Saved ' + fmtSize(pen().s) + ' mm as a preset'); }, 550); });
@@ -1644,6 +1671,13 @@ document.addEventListener('click', async e => {
     case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids; record(sh, before); need(); break; }
     case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
     case 'selPopFilter': case 'selPopSheet': { const k = a === 'selPopFilter' ? 'filter' : 'sheet', pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === k) pop.classList.remove('open'); else renderSelPop(k); break; }
+    case 'selSmooth': {
+      if (!selEditing()) break; commitMove();
+      const sh = P.sheets.find(x => x.id === sel.sheet), before = sh.strokes.slice(); let n = 0;
+      sh.strokes = sh.strokes.map(x => { if (!sel.ids.has(x.id) || x.crisp || x.p.length < 4) return x; n++; return Object.assign({}, x, { p: smoothPts(x.p) }); });
+      if (n) { record(sh, before); need(); toast('Smoothed ' + n + ' stroke' + (n > 1 ? 's' : '') + '. Tap again for more'); } else toast('Snapped shapes are already smooth');
+      break;
+    }
     case 'selFlip': {
       if (!selEditing()) break; commitMove();
       const sh = P.sheets.find(x => x.id === sel.sheet), b = selBox(), cx2 = b[0] + b[2], before = sh.strokes.slice(), ids = new Set();
