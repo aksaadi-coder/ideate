@@ -925,8 +925,17 @@ function straightEnd(a, w) {
   return Math.abs(ang - near) < 5 * Math.PI / 180 ? [a[0] + Math.cos(near) * len, a[1] + Math.sin(near) * len] : w;
 }
 function straightStroke(pd, end) {
-  const a = pd.start, press = pd.press;
-  const b = straightEnd(a, end);
+  const press = pd.press;
+  let a = pd.start, b;
+  if (snapsToGrid() && gridStep()) {
+    // Snap to grid: the line lies on the nearest visible grid line, from grid point to grid point.
+    const st = gridStep(), sn = v => Math.round(v / st) * st, r = pd.start;
+    const dx = end[0] - r[0], dy = end[1] - r[1];
+    if (D(dx, dy) * V.z > 6) pd.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    const ax = pd.axis || 'x';
+    a = [sn(r[0]), sn(r[1])];
+    b = ax === 'x' ? [sn(end[0]), a[1]] : [a[0], sn(end[1])];
+  } else b = straightEnd(a, end);
   const base = live.stroke;
   live.stroke = Object.assign({}, base, { p: [[a[0], a[1], press], [b[0], b[1], press]], crisp: true, fit: true, k: 'line', pr: false, w: pd.w });
   live.len = D(b[0] - a[0], b[1] - a[1]);
@@ -1385,7 +1394,7 @@ function renderGridPop() {
   <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl" style="font-weight:500">Spacing</span>
   <div class="seg">${presets.map(v => `<button data-act="gSp" data-v="${v}" class="${g.spacing === v ? 'on' : ''}">${v} m</button>`).join('')}</div>
   <label class="row sub" style="font-size:13px">Or type a spacing<span style="display:flex;align-items:center;gap:6px"><input class="num" id="gSpIn" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="${g.spacing}" aria-label="Grid spacing in metres"><span style="color:var(--ink)">m</span></span></label></div>
-  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap straight lines to the grid</span><span class="sub">With Straight on, lines run along the grid, point to point</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap straight lines to the grid"></button></div>
+  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap straight lines to the grid</span><span class="sub">With Straight on, lines lie on the grid lines, point to point</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap straight lines to the grid"></button></div>
   <label style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Opacity</span><span class="sub" id="gOpV">${Math.round(g.opacity * 100)}%</span></span>
   <input type="range" id="gOp" min="10" max="100" step="5" value="${Math.round(g.opacity * 100)}" aria-label="Grid opacity"></label>`;
   $('#gSpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v <= 50) { P.grid.spacing = Math.round(v * 100) / 100; dirty(); need(); renderGridPop(); } });
@@ -1621,7 +1630,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.2.1 web · stage 1, canvas and Pencil</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.2.2 web · stage 1, canvas and Pencil</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#f2f').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0) { P.f2f = v; dirty(); renderSheets(); } });
   $('#settings').classList.add('open');
