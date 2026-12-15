@@ -908,7 +908,8 @@ function gridStep() {
 const snapsToGrid = () => S.gridSnap && P.grid.style !== 'none';
 function snapGrid(w) { const st = gridStep(); return st ? [Math.round(w[0] / st) * st, Math.round(w[1] / st) * st] : w; }
 function straightEnd(a, w) {
-  if (snapsToGrid()) return snapGrid(w);
+  // On the grid, lines run only along its directions: across or up and down, from grid point to grid point.
+  if (snapsToGrid()) { const g = snapGrid(w); return Math.abs(w[0] - a[0]) >= Math.abs(w[1] - a[1]) ? [g[0], a[1]] : [a[0], g[1]]; }
   const dx = w[0] - a[0], dy = w[1] - a[1], len = D(dx, dy), ang = Math.atan2(dy, dx), st = Math.PI / 12, near = Math.round(ang / st) * st;
   return Math.abs(ang - near) < 5 * Math.PI / 180 ? [a[0] + Math.cos(near) * len, a[1] + Math.sin(near) * len] : w;
 }
@@ -1285,7 +1286,7 @@ function renderGridPop() {
   <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl" style="font-weight:500">Spacing</span>
   <div class="seg">${presets.map(v => `<button data-act="gSp" data-v="${v}" class="${g.spacing === v ? 'on' : ''}">${v} m</button>`).join('')}</div>
   <label class="row sub" style="font-size:13px">Or type a spacing<span style="display:flex;align-items:center;gap:6px"><input class="num" id="gSpIn" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="${g.spacing}" aria-label="Grid spacing in metres"><span style="color:var(--ink)">m</span></span></label></div>
-  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap straight lines to the grid</span><span class="sub">When Straight is on in the tool rail</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap straight lines to the grid"></button></div>
+  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap straight lines to the grid</span><span class="sub">With Straight on, lines run along the grid, point to point</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap straight lines to the grid"></button></div>
   <label style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Opacity</span><span class="sub" id="gOpV">${Math.round(g.opacity * 100)}%</span></span>
   <input type="range" id="gOp" min="10" max="100" step="5" value="${Math.round(g.opacity * 100)}" aria-label="Grid opacity"></label>`;
   $('#gSpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v <= 50) { P.grid.spacing = Math.round(v * 100) / 100; dirty(); need(); renderGridPop(); } });
@@ -1578,7 +1579,7 @@ document.addEventListener('click', async e => {
     case 'ssFlip': G.setsquare.flip = !G.setsquare.flip; renderGuides(); break;
     case 'gStyle': P.grid.style = v; dirty(); need(); renderGridPop(); break;
     case 'gSp': P.grid.spacing = +v; dirty(); need(); renderGridPop(); break;
-    case 'straight': S.straight = !S.straight; saveSettings(); renderRail(); toast(S.straight ? (snapsToGrid() ? 'Straight lines, ends snap to the grid' : 'Straight lines, angles snap to 15°') : 'Freehand'); break;
+    case 'straight': S.straight = !S.straight; saveSettings(); renderRail(); toast(S.straight ? (snapsToGrid() ? 'Straight lines along the grid' : 'Straight lines, angles snap to 15°') : 'Freehand'); break;
     case 'gridSnap': S.gridSnap = !S.gridSnap; saveSettings(); renderGridPop(); break;
     case 'exView': closePops(); exportPNG(false); break;
     case 'exAll': closePops(); exportPNG(true); break;
