@@ -1780,7 +1780,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.5 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.6 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -1828,9 +1828,9 @@ document.addEventListener('click', async e => {
     case 'elev': goElev(v); break;
     case 'elevOff': leaveElev(); break;
     case 'vpop': openViews(v, b); break;
-    case 'twoPt': { const on = !T.cam.two; if (on && T.cam.elev) leaveElev(); T.cam.two = on; } if (T.cam.two) { T.cam.axo = false; T.cam.ph = clamp(T.cam.ph, 0.9, 2.2); } toast(T.cam.two ? 'Two-point perspective: verticals stay vertical' : 'Three-point perspective'); renderTop(); renderViews(); render3D(); break;
+    case 'twoPt': { const on = !T.cam.two; if (on && T.cam.elev) leaveElev(); T.cam.two = on; } if (T.cam.two) { T.cam.axo = false; T.cam.ph = phTwo(T.cam.ph); } toast(T.cam.two ? 'Two-point perspective: verticals stay vertical' : 'Three-point perspective'); renderTop(); renderViews(); render3D(); break;
     case 'lineStyle': T.lineStyle = v === undefined ? !T.lineStyle : v === '1'; build3D(); renderViews(); break;
-    case 'vmode': if (T.cam.elev) { const k = T.cam.elev; leaveElev(true); if (k === 'T') T.cam.ph = 0.6; } T.cam.axo = v === 'axo'; T.cam.two = v === 'two'; if (T.cam.two) T.cam.ph = clamp(T.cam.ph, 0.9, 2.2); renderTop(); renderViews(); render3D(); break;
+    case 'vmode': if (T.cam.elev) { const k = T.cam.elev; leaveElev(true); if (k === 'T') T.cam.ph = 0.6; } T.cam.axo = v === 'axo'; T.cam.two = v === 'two'; if (T.cam.two) T.cam.ph = phTwo(T.cam.ph); renderTop(); renderViews(); render3D(); break;
     case 'lensSet': if (T.cam.elev) leaveElev(); T.cam.axo = false; setLens(+v); renderTop(); renderViews(); break;
     case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle, thumb: viewThumb() }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
     case 'viewGo': { const x = (P.views || []).find(q => q.id === v); if (!x) break; T.cam = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); T.lineStyle = !!x.line; build3D(); renderTop(); renderViews(); render3D(); break; }
@@ -2254,7 +2254,7 @@ function placeCamera() {
     persp.lookAt(lvl);
     const dh = Math.hypot(persp.position.x - tgt.x, persp.position.z - tgt.z), dy = persp.position.y - tgt.y;
     const k = (dy / Math.max(dh, 1e-3)) / Math.tan(persp.fov * Math.PI / 360);
-    persp.setViewOffset(w, h, 0, clamp(k, -3, 3) * h / 2, w, h);
+    persp.setViewOffset(w, h, 0, clamp(k, -8, 8) * h / 2, w, h);
   } else { persp.clearViewOffset(); persp.lookAt(tgt); }
   persp.updateProjectionMatrix();
   const half = cam.d * Math.tan(20 * Math.PI / 180);
@@ -2295,7 +2295,7 @@ addEventListener('pointermove', e => {
   setLo(true);
   const c = T.cam, c0 = g3.cam0, dx = cur.mx - g3.base.mx, dy = cur.my - g3.base.my;
   if (c.elev && cur.n === 1) { leaveElev(); g3.cam0 = Object.assign({}, c); return; }
-  if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = clamp(c0.ph - dy * 0.005, c.two ? 0.9 : 0.06, c.two ? 2.2 : 3.08); }
+  if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = c.two && !c.axo ? phTwo(c0.ph - dy * 0.005) : clamp(c0.ph - dy * 0.005, 0.06, 3.08); }
   else {
     if (g3.base.d > 0) c.d = clamp(c0.d * g3.base.d / Math.max(cur.d, 1), 2, 4000);
     const k = c.d * 0.0016, cs = Math.cos(c.th), sn = Math.sin(c.th);
@@ -2484,6 +2484,8 @@ function elevFrame(k) {
   else { const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM); f.ty = hmax * 0.42; f.d = Math.max(hmax * 0.8, span * 0.75 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); }
   return f;
 }
+// Two-point limits: from high above down to eye level (1.6 m), never below the ground.
+function phTwo(ph) { const c = T.cam, lo = 0.42, eye = Math.acos(clamp((1.6 - c.ty) / Math.max(c.d, 0.1), -1, 1)); return clamp(ph, lo, Math.max(lo + 0.01, Math.min(eye, 2.2))); }
 function goElev(k) {
   const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
   const th = ELEV[k].th + (P.north || 0) * Math.PI / 180, ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
@@ -2495,7 +2497,7 @@ function goDir(v) {
   const c = T.cam; if (c.elev) { c.elev = null; }
   const nr = (P.north || 0) * Math.PI / 180, x = v[0] * Math.cos(nr) - v[2] * Math.sin(nr), z = v[0] * Math.sin(nr) + v[2] * Math.cos(nr), y = v[1];
   const L = Math.hypot(x, y, z), th = Math.atan2(x / L, z / L), ph = Math.acos(clamp(y / L, -1, 1));
-  glide({ th, ph: c.two ? clamp(ph, 0.9, 2.2) : clamp(ph, 0.06, 3.08) }, () => { renderTop(); renderViews(); });
+  glide({ th, ph: c.two && !c.axo ? phTwo(ph) : clamp(ph, 0.06, 3.08) }, () => { renderTop(); renderViews(); });
 }
 function leaveElev(keepPose) {
   const c = T.cam; if (!c.elev) return;
@@ -2653,7 +2655,7 @@ addEventListener('pointermove', e => {
   if (!cubeG.moved) { cubeG.moved = true; showHl(null); if (cubeG.press) VC.pick = null; cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = ELEV[k].th + (P.north || 0) * Math.PI / 180; T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
   // The cube turns under your finger; the view turns with it.
   T.cam.th = cubeG.th0 - dx * 0.014;
-  if (!cubeG.ring) T.cam.ph = clamp(cubeG.ph0 - dy * 0.012, T.cam.two ? 0.9 : 0.0005, T.cam.two ? 2.2 : Math.PI - 0.0005);
+  if (!cubeG.ring) T.cam.ph = T.cam.two && !T.cam.axo ? phTwo(cubeG.ph0 - dy * 0.012) : clamp(cubeG.ph0 - dy * 0.012, 0.0005, Math.PI - 0.0005);
   setLo(true); render3D();
 });
 function cubeUp(e) {
