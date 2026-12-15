@@ -133,14 +133,14 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #gbar .chip{height:34px;padding:0 10px;border-radius:10px;background:var(--hair);font-size:13px;font-weight:600;white-space:nowrap}
 #gbar .chip.on{background:var(--ink);color:var(--onInk)}
 #gbar .done{height:36px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--onInk);font-size:14px;font-weight:600}
-#selbar{position:fixed;display:none;flex-direction:column;gap:4px;padding:4px;border-radius:14px}
+#selbar{position:fixed;display:none;align-items:center;gap:4px;padding:4px;border-radius:16px}
 #selbar.open{display:flex}
-#selbar .sacts{display:flex;gap:2px}
-#selbar .sacts button{flex:1;height:38px;padding:0 12px;border-radius:10px;font-size:13px;font-weight:600}
-#selbar .sacts button:active{background:var(--soft)}
-#selbar .skinds{display:flex;gap:4px;padding:2px}
-#selbar .skinds button{height:30px;padding:0 10px;border-radius:9px;font-size:12px;font-weight:600;background:var(--hair);color:var(--sub);white-space:nowrap}
-#selbar .skinds button.on{background:var(--ink);color:var(--onInk)}
+#selbar .sacts,#selbar .skinds{display:flex;gap:2px}
+#selbar button{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+#selbar button:active{background:var(--soft)}
+#selbar .skinds button{color:var(--sub);width:54px}
+#selbar .skinds button.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
+#selbar .sdiv{width:1px;height:28px;background:var(--hair);margin:0 4px}
 </style>
 <div id="sheets" class="panel chrome"></div>
 <div id="gridPop" class="panel chrome"></div>
@@ -148,7 +148,7 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 <div id="sheetMenu" class="panel chrome"></div>
 <div id="gbar" class="panel chrome"></div>
 <div id="selbar" class="panel chrome">
-  <div class="sacts"><button data-act="selDup">Duplicate</button><button data-act="selDel">Delete</button><button data-act="selDone">Done</button></div>
+  <div class="sacts" id="selActs"></div><span class="sdiv"></span>
   <div class="skinds" id="selKinds" role="group" aria-label="Pick up only"></div>
 </div>
 <div id="toast" class="panel" role="status" aria-live="polite"></div>
@@ -480,7 +480,7 @@ function drawLive() {
       const bar = $('#selbar'); bar.classList.add('open');
       const bw = bar.offsetWidth || 260;
       bar.style.left = clamp((x0 + x1) / 2 - bw / 2, 12, W - bw - 12) + 'px';
-      bar.style.top = clamp(y0 - (bar.offsetHeight || 90) - 10, 70, Hh - 100) + 'px';
+      bar.style.top = clamp(y0 - (bar.offsetHeight || 54) - 10, 70, Hh - 70) + 'px';
     }
   } else $('#selbar').classList.remove('open');
   lx.globalAlpha = 1;
@@ -1082,10 +1082,16 @@ function reselect() {
   if (sel.dx || sel.dy) commitMove();
   const sh = P.sheets.find(s => s.id === sel.sheet); sel.ids = pickInLoop(sh, sel.loop, sel.mode); selToast(); renderSelbar(); renderRail(); renderPanel(); need();
 }
+const KIND_IC = {
+  all: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+  shapes: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="9" width="10" height="10" rx="1"/><circle cx="15.5" cy="8.5" r="5"/></svg>'
+};
 function renderSelbar() {
+  const acts = $('#selActs');
+  if (acts) acts.innerHTML = `<button data-act="selDup" aria-label="Duplicate" title="Duplicate">${LINE.copy}</button><button data-act="selDel" aria-label="Delete" title="Delete">${LINE.trash}</button><button data-act="selDone" aria-label="Done" title="Done">${LINE.check.replace(/width="18" height="18"/, 'width="22" height="22"')}</button>`;
   const k = $('#selKinds'); if (!k) return;
   const all = cutKinds.length === ALL_KINDS.length;
-  k.innerHTML = `<button data-act="kindAll" class="${all ? 'on' : ''}" aria-pressed="${all}">All</button>` + KINDS.filter(x => !x[3]).map(([id, t]) => { const on = !all && cutKinds.includes(id); return `<button data-act="kind" data-v="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`; }).join('');
+  k.innerHTML = `<button data-act="kindAll" class="${all ? 'on' : ''}" aria-pressed="${all}" aria-label="Everything" title="Everything">${KIND_IC.all}</button>` + KINDS.filter(x => !x[3]).map(([id, t]) => { const on = !all && cutKinds.includes(id); return `<button data-act="kind" data-v="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="Only ${t.toLowerCase()}" title="${t}">${id === 'shapes' ? KIND_IC.shapes : glyph(GLYPH_OF[id], 48, 24)}</button>`; }).join('');
 }
 function selBox() {
   const sh = P.sheets.find(s => s.id === sel.sheet); if (!sh) return null;
