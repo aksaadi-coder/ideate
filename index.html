@@ -133,24 +133,30 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #gbar .chip{height:34px;padding:0 10px;border-radius:10px;background:var(--hair);font-size:13px;font-weight:600;white-space:nowrap}
 #gbar .chip.on{background:var(--ink);color:var(--onInk)}
 #gbar .done{height:36px;padding:0 16px;border-radius:12px;background:var(--ink);color:var(--onInk);font-size:14px;font-weight:600}
-#selbar{position:fixed;display:none;align-items:center;gap:4px;padding:4px;border-radius:16px}
+#selbar{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:6px;border-radius:20px}
 #selbar.open{display:flex}
-#selbar .sacts,#selbar .skinds{display:flex;gap:2px}
-#selbar button{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
-#selbar button:active{background:var(--soft)}
-#selbar .skinds button{color:var(--sub);width:54px}
-#selbar .skinds button.on{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}
-#selbar .sdiv{width:1px;height:28px;background:var(--hair);margin:0 4px}
+#selbar .ib{color:var(--ink)}
+#selbar .sdiv{width:1px;height:28px;background:var(--hair);margin:0 2px}
+#selFilter{height:44px;padding:0 10px 0 10px;border-radius:13px;background:var(--soft);display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+#selFilter .gl{display:flex;align-items:center}
+#selDone{height:44px;padding:0 18px;border-radius:13px;background:var(--ink);color:var(--onInk);font-size:14px;font-weight:600}
+#selPop{position:fixed;display:none;flex-direction:column;gap:2px;padding:6px;border-radius:16px;width:230px}
+#selPop.open{display:flex}
+#selPop .it{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px;border-radius:10px;text-align:left;width:100%}
+#selPop .it.on{background:var(--soft)}
+#selPop .it .gi{width:44px;display:flex;justify-content:center}
+#selPop .it b{flex:1;font-size:14px;font-weight:500}
+#selPop .hd{font-size:12px;font-weight:600;color:var(--sub);padding:6px 10px 2px}
+body.selon #toast{bottom:auto;top:calc(84px + env(safe-area-inset-top));transform:translate(-50%,-12px)}
+body.selon #toast.show{transform:translate(-50%,0)}
 </style>
 <div id="sheets" class="panel chrome"></div>
 <div id="gridPop" class="panel chrome"></div>
 <div id="exportPop" class="panel chrome"></div>
 <div id="sheetMenu" class="panel chrome"></div>
 <div id="gbar" class="panel chrome"></div>
-<div id="selbar" class="panel chrome">
-  <div class="sacts" id="selActs"></div><span class="sdiv"></span>
-  <div class="skinds" id="selKinds" role="group" aria-label="Pick up only"></div>
-</div>
+<div id="selbar" class="panel chrome" role="toolbar" aria-label="Selection"></div>
+<div id="selPop" class="panel chrome"></div>
 <div id="toast" class="panel" role="status" aria-live="polite"></div>
 
 <style>
@@ -477,12 +483,9 @@ function drawLive() {
       const x0 = (b[0] + sel.dx) * V.z + V.x - 8, y0 = (b[1] + sel.dy) * V.z + V.y - 8, x1 = (b[2] + sel.dx) * V.z + V.x + 8, y1 = (b[3] + sel.dy) * V.z + V.y + 8;
       lx.globalAlpha = 1; lx.strokeStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.lineWidth = 1.2; lx.setLineDash([6, 5]);
       lx.strokeRect(x0, y0, x1 - x0, y1 - y0); lx.setLineDash([]);
-      const bar = $('#selbar'); bar.classList.add('open');
-      const bw = bar.offsetWidth || 260;
-      bar.style.left = clamp((x0 + x1) / 2 - bw / 2, 12, W - bw - 12) + 'px';
-      bar.style.top = clamp(y0 - (bar.offsetHeight || 54) - 10, 70, Hh - 70) + 'px';
+      if (!$('#selbar').classList.contains('open')) { $('#selbar').classList.add('open'); document.body.classList.add('selon'); renderSelbar(); }
     }
-  } else $('#selbar').classList.remove('open');
+  } else if ($('#selbar').classList.contains('open')) { $('#selbar').classList.remove('open'); $('#selPop').classList.remove('open'); document.body.classList.remove('selon'); }
   lx.globalAlpha = 1;
 }
 
@@ -849,6 +852,7 @@ function guideTap() {
   lastGuideTap = now;
 }
 function tapCanvas() {
+  if ($('#selPop').classList.contains('open')) { $('#selPop').classList.remove('open'); return; }
   if (panel || popOpen()) { closePops(); return; }
   if (sel) { clearSel(); return; }
   setChrome(!chrome);
@@ -1086,12 +1090,42 @@ const KIND_IC = {
   all: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
   shapes: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="9" width="10" height="10" rx="1"/><circle cx="15.5" cy="8.5" r="5"/></svg>'
 };
+const SEL_IC = {
+  flip: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/></svg>',
+  sheet: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9l8-4 8 4-8 4z"/><path d="M4 14l8 4 8-4"/></svg>',
+  down: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>'
+};
 function renderSelbar() {
-  const acts = $('#selActs');
-  if (acts) acts.innerHTML = `<button data-act="selDup" aria-label="Duplicate" title="Duplicate">${LINE.copy}</button><button data-act="selDel" aria-label="Delete" title="Delete">${LINE.trash}</button><button data-act="selDone" aria-label="Done" title="Done">${LINE.check.replace(/width="18" height="18"/, 'width="22" height="22"')}</button>`;
-  const k = $('#selKinds'); if (!k) return;
-  const all = cutKinds.length === ALL_KINDS.length;
-  k.innerHTML = `<button data-act="kindAll" class="${all ? 'on' : ''}" aria-pressed="${all}" aria-label="Everything" title="Everything">${KIND_IC.all}</button>` + KINDS.filter(x => !x[3]).map(([id, t]) => { const on = !all && cutKinds.includes(id); return `<button data-act="kind" data-v="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="Only ${t.toLowerCase()}" title="${t}">${id === 'shapes' ? KIND_IC.shapes : glyph(GLYPH_OF[id], 48, 24)}</button>`; }).join('');
+  if (!sel || !P) return;
+  const all = cutKinds.length === ALL_KINDS.length, n = sel.ids.size;
+  const one = !all && cutKinds.length === 1 ? cutKinds[0] : null;
+  const icon = all ? KIND_IC.all : one === 'shapes' ? KIND_IC.shapes : one ? glyph(GLYPH_OF[one], 34, 17) : KIND_IC.all;
+  const label = (all ? 'All' : one ? KINDS.find(k => k[0] === one)[1] : cutKinds.length + ' kinds') + ' · ' + n;
+  $('#selbar').innerHTML = `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>
+  <span class="sdiv"></span>
+  <button class="ib" data-act="selDup" aria-label="Duplicate" title="Duplicate">${LINE.copy}</button>
+  <button class="ib" data-act="selFlip" aria-label="Flip" title="Flip">${SEL_IC.flip}</button>
+  <button class="ib" data-act="selPopSheet" aria-label="Move to another sheet" title="To sheet">${SEL_IC.sheet}</button>
+  <button class="ib" data-act="selDel" aria-label="Delete" title="Delete">${LINE.trash}</button>
+  <button id="selDone" data-act="selDone">Done</button>`;
+  const pop = $('#selPop'); if (pop.classList.contains('open')) renderSelPop(pop.dataset.kind);
+}
+function renderSelPop(kind) {
+  const pop = $('#selPop'); pop.dataset.kind = kind;
+  if (kind === 'filter') {
+    const all = cutKinds.length === ALL_KINDS.length;
+    pop.innerHTML = `<div class="hd">Pick up</div>` + [['all', 'Everything']].concat(KINDS.filter(x => !x[3]).map(k => [k[0], k[1]])).map(([k, t]) => {
+      const on = k === 'all' ? all : !all && cutKinds.includes(k);
+      return `<button class="it${on ? ' on' : ''}" data-act="${k === 'all' ? 'kindAll' : 'kind'}" data-v="${k}" aria-pressed="${on}"><span class="gi">${k === 'all' ? KIND_IC.all : k === 'shapes' ? KIND_IC.shapes : glyph(GLYPH_OF[k], 40, 20)}</span><b>${t}</b>${on ? LINE.check : ''}</button>`;
+    }).join('');
+  } else {
+    const others = P.sheets.filter(x => x.id !== sel.sheet).sort((a, b) => b.height - a.height);
+    pop.innerHTML = `<div class="hd">Move to sheet</div>` + (others.length ? others.map(x => `<button class="it" data-act="selToSheet" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m</span></button>`).join('') : `<div class="sub" style="padding:8px 10px 10px">Only one sheet so far. Add one in Trace sheets first.</div>`);
+  }
+  pop.classList.add('open');
+  const btn = document.querySelector(kind === 'filter' ? '#selFilter' : '#selbar [data-act=selPopSheet]'), r = btn.getBoundingClientRect(), pw = 230;
+  pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 12, W - pw - 12) + 'px';
+  pop.style.bottom = (Hh - $('#selbar').getBoundingClientRect().top + 8) + 'px';
 }
 function selBox() {
   const sh = P.sheets.find(s => s.id === sel.sheet); if (!sh) return null;
@@ -1112,8 +1146,9 @@ function clearSel() { if (!sel) return; commitMove(); sel = null; selBefore = nu
 
 /* ---------- Undo ---------- */
 function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
-function undo() { if (sel) { sel.dx = sel.dy = 0; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } const sh = P.sheets.find(s => s.id === e.id); if (sh) sh.strokes = e.before.slice(); F.push(e); need(); dirty(); renderTL(); }
-function redo() { const e = F.pop(); if (!e) { toast('Nothing to redo'); return; } const sh = P.sheets.find(s => s.id === e.id); if (sh) sh.strokes = e.after.slice(); H.push(e); need(); dirty(); renderTL(); }
+function applyEntry(e, key) { for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); } }
+function undo() { if (sel) { sel.dx = sel.dy = 0; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } applyEntry(e, 'before'); F.push(e); need(); dirty(); renderTL(); }
+function redo() { const e = F.pop(); if (!e) { toast('Nothing to redo'); return; } applyEntry(e, 'after'); H.push(e); need(); dirty(); renderTL(); }
 
 /* ---------- Saving (IndexedDB on this iPad) ---------- */
 let db = null;
@@ -1601,11 +1636,27 @@ document.addEventListener('click', async e => {
       closePops(); if (P.sheets.length < 2) { toast('A project keeps at least one sheet'); break; }
       const s = P.sheets.find(x => x.id === v);
       if (s.strokes.length && !(await confirmBox('Delete ' + s.name + '?', 'Its drawing goes with it.', 'Delete'))) break;
-      P.sheets = P.sheets.filter(x => x.id !== v); if (P.active === v) P.active = P.sheets[0].id; H = H.filter(h => h.id !== v); F = F.filter(h => h.id !== v); renderTL(); dirty(); need(); renderSheets(); break;
+      P.sheets = P.sheets.filter(x => x.id !== v); if (P.active === v) P.active = P.sheets[0].id; H = H.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); F = F.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); renderTL(); dirty(); need(); renderSheets(); break;
     }
     case 'selDel': { if (!sel.ids.size) break; const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(); commitMove(); sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); sel = null; record(sh, before); need(); renderRail(); break; }
     case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids; record(sh, before); need(); break; }
-    case 'selDone': clearSel(); break;
+    case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
+    case 'selPopFilter': case 'selPopSheet': { const k = a === 'selPopFilter' ? 'filter' : 'sheet', pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === k) pop.classList.remove('open'); else renderSelPop(k); break; }
+    case 'selFlip': {
+      if (!selEditing()) break; commitMove();
+      const sh = P.sheets.find(x => x.id === sel.sheet), b = selBox(), cx2 = b[0] + b[2], before = sh.strokes.slice(), ids = new Set();
+      sh.strokes = sh.strokes.map(x => { if (!sel.ids.has(x.id)) return x; const n = Object.assign({}, x, { id: uid(), p: x.p.map(q => [cx2 - q[0], q[1], q[2]]) }); ids.add(n.id); return n; });
+      sel.ids = ids; if (sel.loop) sel.loop = sel.loop.map(q => [cx2 - q[0], q[1]]); record(sh, before); need(); break;
+    }
+    case 'selToSheet': {
+      if (!selEditing()) break; commitMove();
+      const from = P.sheets.find(x => x.id === sel.sheet), to = P.sheets.find(x => x.id === v); if (!to) break;
+      const fb = from.strokes.slice(), tb = to.strokes.slice(), moving = from.strokes.filter(x => sel.ids.has(x.id));
+      from.strokes = from.strokes.filter(x => !sel.ids.has(x.id)); to.strokes = to.strokes.concat(moving);
+      H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }] }); F = []; dirty(); renderTL();
+      $('#selPop').classList.remove('open'); sel = null; P.active = to.id; renderSheets(); renderRail(); need();
+      toast('Moved ' + moving.length + ' stroke' + (moving.length > 1 ? 's' : '') + ' to ' + to.name); break;
+    }
     case 'close': closeModals(); break;
     case 'quick': closeModals(); newProject(quickName()); break;
     case 'newProject': { const n = await ask('New project', ''); if (n !== null) { closeModals(); newProject(n.trim() || 'Untitled'); } break; }
