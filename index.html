@@ -1300,7 +1300,7 @@ function blank(name) {
 }
 function load(p) {
   if (P) saveNow();
-  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = P.blocks || []; blkSel = null;
+  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = P.blocks || []; blkSel = null; faceSel = null;
   for (const s of P.sheets) s.strokes = s.strokes || [];
   H = []; F = []; sel = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
@@ -1669,7 +1669,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3.2 web · stage 2a, 3D massing</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3.3 web · stage 2a, 3D massing</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#f2f').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0) { P.f2f = v; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1713,7 +1713,7 @@ document.addEventListener('click', async e => {
     case 'settings': openSettings(); break;
     case 'plan': v3d ? exit3D() : enter3D(); break;
     case 'cam': T.cam.axo = v === 'axo'; renderTop(); render3D(); break;
-    case 'blkFloor': { const b = blocks().find(k => k.id === blkSel); if (b) { const n = Math.max(1, floorsOf(b) + +v); setHeight(b.id, Math.round(n * P.f2f * 100) / 100, true); } break; }
+    case 'blkFloor': { if (faceSel) { if (+v > 0) { const before = blocks().slice(); blockFromFace(P.f2f); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); } break; } const b = blocks().find(k => k.id === blkSel); if (b) { const n = Math.max(1, floorsOf(b) + +v); setHeight(b.id, Math.round(n * P.f2f * 100) / 100, true); } break; }
     case 'blkDel': { const before = blocks().slice(); P.blocks = before.filter(k => k.id !== blkSel); blkSel = null; recordBlocks(before); build3D(); renderAreas(); toast('Block removed. The sketch stays'); break; }
     case 'areasToggle': areasOpen = !areasOpen; renderAreas(); renderTop(); break;
     case 'blkPick': blkSel = blkSel === v ? null : v; if (v3d) build3D(); renderAreas(); break;
@@ -1811,7 +1811,7 @@ addEventListener('pagehide', () => saveNow());
 function renderAll() { renderTL(); renderTop(); renderRail(); renderPanel(); renderSheets(); renderGuides(); renderGuideBar(); }
 
 /* ---------- 3D: pull closed shapes up into blocks ---------- */
-let v3d = false, T = null, blkSel = null, areasOpen = true, threeLoading = null;
+let faceSel = null, v3d = false, T = null, blkSel = null, areasOpen = true, threeLoading = null;
 const BLOCK = { light: { bg: 0xF6F4EF, face: 0xFFFFFF, sel: 0xE8E5DD, edge: 0x2A2A2D, floor: 0x9A978F, cand: 0x1D1D1F }, dark: { bg: 0x17171A, face: 0xD8D6D0, sel: 0xBDBAB2, edge: 0x0E0E10, floor: 0x6E6C67, cand: 0xECEAE5 } };
 const pal3 = () => dark ? BLOCK.dark : BLOCK.light;
 const blocks = () => (P.blocks = P.blocks || []);
@@ -1977,7 +1977,9 @@ function build3D() {
     for (const cs of closedShapes(sh)) {
       if (used.has(cs.src)) continue;
       const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: pc.cand, transparent: true, opacity: act ? 0.09 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
+      const on = faceSel && faceSel.src === cs.src && faceSel.sheet === sh.id;
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: pc.cand, transparent: true, opacity: on ? 0.2 : act ? 0.09 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
+      if (on) { const ol = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(cs.pts.map(q => toV(THREE, q[0], q[1], sh.height + 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })); gCand.add(ol); }
       m.position.y = sh.height + 0.01; m.userData = { kind: 'cand', sheet: sh.id, src: cs.src, pts: cs.pts };
       gCand.add(m);
     }
@@ -2073,21 +2075,22 @@ addEventListener('pointerup', d3Up); addEventListener('pointercancel', d3Up);
 function tap3(x, y) {
   if (panel || popOpen()) { closePops(); return; }
   const hit = pick(x, y);
-  if (hit && hit.kind === 'block') { blkSel = hit.id; build3D(); renderAreas(); return; }
-  if (hit && hit.kind === 'cand') {
-    const before = blocks().slice();
-    const b = { id: uid(), sheet: hit.sheet, src: hit.src, pts: hit.pts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), h: P.f2f, name: 'Block ' + (blocks().length + 1) };
-    P.blocks = before.concat([b]); recordBlocks(before); blkSel = b.id; build3D(); renderAreas();
-    toast('Pulled up one floor. Drag the arrows or type a height'); return;
-  }
-  if (blkSel) { blkSel = null; build3D(); renderAreas(); return; }
+  if (hit && hit.kind === 'block') { faceSel = null; blkSel = hit.id; build3D(); renderAreas(); return; }
+  if (hit && hit.kind === 'cand') { blkSel = null; faceSel = { sheet: hit.sheet, src: hit.src, pts: hit.pts }; build3D(); renderAreas(); toast('Drag the arrows up to pull it up'); return; }
+  if (blkSel || faceSel) { blkSel = null; faceSel = null; build3D(); renderAreas(); return; }
   setChrome(!chrome);
+}
+// Turn the selected surface into a block; nothing is saved to history until the height is set.
+function blockFromFace(h) {
+  const f = faceSel; if (!f) return null;
+  const b = { id: uid(), sheet: f.sheet, src: f.src, pts: f.pts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), h, name: 'Block ' + (blocks().length + 1) };
+  P.blocks = blocks().concat([b]); faceSel = null; blkSel = b.id; return b;
 }
 function recordBlocks(before) { H.push({ blk: true, before, after: blocks().slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 
 /* Height pill: drag the arrows up or down, type a height, or step a floor at a time. */
 function placePill() {
-  const el = $('#hp'); const b = blocks().find(k => k.id === blkSel);
+  const el = $('#hp'); const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
@@ -2097,31 +2100,43 @@ function placePill() {
   el.style.top = clamp(top[1] - 74, 70, innerHeight - 140) + 'px';
 }
 function renderPill(b) {
-  const el = $('#hp'), n = floorsOf(b);
+  const el = $('#hp'), n = b.face ? 0 : floorsOf(b);
   el.innerHTML = `<button class="grip" id="hpGrip" aria-label="Drag up or down to change the height"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
   <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${b.h.toFixed(1)}" aria-label="Height in metres"><span>m</span></label>
-  <span class="fl" id="hpFl">${n} floor${n > 1 ? 's' : ''}</span>
+  <span class="fl" id="hpFl">${n} floor${n === 1 ? '' : 's'}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
-  <span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`;
-  $('#hpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 1000) setHeight(b.id, Math.round(v * 10) / 10, true); });
+  ${b.face ? '' : `<span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
+  $('#hpIn').addEventListener('change', e => {
+    const v = parseFloat(e.target.value); if (!(v > 0 && v < 1000)) return;
+    const h = Math.round(v * 10) / 10;
+    if (faceSel) { const before = blocks().slice(); blockFromFace(h); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); }
+    else setHeight(b.id, h, true);
+  });
   $('#hpGrip').addEventListener('pointerdown', gripDown);
 }
 let grip = null;
 function gripDown(e) {
   e.preventDefault(); e.stopPropagation();
+  const before = blocks().slice();
+  if (faceSel) { blockFromFace(0.1); build3D(); }
   const b = blocks().find(k => k.id === blkSel); if (!b) return;
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const p0 = project3(toV(THREE, cx, cy, baseOf(b) + b.h)), p1 = project3(toV(THREE, cx, cy, baseOf(b) + b.h + 1));
-  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, Math.abs(p1[1] - p0[1])), before: blocks().slice() };
+  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, Math.abs(p1[1] - p0[1])), before };
   try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
   if (!grip || e.pointerId !== grip.id) return;
   let h = grip.h0 + (grip.y0 - e.clientY) / grip.ppm;
   const f = Math.round(h / P.f2f) * P.f2f; h = Math.abs(h - f) < 0.35 ? f : Math.round(h * 10) / 10;
-  setHeight(blkSel, Math.max(0.5, h), false);
+  setHeight(blkSel, Math.max(0.1, h), false);
 });
-addEventListener('pointerup', e => { if (grip && e.pointerId === grip.id) { const g = grip; grip = null; if (blocks().some((k, i) => k !== g.before[i]) || blocks().length !== g.before.length) recordBlocks(g.before); } });
+addEventListener('pointerup', e => {
+  if (!grip || e.pointerId !== grip.id) return;
+  const g = grip; grip = null; const b = blocks().find(k => k.id === blkSel);
+  if (b && b.h < 0.3 && !g.before.some(k => k.id === b.id)) { P.blocks = g.before.slice(); blkSel = null; faceSel = { sheet: b.sheet, src: b.src, pts: b.pts }; $('#hp').classList.remove('open'); build3D(); renderAreas(); return; }
+  if (blocks().length !== g.before.length || blocks().some((k, i) => k !== g.before[i])) recordBlocks(g.before);
+});
 function setHeight(id, h, rec) {
   const before = blocks().slice(), i = before.findIndex(k => k.id === id); if (i < 0) return;
   P.blocks = before.map(k => k.id === id ? Object.assign({}, k, { h }) : k);
@@ -2153,9 +2168,9 @@ async function enter3D() {
   closePops(); clearSel();
   try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; }
   if (!T) init3D(); else frameAll();
-  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); build3D(); renderAreas(); toast('Tap a closed shape to pull it up');
+  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
 }
-function exit3D() { v3d = false; blkSel = null; document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
+function exit3D() { v3d = false; blkSel = null; faceSel = null; document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
 addEventListener('resize', () => resize3D());
 
 /* Plan: blocks show as a light footprint with their floors and height. */
