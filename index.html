@@ -272,6 +272,12 @@ body.v3d #viewSeg{display:flex}
 #elevTag .sb2{width:32px;height:32px;border-radius:9px;font-size:18px}
 </style>
 <div id="viewsPop" class="panel chrome"></div><div id="fdim"></div>
+<button id="fhandle" aria-label="Drag to pull out or push in"><span><svg width="22" height="52" viewBox="0 0 22 52" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4v44M5 11l6-7 6 7M5 41l6 7 6-7"/></svg></span></button>
+<style>
+#fhandle{position:fixed;display:none;width:0;height:0;padding:0;border:0;background:none;z-index:6;touch-action:none}
+#fhandle.open{display:block}
+#fhandle span{position:absolute;left:-23px;top:-37px;width:46px;height:74px;border-radius:23px;background:var(--ink);color:var(--onInk);display:flex;align-items:center;justify-content:center;transform:rotate(var(--ang,0deg));transform-origin:23px 37px;box-shadow:0 0 0 3px rgba(242,107,29,.9),0 6px 18px rgba(0,0,0,.25);cursor:grab}
+</style>
 <style>
 #fdim{position:fixed;display:none;padding:6px 10px;border-radius:10px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none;z-index:9;white-space:nowrap}
 #fdim.open{display:block}
@@ -1786,7 +1792,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.6 web · stage 2b, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.6.1 web · stage 2b, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2394,11 +2400,16 @@ function placePill() {
     const prof = faceProfile(), pl = faceEd.plane; let cu = 0, cv = 0, n = 0, mv = -Infinity; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; mv = Math.max(mv, q[1]); })); cu /= n; cv /= n;
     const top = project3(toThree(T.THREE, planeToWorld(pl, cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
     if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
+    // The push-pull handle stands on the face itself, at the middle of what will move, pointing straight out of it.
+    const fh = $('#fhandle'), c3 = planeToWorld(pl, cu, cv, (faceEd.d || 0) + 0.02), a = project3(toThree(T.THREE, c3)), b2 = project3(toThree(T.THREE, V3.add(c3, pl.N)));
+    const ang = Math.atan2(b2[1] - a[1], b2[0] - a[0]) * 180 / Math.PI + 90, ok = faceEd.sel !== -2 && a[2] < 1;
+    fh.classList.toggle('open', ok); fh.style.left = a[0] + 'px'; fh.style.top = a[1] + 'px'; fh.style.setProperty('--ang', ang + 'deg');
     const w = el.offsetWidth || 400;
     el.style.left = clamp(top[0] - w / 2, 12, innerWidth - w - 12) + 'px';
     el.style.top = clamp(top[1] - (el.offsetHeight || 54) - 26, 70, innerHeight - (el.offsetHeight || 54) - 12) + 'px';
     return;
   } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
+  $('#fhandle').classList.remove('open');
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
@@ -2408,7 +2419,7 @@ function placePill() {
   el.style.top = clamp(top[1] - (el.offsetHeight || 54) - 26, 70, innerHeight - (el.offsetHeight || 54) - 12) + 'px';
 }
 let pillMore = false;
-function refreshPill() { const el = $('#hp'); el.classList.remove('open'); $('#bsPop').classList.remove('open'); el.dataset.id = ''; render3D(); }
+function refreshPill() { const el = $('#hp'); el.classList.remove('open'); if (!faceEd) $('#fhandle').classList.remove('open'); $('#bsPop').classList.remove('open'); el.dataset.id = ''; render3D(); }
 function renderPill(b) {
   const el = $('#hp'), n = b.face ? 0 : floorsOf(b);
   if (!b.face && floorSel && floorSel.id === b.id) { renderFloorPill(b); return; }
@@ -2868,7 +2879,7 @@ function enterFace(b, mesh, hit) {
   floorSel = null; refreshPill(); build3D();
   toast('Draw a rectangle or a line on this face, or pull the whole face');
 }
-function exitFace() { if (!faceEd) return; faceEd = null; $('#fdim').classList.remove('open'); refreshPill(); build3D(); }
+function exitFace() { if (!faceEd) return; faceEd = null; $('#fdim').classList.remove('open'); $('#fhandle').classList.remove('open'); refreshPill(); build3D(); }
 // The profile of what will be pushed or pulled: the picked region, or the whole face.
 function faceProfile() { if (!faceEd) return null; return faceEd.sel >= 0 && faceEd.regions[faceEd.sel] ? faceEd.regions[faceEd.sel] : faceEd.loops; }
 function regionAt(q) { let best = -1, ba = Infinity; faceEd.regions.forEach((r, i) => { if (inLoops(q, r)) { const a = faceArea(r); if (a < ba) { ba = a; best = i; } } }); return best; }
@@ -2956,8 +2967,7 @@ function cancelFace() { if (faceEd && faceEd.before) { P.blocks = faceEd.before;
 // The face handle: drag along the face's normal, type a depth, cut through, finish.
 function renderFacePill(el) {
   const f = faceEd, what = f.sel >= 0 ? 'Shape' : f.sel === -2 ? 'Pick a side' : 'Whole face', d = f.d || 0;
-  el.innerHTML = `<button class="grip" id="fpGrip" aria-label="Drag to pull out or push in"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
-  <label class="hv"><input id="fpIn" type="number" inputmode="decimal" step="0.1" value="${d.toFixed(1)}" aria-label="Depth in metres: plus pulls out, minus pushes in"><span>m</span></label>
+  el.innerHTML = `<label class="hv"><input id="fpIn" type="number" inputmode="decimal" step="0.1" value="${d.toFixed(1)}" aria-label="Depth in metres: plus pulls out, minus pushes in"><span>m</span></label>
   <span class="fl">${d > 0 ? 'Out' : d < 0 ? 'In' : what}</span>
   <span class="sdiv"></span>
   <div class="seg ftool"><button data-act="fTool" data-v="rect" class="${f.tool === 'rect' ? 'on' : ''}" aria-label="Draw rectangles">▭</button><button data-act="fTool" data-v="line" class="${f.tool === 'line' ? 'on' : ''}" aria-label="Draw lines">╱</button></div>
@@ -2965,7 +2975,7 @@ function renderFacePill(el) {
   <span class="sdiv"></span>
   <button class="pill dark" style="height:40px" data-act="fDone">Done</button>`;
   $('#fpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(clamp(v, -500, 500)); refreshPill(); });
-  $('#fpGrip').addEventListener('pointerdown', fgripDown);
+
 }
 let fgrip = null;
 function fgripDown(e) {
@@ -2979,6 +2989,7 @@ function fgripDown(e) {
   fgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, d0: faceEd.d || 0, dir: [dir[0] / ppm, dir[1] / ppm], ppm };
   try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
 }
+$('#fhandle').addEventListener('pointerdown', e => { if (faceEd) fgripDown(e); });
 addEventListener('pointermove', e => {
   if (!fgrip || e.pointerId !== fgrip.id) return;
   const along = ((e.clientX - fgrip.x0) * fgrip.dir[0] + (e.clientY - fgrip.y0) * fgrip.dir[1]) / fgrip.ppm;
