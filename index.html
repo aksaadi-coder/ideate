@@ -192,6 +192,26 @@ body.v3d #viewSeg{display:flex}
 #areas tfoot td{font-weight:700;border-bottom:0}
 </style>
 <div id="hp" class="panel"></div>
+<style>
+#stk{position:fixed;right:calc(24px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 48px));max-height:55vh;overflow:auto;border-radius:20px;padding:12px 14px;display:none;flex-direction:column;gap:8px;z-index:6;touch-action:pan-y}
+#stk.open{display:flex}
+#stk .stkrows{display:flex;flex-direction:column;gap:4px}
+#stk .stkrow{display:flex;align-items:center;gap:6px;padding:4px;border-radius:12px;background:var(--hair)}
+#stk input,#stk select,#hp select{height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--field);font-size:14px;color:var(--ink)}
+#stk .nm{flex:1;min-width:70px;padding:0 8px}
+#stk .mini{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--sub)}
+#stk .mini input{width:54px;text-align:center;font-weight:600}
+#stk select{width:104px;padding:0 4px}
+#stk .rep{width:32px;height:32px;border-radius:9px;font-size:16px;color:var(--sub)}
+#stk .rep.on{background:var(--ink);color:var(--onInk)}
+#stk .mv{display:flex}#stk .mv button{width:26px;height:32px;border-radius:8px;color:var(--sub)}
+#stk .del{width:34px;height:34px}
+#stk .stkfoot{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#stk .stkfoot select{width:auto;padding:0 8px;height:40px}
+#stk .sb2{width:36px;height:36px;border-radius:10px;font-size:20px}
+#hp .usel{padding:0 6px}
+</style>
+<div id="stk" class="panel"></div>
 <div id="areas" class="panel chrome"></div>
 
 <style>
@@ -1247,7 +1267,7 @@ function clearSel() { smoothSess = null; if (!sel) return; commitMove(); sel = n
 /* ---------- Undo ---------- */
 function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 function applyEntry(e, key) {
-  if (e.blk) { P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) blkSel = null; if (v3d) build3D(); renderAreas(); return; }
+  if (e.blk) { P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (v3d) { build3D(); refreshPill(); renderStack(); } renderAreas(); return; }
   for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); }
   if (v3d) build3D();
 }
@@ -1303,7 +1323,7 @@ function blank(name) {
 }
 function load(p) {
   if (P) saveNow();
-  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = P.blocks || []; blkSel = null; faceSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
+  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = P.blocks || []; blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) s.strokes = s.strokes || [];
   H = []; F = []; sel = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
@@ -1672,7 +1692,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3.5 web · stage 2a, 3D massing</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1716,12 +1736,20 @@ document.addEventListener('click', async e => {
     case 'settings': openSettings(); break;
     case 'plan': v3d ? exit3D() : enter3D(); break;
     case 'cam': T.cam.axo = v === 'axo'; renderTop(); render3D(); break;
-    case 'blkFloor': { if (faceSel) { if (+v > 0) { const before = blocks().slice(); blockFromFace(P.gf); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); } break; } const b = blocks().find(k => k.id === blkSel); if (b) { const n = Math.max(1, floorsOf(b) + +v); setHeight(b.id, heightFor(b, n), true); } break; }
-    case 'blkLevels': pillMore = !pillMore; refreshPill(); break;
-    case 'blkLevelsReset': { const before = blocks().slice(), b = before.find(x => x.id === blkSel); if (!b) break; const n = floorsOf(b); P.blocks = before.map(x => { if (x.id !== b.id) return x; const c = Object.assign({}, x); delete c.gf; delete c.tf; c.h = heightFor(c, n); return c; }); recordBlocks(before); build3D(); renderAreas(); refreshPill(); break; }
-    case 'blkDel': { const before = blocks().slice(); P.blocks = before.filter(k => k.id !== blkSel); blkSel = null; recordBlocks(before); build3D(); renderAreas(); toast('Block removed. The sketch stays'); break; }
+    case 'blkFloor': { if (faceSel) { if (+v > 0) { const before = blocks().slice(); blockFromFace(P.gf); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); } break; } const b = blocks().find(k => k.id === blkSel); if (b) { setFloors(b.id, floorsOf(b) + +v, true); } break; }
+    case 'blkLevels': stkOpen = !stkOpen; renderStack(); refreshPill(); break;
+    case 'floorDone': floorSel = null; refreshPill(); build3D(); break;
+    case 'stkClose': stkOpen = false; renderStack(); refreshPill(); break;
+    case 'stkAdd': editStack(st => { const t = st.length - 1, top = st[t]; const plant = top && /plant/i.test(top.name || '') ; const g = { name: 'Floors', h: P.tf, n: 1, use: '' }; if (plant) st.splice(t, 0, g); else st.push(g); return st; }); break;
+    case 'stkDel': editStack(st => { if (st.length > 1) st.splice(+v, 1); return st; }); break;
+    case 'stkUp': editStack(st => { const i = +v; if (i < st.length - 1) [st[i], st[i + 1]] = [st[i + 1], st[i]]; return st; }); break;
+    case 'stkDown': editStack(st => { const i = +v; if (i > 0) [st[i], st[i - 1]] = [st[i - 1], st[i]]; return st; }); break;
+    case 'stkRep': editStack(st => st.map((g, i) => Object.assign({}, g, { rep: i === +v || undefined }))); break;
+    case 'stkSave': { const b = blocks().find(k => k.id === blkSel); if (!b) break; const n = await ask('Name this floor stack', ''); if (n && n.trim()) { const pr = store.get('stackPresets', []).filter(x => x.name !== n.trim()); pr.push({ name: n.trim(), stack: JSON.parse(JSON.stringify(stackOf(b))) }); store.set('stackPresets', pr); toast('Saved preset ' + n.trim()); renderStack(); } break; }
+    case 'blkLevelsReset': { const before = blocks().slice(), b = before.find(x => x.id === blkSel); if (!b) break; const n = floorsOf(b); P.blocks = before.map(x => { if (x.id !== b.id) return x; const c = Object.assign({}, x); delete c.gf; delete c.tf; delete c.stack; c.h = heightFor(c, n); return c; }); recordBlocks(before); floorSel = null; build3D(); renderAreas(); renderStack(); refreshPill(); break; }
+    case 'blkDel': { const before = blocks().slice(); P.blocks = before.filter(k => k.id !== blkSel); blkSel = null; floorSel = null; stkOpen = false; renderStack(); recordBlocks(before); build3D(); renderAreas(); toast('Block removed. The sketch stays'); break; }
     case 'areasToggle': areasOpen = !areasOpen; renderAreas(); renderTop(); break;
-    case 'blkPick': blkSel = blkSel === v ? null : v; if (v3d) build3D(); renderAreas(); break;
+    case 'blkPick': blkSel = blkSel === v ? null : v; floorSel = null; if (v3d) { refreshPill(); build3D(); renderStack(); } renderAreas(); break;
     case 'chrome': setChrome(true); break;
     case 'top': topAction(b.dataset.k); break;
     case 'panel': { const n = panel === v ? null : v; closePops('panel'); panel = n; renderRail(); renderPanel(); break; }
@@ -1816,7 +1844,7 @@ addEventListener('pagehide', () => saveNow());
 function renderAll() { renderTL(); renderTop(); renderRail(); renderPanel(); renderSheets(); renderGuides(); renderGuideBar(); }
 
 /* ---------- 3D: pull closed shapes up into blocks ---------- */
-let faceSel = null, v3d = false, T = null, blkSel = null, areasOpen = true, threeLoading = null;
+let floorSel = null, stkOpen = false, faceSel = null, v3d = false, T = null, blkSel = null, areasOpen = true, threeLoading = null;
 const BLOCK = { light: { bg: 0xF6F4EF, face: 0xFFFFFF, sel: 0xE8E5DD, edge: 0x2A2A2D, floor: 0x9A978F, cand: 0x1D1D1F }, dark: { bg: 0x17171A, face: 0xD8D6D0, sel: 0xBDBAB2, edge: 0x0E0E10, floor: 0x6E6C67, cand: 0xECEAE5 } };
 const pal3 = () => dark ? BLOCK.dark : BLOCK.light;
 const SEL_TINT = 0xE3A23B; // warm amber, used only to show what is selected in 3D
@@ -1826,9 +1854,47 @@ const baseOf = b => { const s = sheetOf(b); return s ? s.height : 0; };
 // Floors: a ground floor, then typical floors above. A block can have its own heights.
 const gfOf = b => (b && b.gf > 0) ? b.gf : (P.gf || P.f2f || 4.5);
 const tfOf = b => (b && b.tf > 0) ? b.tf : (P.tf || P.f2f || 4.5);
-const floorsOf = b => { const g = gfOf(b), t = tfOf(b); return b.h <= g + 0.05 ? 1 : 1 + Math.ceil((b.h - g - 0.05) / t); };
-const heightFor = (b, n) => Math.round((gfOf(b) + Math.max(0, n - 1) * tfOf(b)) * 100) / 100;
-function levelsOf(b, upTo) { const out = []; let y = gfOf(b); while (y < upTo - 0.05 && out.length < 400) { out.push(y); y += tfOf(b); } return out; }
+const r2 = v => Math.round(v * 100) / 100;
+const USES = ['', 'Retail', 'Office', 'Residential', 'Hotel', 'Community', 'Parking', 'Plant'];
+const derivedFloors = b => { const g = gfOf(b), t = tfOf(b); return b.h <= g + 0.05 ? 1 : 1 + Math.ceil((b.h - g - 0.05) / t); };
+// A block's floor stack: groups of floors from the ground up, each a height × a count, with an optional use.
+// Blocks without their own stack follow the project's ground and typical heights.
+function stackOf(b) {
+  if (b.stack && b.stack.length) return b.stack;
+  const n = derivedFloors(b);
+  return [{ name: 'Ground', h: gfOf(b), n: 1, use: '' }, { name: 'Typical', h: tfOf(b), n: Math.max(0, n - 1), use: '', rep: true }];
+}
+const stackHeight = st => r2(st.reduce((a, g) => a + g.h * g.n, 0));
+const repIndex = st => { const i = st.findIndex(g => g.rep); if (i >= 0) return i; let m = 0; st.forEach((g, k) => { if (g.n > st[m].n) m = k; }); return m; };
+const floorsOf = b => b.stack && b.stack.length ? Math.max(1, b.stack.reduce((a, g) => a + g.n, 0)) : derivedFloors(b);
+function expandStack(st) { const out = []; st.forEach((g, gi) => { for (let k = 0; k < g.n; k++) out.push({ name: g.name, h: g.h, use: g.use || '', rep: !!g.rep, gi }); }); return out; }
+function compressStack(fl) {
+  const out = [];
+  for (const f of fl) { const l = out[out.length - 1]; if (l && l.name === f.name && l.h === f.h && (l.use || '') === f.use && !!l.rep === !!f.rep) l.n++; else out.push({ name: f.name, h: f.h, n: 1, use: f.use, rep: f.rep || undefined }); }
+  if (!out.some(g => g.rep) && out.length) out[repIndex(out)].rep = true;
+  return out;
+}
+const heightFor = (b, n) => {
+  if (!(b.stack && b.stack.length)) return r2(gfOf(b) + Math.max(0, n - 1) * tfOf(b));
+  const st = b.stack, ri = repIndex(st), others = st.reduce((a, g, i) => a + (i === ri ? 0 : g.n), 0);
+  return stackHeight(st.map((g, i) => i === ri ? Object.assign({}, g, { n: Math.max(0, n - others) }) : g));
+};
+// The block with n floors: a stacked block grows or shrinks its repeating group only.
+function withFloors(b, n) {
+  n = Math.max(1, n);
+  if (!(b.stack && b.stack.length)) return Object.assign({}, b, { h: heightFor(b, n) });
+  const st = b.stack, ri = repIndex(st), others = st.reduce((a, g, i) => a + (i === ri ? 0 : g.n), 0);
+  const ns = st.map((g, i) => i === ri ? Object.assign({}, g, { n: Math.max(0, n - others) }) : g);
+  return Object.assign({}, b, { stack: ns, h: stackHeight(ns) });
+}
+function withStack(b, st) { st = st.filter(g => g.n > 0 || g.rep); if (!st.some(g => g.rep) && st.length) st[repIndex(st)] = Object.assign({}, st[repIndex(st)], { rep: true }); return Object.assign({}, b, { stack: st, h: Math.max(0.1, stackHeight(st)) }); }
+// Floor tops inside the block (the lines between floors).
+function levelsOf(b, upTo) {
+  const out = [];
+  if (b.stack && b.stack.length) { let y = 0; for (const f of expandStack(b.stack)) { y += f.h; if (y < upTo - 0.05) out.push(r2(y)); } return out; }
+  let y = gfOf(b); while (y < upTo - 0.05 && out.length < 400) { out.push(y); y += tfOf(b); } return out;
+}
+const isStacked = b => !!(b.stack && b.stack.length);
 // The next floor level above a height, counted from the ground.
 function nextLevel(h) { const g = P.gf, t = P.tf; if (h < g - 0.01) return g; const k = Math.floor((h - g) / t + 1e-6); return Math.round((g + (k + 1) * t) * 100) / 100; }
 function polyAreaM2(pts) { return polyArea(pts) / (PXM * PXM); }
@@ -1962,7 +2028,17 @@ function build3D() {
     gBlocks.add(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: pc.edge, transparent: true, opacity: sel ? 0.95 : 0.7 }));
     e.position.y = base; gBlocks.add(e);
-    if (sel) {
+    if (sel && floorSel && floorSel.id === b.id) {
+      // A picked floor: its band takes the selection tint.
+      const fl = expandStack(stackOf(b)); let y0 = 0; for (let i = 0; i < floorSel.i && i < fl.length; i++) y0 += fl[i].h;
+      const fh = (fl[floorSel.i] || fl[fl.length - 1]).h, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
+      const big = b.pts.map(q => [cx + (q[0] - cx) * 1.006, cy + (q[1] - cy) * 1.006]);
+      const bg = new THREE.ExtrudeGeometry(shapeOf(THREE, big), { depth: fh, bevelEnabled: false }); bg.rotateX(-Math.PI / 2);
+      const band = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: 0.5, depthWrite: false }));
+      band.position.y = base + y0; gBlocks.add(band);
+      const be = new THREE.LineSegments(new THREE.EdgesGeometry(bg, 25), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }));
+      be.position.y = base + y0; gBlocks.add(be);
+    } else if (sel) {
       // Selected: the top surface takes the selection tint and a firm outline.
       const tg = new THREE.ShapeGeometry(shapeOf(THREE, b.pts)); tg.rotateX(-Math.PI / 2);
       const top = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -2051,7 +2127,7 @@ function pick(x, y) {
   const { THREE, raycaster } = T;
   raycaster.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
   const hits = raycaster.intersectObjects([...T.gBlocks.children.filter(o => o.userData.kind === 'block'), ...T.gCand.children], false);
-  return hits.length ? hits[0].object.userData : null;
+  return hits.length ? Object.assign({ point: hits[0].point }, hits[0].object.userData) : null;
 }
 
 /* Gestures in 3D: one finger or the Pencil turns the model, two fingers move and zoom, a tap picks. */
@@ -2097,9 +2173,20 @@ addEventListener('pointerup', d3Up); addEventListener('pointercancel', d3Up);
 function tap3(x, y) {
   if (panel || popOpen()) { closePops(); return; }
   const hit = pick(x, y);
-  if (hit && hit.kind === 'block') { faceSel = null; blkSel = hit.id; build3D(); renderAreas(); return; }
+  if (hit && hit.kind === 'block') {
+    faceSel = null;
+    const b = blocks().find(k => k.id === hit.id), y = hit.point ? hit.point.y - baseOf(b) : b.h;
+    if (blkSel === hit.id && y < b.h - 0.08) {
+      // Tap again on a side: pick the floor there.
+      const fl = expandStack(stackOf(b)); let acc = 0, idx = fl.length - 1;
+      for (let i = 0; i < fl.length; i++) { if (y < acc + fl[i].h) { idx = i; break; } acc += fl[i].h; }
+      floorSel = { id: b.id, i: idx }; refreshPill(); build3D(); return;
+    }
+    floorSel = null; blkSel = hit.id; refreshPill(); build3D(); renderAreas(); return;
+  }
   if (hit && hit.kind === 'cand') { blkSel = null; faceSel = { sheet: hit.sheet, src: hit.src, pts: hit.pts }; build3D(); renderAreas(); toast('Drag the arrows up to pull it up'); return; }
-  if (blkSel || faceSel) { blkSel = null; faceSel = null; build3D(); renderAreas(); return; }
+  if (floorSel) { floorSel = null; refreshPill(); build3D(); return; }
+  if (blkSel || faceSel) { blkSel = null; faceSel = null; stkOpen = false; renderStack(); build3D(); renderAreas(); return; }
   setChrome(!chrome);
 }
 // Turn the selected surface into a block; nothing is saved to history until the height is set.
@@ -2125,23 +2212,33 @@ let pillMore = false;
 function refreshPill() { const el = $('#hp'); el.classList.remove('open'); el.dataset.id = ''; render3D(); }
 function renderPill(b) {
   const el = $('#hp'), n = b.face ? 0 : floorsOf(b);
+  if (!b.face && floorSel && floorSel.id === b.id) { renderFloorPill(b); return; }
   el.innerHTML = `<button class="grip" id="hpGrip" aria-label="Drag up or down to change the height"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
   <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${b.h.toFixed(1)}" aria-label="Height in metres"><span>m</span></label>
   <span class="fl" id="hpFl">${n} floor${n === 1 ? '' : 's'}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
-  ${b.face ? '' : `<button class="sb2" data-act="blkLevels" aria-label="Floor heights for this block" aria-expanded="${!!pillMore}">${LINE.settings}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}
-  ${!b.face && pillMore ? `<div class="hpmore"><span class="sub">This block</span>
-    <label>Ground<input id="bGf" type="number" inputmode="decimal" step="0.1" value="${gfOf(b)}" aria-label="Ground floor height for this block"><span>m</span></label>
-    <label>Typical<input id="bTf" type="number" inputmode="decimal" step="0.1" value="${tfOf(b)}" aria-label="Typical floor height for this block"><span>m</span></label>
-    ${b.gf || b.tf ? `<button class="pill" style="height:34px" data-act="blkLevelsReset">Use project</button>` : ''}</div>` : ''}`;
-  for (const [id, k] of [['#bGf', 'gf'], ['#bTf', 'tf']]) { const inp = $(id); if (inp) inp.addEventListener('change', e => { const v = parseFloat(e.target.value); if (!(v > 0 && v < 100)) return; const before = blocks().slice(), n = floorsOf(b); P.blocks = before.map(x => x.id === b.id ? Object.assign({}, x, { [k]: Math.round(v * 100) / 100 }) : x); const nb = P.blocks.find(x => x.id === b.id); P.blocks = P.blocks.map(x => x.id === b.id ? Object.assign({}, x, { h: heightFor(nb, n) }) : x); recordBlocks(before); build3D(); renderAreas(); refreshPill(); }); }
+  ${b.face ? '' : `<button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
   $('#hpIn').addEventListener('change', e => {
     const v = parseFloat(e.target.value); if (!(v > 0 && v < 1000)) return;
     const h = Math.round(v * 10) / 10;
     if (faceSel) { const before = blocks().slice(); blockFromFace(h); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); }
-    else setHeight(b.id, h, true);
+    else { const cur = blocks().find(k => k.id === b.id); if (isStacked(cur)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); }
   });
   $('#hpGrip').addEventListener('pointerdown', gripDown);
+}
+function renderFloorPill(b) {
+  const el = $('#hp'), fl = expandStack(stackOf(b)), i = Math.min(floorSel.i, fl.length - 1), f = fl[i];
+  el.innerHTML = `<span class="fl">Floor ${i + 1} of ${fl.length}</span>
+  <label class="hv"><input id="flH" type="number" inputmode="decimal" step="0.1" min="1" value="${f.h}" aria-label="Height of this floor in metres"><span>m</span></label>
+  <select id="flUse" aria-label="Use of this floor" class="usel">${USES.map(u => `<option value="${u}" ${u === f.use ? 'selected' : ''}>${u || 'No use'}</option>`).join('')}</select>
+  <span class="sdiv"></span><button class="pill" style="height:40px" data-act="floorDone">Whole block</button>`;
+  const apply = props => {
+    const before = blocks().slice(), cur = before.find(k => k.id === b.id), all = expandStack(stackOf(cur));
+    const nf = all.map((x, k) => k === i ? Object.assign({}, x, props, { name: props.h !== undefined && props.h !== x.h ? 'Floor ' + (k + 1) : x.name, rep: props.h !== undefined && props.h !== x.h ? false : x.rep }) : x);
+    P.blocks = before.map(k => k.id === b.id ? withStack(k, compressStack(nf)) : k); recordBlocks(before); build3D(); renderAreas(); renderStack();
+  };
+  $('#flH').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v >= 1 && v < 60) apply({ h: r2(v) }); });
+  $('#flUse').addEventListener('change', e => apply({ use: e.target.value }));
 }
 let grip = null;
 function gripDown(e) {
@@ -2157,6 +2254,8 @@ function gripDown(e) {
 addEventListener('pointermove', e => {
   if (!grip || e.pointerId !== grip.id) return;
   let h = grip.h0 + (grip.y0 - e.clientY) / grip.ppm;
+  const sb = blocks().find(k => k.id === blkSel);
+  if (sb && isStacked(sb)) { let best = 1, bd = Infinity; for (let n = 1; n < 400; n++) { const d = Math.abs(heightFor(sb, n) - h); if (d < bd) { bd = d; best = n; } else if (heightFor(sb, n) > h) break; } setFloors(sb.id, best, false); return; }
   const bb = blocks().find(k => k.id === blkSel), lv = [0].concat(levelsOf(bb, h + 20)).concat([heightFor(bb, floorsOf(Object.assign({}, bb, { h: h + 20 })))]);
   const f = lv.reduce((a, x) => Math.abs(x - h) < Math.abs(a - h) ? x : a, 0); h = Math.abs(h - f) < 0.35 ? f : Math.round(h * 10) / 10;
   setHeight(blkSel, Math.max(0.1, h), false);
@@ -2172,14 +2271,63 @@ function ensureRoom() {
   if (!T) return; const top = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
   const need2 = top * 1.6 + 12; if (T.cam.d < need2) T.cam.d = need2;
 }
+function setFloors(id, n, rec) {
+  const before = blocks().slice(), b = before.find(k => k.id === id); if (!b) return;
+  P.blocks = before.map(k => k.id === id ? withFloors(k, n) : k);
+  if (rec) recordBlocks(before);
+  afterHeight(id);
+}
+function afterHeight(id) {
+  const b = blocks().find(k => k.id === id); if (!b) return;
+  const n = floorsOf(b), inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = b.h.toFixed(1);
+  const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
+  ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
+}
 function setHeight(id, h, rec) {
   const before = blocks().slice(), i = before.findIndex(k => k.id === id); if (i < 0) return;
+  if (isStacked(before[i])) { let best = 1, bd = Infinity; for (let n = 1; n < 400; n++) { const d = Math.abs(heightFor(before[i], n) - h); if (d < bd) { bd = d; best = n; } } setFloors(id, best, rec); return; }
   P.blocks = before.map(k => k.id === id ? Object.assign({}, k, { h }) : k);
   if (rec) recordBlocks(before);
   const b = P.blocks[i], el = $('#hp'), n = floorsOf(b);
   const inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = h.toFixed(1);
   const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
-  ensureRoom(); build3D(); renderAreas(); dirty(true);
+  ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
+}
+
+/* Floor stack panel: the block's floor groups, top floor first. */
+function editStack(fn) {
+  const before = blocks().slice(), b = before.find(k => k.id === blkSel); if (!b) return;
+  const st = fn(JSON.parse(JSON.stringify(stackOf(b))));
+  P.blocks = before.map(k => k.id === b.id ? withStack(k, st) : k); recordBlocks(before); floorSel = null;
+  afterHeight(b.id); refreshPill();
+}
+function renderStack() {
+  const el = $('#stk'), b = blocks().find(k => k.id === blkSel);
+  if (!v3d || !b || !stkOpen) { el.classList.remove('open'); return; }
+  const st = stackOf(b), fl = floorsOf(b), presets = store.get('stackPresets', []);
+  const rows = st.map((g, i) => ({ g, i })).reverse();
+  el.innerHTML = `<div class="row"><span class="lbl">Floor stack · ${esc(b.name || 'Block')}</span><button class="sb2" data-act="stkClose" aria-label="Close floor stack">×</button></div>
+  <div class="sub">${fl} floors · ${b.h.toFixed(1)} m. The row marked ↕ grows or shrinks with the handle.</div>
+  <div class="stkrows">${rows.map(({ g, i }) => `<div class="stkrow">
+    <button class="rep${g.rep ? ' on' : ''}" data-act="stkRep" data-v="${i}" aria-pressed="${!!g.rep}" aria-label="Make ${esc(g.name)} the repeating floors">↕</button>
+    <input class="nm" data-k="name" data-i="${i}" value="${esc(g.name)}" aria-label="Name of this group">
+    <label class="mini"><input data-k="h" data-i="${i}" type="number" inputmode="decimal" step="0.1" min="1" value="${g.h}" aria-label="Floor height in metres">m</label>
+    <label class="mini">×<input data-k="n" data-i="${i}" type="number" inputmode="numeric" step="1" min="0" value="${g.n}" aria-label="Number of floors"></label>
+    <select data-k="use" data-i="${i}" aria-label="Use">${USES.map(u => `<option value="${u}" ${u === (g.use || '') ? 'selected' : ''}>${u || 'Use'}</option>`).join('')}</select>
+    <span class="mv"><button data-act="stkUp" data-v="${i}" aria-label="Move up">↑</button><button data-act="stkDown" data-v="${i}" aria-label="Move down">↓</button></span>
+    <button class="sb2 del" data-act="stkDel" data-v="${i}" aria-label="Remove this group">${LINE.trash}</button></div>`).join('')}</div>
+  <div class="stkfoot"><button class="pill" data-act="stkAdd">${LINE.plus}Add floors</button>
+  <select id="stkPreset" aria-label="Floor stack presets"><option value="">Presets…</option>${presets.map((x, k) => `<option value="${k}">${esc(x.name)}</option>`).join('')}</select>
+  <button class="pill" data-act="stkSave">Save preset</button>
+  ${isStacked(b) || b.gf || b.tf ? `<button class="pill" data-act="blkLevelsReset">Use project</button>` : ''}</div>`;
+  el.classList.add('open');
+  el.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('change', e => {
+    const i = +inp.dataset.i, k = inp.dataset.k; let v = e.target.value;
+    if (k === 'h') { v = parseFloat(v); if (!(v >= 1 && v < 60)) return renderStack(); v = r2(v); }
+    if (k === 'n') { v = Math.round(+v); if (!(v >= 0 && v < 400)) return renderStack(); }
+    editStack(st => { st[i] = Object.assign({}, st[i], { [k]: v }); return st; });
+  }));
+  $('#stkPreset').addEventListener('change', e => { const x = presets[+e.target.value]; if (!x) return; editStack(() => JSON.parse(JSON.stringify(x.stack))); toast('Applied ' + x.name); });
 }
 
 /* Areas panel, bottom left: floor area per block and in total. */
@@ -2195,7 +2343,16 @@ function renderAreas() {
   <table><thead><tr><th>Block</th><th>Floors</th><th>Footprint</th><th>GFA</th></tr></thead><tbody>
   ${rows.map(r => `<tr class="${r.b.id === blkSel ? 'on' : ''}" data-act="blkPick" data-v="${r.b.id}"><td>${esc(r.b.name || 'Block')}</td><td>${r.n}</td><td>${fmt(r.a)} m²</td><td>${fmt(r.g)} m²</td></tr>`).join('')}
   </tbody><tfoot><tr><td>Total</td><td></td><td></td><td>${fmt(tot)} m²</td></tr></tfoot></table>
-  <div class="sub">Ground floor ${P.gf} m, typical floor ${P.tf} m. Change them in Settings, or for one block in its height handle.</div>`;
+  ${byUseTable(list, fmt)}
+  <div class="sub">New blocks start with a ${P.gf} m ground floor and ${P.tf} m typical floors (Settings). Each block's floor stack is under the sliders in its handle.</div>`;
+}
+
+function byUseTable(list, fmt) {
+  const by = new Map();
+  for (const b of list) { const a = polyAreaM2(b.pts); for (const f of expandStack(stackOf(b))) { const u = f.use || ''; by.set(u, (by.get(u) || 0) + a); } }
+  if (![...by.keys()].some(u => u)) return '';
+  const rows = [...by.entries()].sort((x, y) => y[1] - x[1]);
+  return `<table><thead><tr><th>By use</th><th></th><th></th><th>GFA</th></tr></thead><tbody>${rows.map(([u, g]) => `<tr><td>${esc(u || 'No use set')}</td><td></td><td></td><td>${fmt(g)} m²</td></tr>`).join('')}</tbody></table>`;
 }
 
 /* Switching views */
@@ -2205,7 +2362,7 @@ async function enter3D() {
   if (!T) init3D(); else frameAll(); ensureRoom();
   v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
 }
-function exit3D() { v3d = false; blkSel = null; faceSel = null; document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
+function exit3D() { v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
 addEventListener('resize', () => resize3D());
 
 /* Plan: blocks show as a light footprint with their floors and height. */
