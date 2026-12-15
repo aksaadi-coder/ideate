@@ -148,6 +148,7 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #selPop.open{display:flex}
 #selPop .it{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px;border-radius:10px;text-align:left;width:100%}
 #selPop .it.on{background:var(--soft)}
+#selPop .shl{display:flex;flex-direction:column;gap:2px;max-height:min(360px,50vh);overflow:auto;touch-action:pan-y}
 #selPop .it .gi{width:44px;display:flex;justify-content:center}
 #selPop .it b{flex:1;font-size:14px;font-weight:500}
 #selPop .hd{font-size:12px;font-weight:600;color:var(--sub);padding:6px 10px 2px}
@@ -1224,8 +1225,12 @@ function renderSelPop(kind) {
     sl.addEventListener('input', e => smoothTo(e.target.value / 100));
     sl.addEventListener('change', () => smoothCommit());
   } else {
-    const others = P.sheets.filter(x => x.id !== sel.sheet).sort((a, b) => b.height - a.height);
-    pop.innerHTML = `<div class="hd">Move to sheet</div>` + (others.length ? others.map(x => `<button class="it" data-act="selToSheet" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m</span></button>`).join('') : `<div class="sub" style="padding:8px 10px 10px">Only one sheet so far. Add one in Trace sheets first.</div>`);
+    // Every sheet, highest first; the one the strokes are on is marked, and a new sheet can be made on the spot.
+    const all = P.sheets.slice().sort((a, b) => b.height - a.height), nl = nextLevel(Math.max(...P.sheets.map(x => x.height)));
+    pop.innerHTML = `<div class="hd">Move to sheet</div><div class="shl">` + all.map(x => x.id === sel.sheet
+      ? `<div class="it on" aria-current="true"><span class="gi">${LINE.check}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m · here</span></div>`
+      : `<button class="it" data-act="selToSheet" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m${x.visible ? '' : ' · hidden'}</span></button>`).join('')
+      + `</div><button class="it" data-act="selToSheet" data-v="__new"><span class="gi">${LINE.plus}</span><b>New sheet</b><span class="sub">${nl.toFixed(1)} m</span></button>`;
   }
   pop.classList.add('open');
   const btn = document.querySelector(kind === 'filter' ? '#selFilter' : kind === 'smooth' ? '#selbar [data-act=selSmooth]' : '#selbar [data-act=selPopSheet]'), r = btn.getBoundingClientRect(), pw = kind === 'smooth' ? 280 : 230;
@@ -1692,7 +1697,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4.1 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1808,7 +1813,10 @@ document.addEventListener('click', async e => {
     }
     case 'selToSheet': {
       if (!selEditing()) break; commitMove();
-      const from = P.sheets.find(x => x.id === sel.sheet), to = P.sheets.find(x => x.id === v); if (!to) break;
+      const from = P.sheets.find(x => x.id === sel.sheet); let to = P.sheets.find(x => x.id === v);
+      if (v === '__new') { to = { id: uid(), name: 'L' + P.sheets.length, height: nextLevel(Math.max(...P.sheets.map(x => x.height))), visible: true, strokes: [] }; P.sheets.push(to); }
+      if (!to || to.id === from.id) break;
+      if (!to.visible) to.visible = true;
       const fb = from.strokes.slice(), tb = to.strokes.slice(), moving = from.strokes.filter(x => sel.ids.has(x.id));
       from.strokes = from.strokes.filter(x => !sel.ids.has(x.id)); to.strokes = to.strokes.concat(moving);
       H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }] }); F = []; dirty(); renderTL();
