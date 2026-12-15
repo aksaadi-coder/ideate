@@ -1672,7 +1672,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3.4 web · stage 2a, 3D massing</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3.5 web · stage 2a, 3D massing</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1932,7 +1932,7 @@ function init3D() {
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const persp = new THREE.PerspectiveCamera(40, 1, 0.1, 20000), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xd9d4c8, 0.78); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xe4dfd4, 0.82); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 3; sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05; scene.add(sun); scene.add(sun.target);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.13 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
@@ -2035,6 +2035,8 @@ function placeCamera() {
   const { THREE, persp, ortho, cam, r, sun } = T, w = innerWidth, h = innerHeight;
   const dir = new THREE.Vector3(Math.sin(cam.ph) * Math.sin(cam.th), Math.cos(cam.ph), Math.sin(cam.ph) * Math.cos(cam.th));
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
+  const up = new THREE.Vector3(-Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), -Math.cos(cam.th) * Math.cos(cam.ph));
+  persp.up.copy(up); ortho.up.copy(up);
   persp.aspect = w / h; persp.position.copy(tgt).addScaledVector(dir, cam.d); persp.lookAt(tgt); persp.updateProjectionMatrix();
   const half = cam.d * Math.tan(20 * Math.PI / 180);
   ortho.left = -half * w / h; ortho.right = half * w / h; ortho.top = half; ortho.bottom = -half;
@@ -2072,7 +2074,7 @@ addEventListener('pointermove', e => {
   const cur = snap3(); if (cur.n !== g3.base.n) { g3.base = cur; g3.cam0 = Object.assign({}, T.cam); return; }
   if (g3.moved < 4) return;
   const c = T.cam, c0 = g3.cam0, dx = cur.mx - g3.base.mx, dy = cur.my - g3.base.my;
-  if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = clamp(c0.ph - dy * 0.005, 0.05, 1.53); }
+  if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = clamp(c0.ph - dy * 0.005, 0.06, 3.08); }
   else {
     if (g3.base.d > 0) c.d = clamp(c0.d * g3.base.d / Math.max(cur.d, 1), 2, 4000);
     const k = c.d * 0.0016, cs = Math.cos(c.th), sn = Math.sin(c.th);
@@ -2165,6 +2167,11 @@ addEventListener('pointerup', e => {
   if (b && b.h < 0.3 && !g.before.some(k => k.id === b.id)) { P.blocks = g.before.slice(); blkSel = null; faceSel = { sheet: b.sheet, src: b.src, pts: b.pts }; $('#hp').classList.remove('open'); build3D(); renderAreas(); return; }
   if (blocks().length !== g.before.length || blocks().some((k, i) => k !== g.before[i])) recordBlocks(g.before);
 });
+// When a block outgrows the view, move the camera back so the whole block stays in sight.
+function ensureRoom() {
+  if (!T) return; const top = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  const need2 = top * 1.6 + 12; if (T.cam.d < need2) T.cam.d = need2;
+}
 function setHeight(id, h, rec) {
   const before = blocks().slice(), i = before.findIndex(k => k.id === id); if (i < 0) return;
   P.blocks = before.map(k => k.id === id ? Object.assign({}, k, { h }) : k);
@@ -2172,7 +2179,7 @@ function setHeight(id, h, rec) {
   const b = P.blocks[i], el = $('#hp'), n = floorsOf(b);
   const inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = h.toFixed(1);
   const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
-  build3D(); renderAreas(); dirty(true);
+  ensureRoom(); build3D(); renderAreas(); dirty(true);
 }
 
 /* Areas panel, bottom left: floor area per block and in total. */
@@ -2195,7 +2202,7 @@ function renderAreas() {
 async function enter3D() {
   closePops(); clearSel();
   try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; }
-  if (!T) init3D(); else frameAll();
+  if (!T) init3D(); else frameAll(); ensureRoom();
   v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
 }
 function exit3D() { v3d = false; blkSel = null; faceSel = null; document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
