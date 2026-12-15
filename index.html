@@ -1280,6 +1280,7 @@ function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slic
 function applyEntry(e, key) {
   if (e.blk) { P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (v3d) { build3D(); refreshPill(); renderStack(); } renderAreas(); return; }
   for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); }
+  if (e.blocks) { P.blocks = e.blocks[key].slice(); renderAreas(); }
   if (v3d) build3D();
 }
 function undo() { if (sel) { sel.dx = sel.dy = 0; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } applyEntry(e, 'before'); F.push(e); need(); dirty(); renderTL(); }
@@ -1703,7 +1704,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4.2 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4.3 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1826,9 +1827,12 @@ document.addEventListener('click', async e => {
       if (!to.visible) to.visible = true;
       const fb = from.strokes.slice(), tb = to.strokes.slice(), moving = from.strokes.filter(x => sel.ids.has(x.id));
       from.strokes = from.strokes.filter(x => !sel.ids.has(x.id)); to.strokes = to.strokes.concat(moving);
-      H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }] }); F = []; dirty(); renderTL();
+      // A block built on the moved strokes goes with them to the new level.
+      const bb = blocks().slice(), here = new Set(closedShapes(from).map(c => c.src)), there = new Set(closedShapes(to).map(c => c.src));
+      let nb = 0; P.blocks = bb.map(k => k.sheet === from.id && !here.has(k.src) && there.has(k.src) ? (nb++, Object.assign({}, k, { sheet: to.id })) : k);
+      H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }], blocks: nb ? { before: bb, after: P.blocks.slice() } : null }); F = []; dirty(); renderTL(); renderAreas();
       $('#selPop').classList.remove('open'); sel = null; P.active = to.id; renderSheets(); renderRail(); need();
-      toast('Moved ' + moving.length + ' stroke' + (moving.length > 1 ? 's' : '') + ' to ' + to.name); break;
+      toast('Moved ' + moving.length + ' stroke' + (moving.length > 1 ? 's' : '') + (nb ? ' and ' + nb + ' block' + (nb > 1 ? 's' : '') : '') + ' to ' + to.name); break;
     }
     case 'close': closeModals(); break;
     case 'quick': closeModals(); newProject(quickName()); break;
@@ -2016,7 +2020,7 @@ function init3D() {
   const hemi = new THREE.HemisphereLight(0xffffff, 0xe4dfd4, 0.82); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 3; sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.05; scene.add(sun); scene.add(sun.target);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.13 }));
-  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
   scene.add(gBlocks, gSketch, gCand);
   T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false }, pointers: new Map(), raycaster: new THREE.Raycaster() };
@@ -2098,6 +2102,10 @@ function build3D() {
   placeSun();
   render3D();
 }
+function setLo(on) {
+  // While you orbit, pan or pull a block, draw at a lower resolution; sharpen again when you let go.
+  if (!T || T.lo === on) return; T.lo = on; T.r.setPixelRatio(on ? 1 : Math.min(devicePixelRatio || 1, 1.5)); render3D();
+}
 function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); render3D(); } }
 // The sun sits south-west and high over the model; its shadows are worked out again only when the model changes.
 function placeSun() {
@@ -2107,7 +2115,7 @@ function placeSun() {
   sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9); sun.target.position.set(cx, 0, cz);
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6; sc.updateProjectionMatrix();
   T.ground.visible = blocks().length > 0;
-  r.shadowMap.needsUpdate = true;
+  if (!grip) r.shadowMap.needsUpdate = true;
 }
 function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
@@ -2128,7 +2136,7 @@ function placeCamera() {
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
   const up = new THREE.Vector3(-Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), -Math.cos(cam.th) * Math.cos(cam.ph));
   persp.up.copy(up); ortho.up.copy(up);
-  persp.aspect = w / h; persp.position.copy(tgt).addScaledVector(dir, cam.d); persp.lookAt(tgt); persp.updateProjectionMatrix();
+  persp.aspect = w / h; persp.near = Math.max(0.05, cam.d / 300); persp.far = cam.d * 60 + 500; persp.position.copy(tgt).addScaledVector(dir, cam.d); persp.lookAt(tgt); persp.updateProjectionMatrix();
   const half = cam.d * Math.tan(20 * Math.PI / 180);
   ortho.left = -half * w / h; ortho.right = half * w / h; ortho.top = half; ortho.bottom = -half;
   ortho.position.copy(tgt).addScaledVector(dir, cam.d * 4); ortho.lookAt(tgt); ortho.near = -cam.d * 20; ortho.far = cam.d * 20; ortho.updateProjectionMatrix();
@@ -2164,6 +2172,7 @@ addEventListener('pointermove', e => {
   for (const t of T.pointers.values()) g3.moved = Math.max(g3.moved, D(t.x - t.x0, t.y - t.y0));
   const cur = snap3(); if (cur.n !== g3.base.n) { g3.base = cur; g3.cam0 = Object.assign({}, T.cam); return; }
   if (g3.moved < 4) return;
+  setLo(true);
   const c = T.cam, c0 = g3.cam0, dx = cur.mx - g3.base.mx, dy = cur.my - g3.base.my;
   if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = clamp(c0.ph - dy * 0.005, 0.06, 3.08); }
   else {
@@ -2182,7 +2191,7 @@ function d3Up(e) {
     else if (quick && g3.max === 3) redo();
     else if (quick && g3.max === 1) tap3(q.x, q.y);
   }
-  T.pointers.delete(e.pointerId); if (!T.pointers.size) g3 = null;
+  T.pointers.delete(e.pointerId); if (!T.pointers.size) { g3 = null; setLo(false); }
 }
 addEventListener('pointerup', d3Up); addEventListener('pointercancel', d3Up);
 function tap3(x, y) {
@@ -2268,6 +2277,7 @@ function gripDown(e) {
 }
 addEventListener('pointermove', e => {
   if (!grip || e.pointerId !== grip.id) return;
+  setLo(true);
   let h = grip.h0 + (grip.y0 - e.clientY) / grip.ppm;
   const sb = blocks().find(k => k.id === blkSel);
   if (sb && isStacked(sb)) { let best = 1, bd = Infinity; for (let n = 1; n < 400; n++) { const d = Math.abs(heightFor(sb, n) - h); if (d < bd) { bd = d; best = n; } else if (heightFor(sb, n) > h) break; } setFloors(sb.id, best, false); return; }
@@ -2277,7 +2287,7 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', e => {
   if (!grip || e.pointerId !== grip.id) return;
-  const g = grip; grip = null; const b = blocks().find(k => k.id === blkSel);
+  const g = grip; grip = null; setLo(false); if (T) { T.r.shadowMap.needsUpdate = true; render3D(); } const b = blocks().find(k => k.id === blkSel);
   if (b && b.h < 0.3 && !g.before.some(k => k.id === b.id)) { P.blocks = g.before.slice(); blkSel = null; faceSel = { sheet: b.sheet, src: b.src, pts: b.pts }; $('#hp').classList.remove('open'); build3D(); renderAreas(); return; }
   if (blocks().length !== g.before.length || blocks().some((k, i) => k !== g.before[i])) recordBlocks(g.before);
 });
