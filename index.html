@@ -1423,7 +1423,7 @@ function blank(name) {
 }
 function load(p) {
   if (P) saveNow();
-  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = P.blocks || []; blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
+  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) s.strokes = s.strokes || [];
   H = []; F = []; sel = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
@@ -1796,7 +1796,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.6.3 web · stage 2b, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.6.4 web · stage 2b, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2392,10 +2392,32 @@ function tap3(x, y) {
   if (blkSel || faceSel) { blkSel = null; faceSel = null; stkOpen = false; renderStack(); build3D(); renderAreas(); return; }
   setChrome(!chrome);
 }
+// Hand-drawn outlines wobble; a block's walls should be flat. Straighten the footprint: drop the jitter,
+// merge edges that are nearly in line, and lose slivers, so each side of the sketch is one clean wall.
+function cleanFootprint(pts) {
+  if (pts.length < 4) return pts;
+  // Start from the sharpest corner so the closed loop is simplified evenly.
+  const turn = i => { const a = pts[(i - 1 + pts.length) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length]; const u = Math.atan2(b[1] - a[1], b[0] - a[0]), v = Math.atan2(c[1] - b[1], c[0] - b[0]); let d = Math.abs(v - u); if (d > Math.PI) d = 2 * Math.PI - d; return d; };
+  let k = 0; for (let i = 1; i < pts.length; i++) if (turn(i) > turn(k)) k = i;
+  const ring = pts.slice(k).concat(pts.slice(0, k)); ring.push(ring[0]);
+  let q = rdp(ring, 0.15 * PXM).slice(0, -1);
+  for (let pass = 0; pass < 4 && q.length > 3; pass++) {
+    const out = [];
+    for (let i = 0; i < q.length; i++) {
+      const a = out.length ? out[out.length - 1] : q[q.length - 1], b = q[i], c = q[(i + 1) % q.length];
+      const u = Math.atan2(b[1] - a[1], b[0] - a[0]), v = Math.atan2(c[1] - b[1], c[0] - b[0]); let d = Math.abs(v - u); if (d > Math.PI) d = 2 * Math.PI - d;
+      if (d < 4 * Math.PI / 180 || D(b[0] - a[0], b[1] - a[1]) < 0.25 * PXM) continue;   // nearly straight on, or a sliver
+      out.push(b);
+    }
+    if (out.length < 3 || out.length === q.length) { if (out.length >= 3) q = out; break; }
+    q = out;
+  }
+  return q.length >= 3 ? q : pts;
+}
 // Turn the selected surface into a block; nothing is saved to history until the height is set.
 function blockFromFace(h) {
   const f = faceSel; if (!f) return null;
-  const b = { id: uid(), sheet: f.sheet, src: f.src, pts: f.pts.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), h, name: 'Block ' + (blocks().length + 1) };
+  const b = { id: uid(), sheet: f.sheet, src: f.src, pts: cleanFootprint(f.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true, h, name: 'Block ' + (blocks().length + 1) };
   P.blocks = blocks().concat([b]); faceSel = null; blkSel = b.id; return b;
 }
 function recordBlocks(before) { H.push({ blk: true, before, after: blocks().slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
