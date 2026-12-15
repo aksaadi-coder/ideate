@@ -225,6 +225,22 @@ body.v3d #viewSeg{display:flex}
 #areas .bsh{display:block;font-size:11px;color:var(--sub);font-weight:400}
 </style>
 <div id="bsPop" class="panel"></div>
+<style>
+#viewsPop{position:fixed;top:calc(78px + env(safe-area-inset-top));width:310px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px;z-index:7;max-height:calc(100vh - 110px);overflow:auto}
+#viewsPop.open{display:flex}
+#viewsPop .seg button{flex:1;font-size:13px}
+#viewsPop .tg{gap:10px;align-items:center}
+#viewsPop .dim{opacity:.4;pointer-events:none}
+#viewsPop input[type=range]{width:100%}
+#viewsPop .vrow{display:flex;align-items:center;gap:4px}
+#viewsPop .vrow .it{flex:1;display:flex;justify-content:space-between;align-items:center;height:40px;padding:0 10px;border-radius:10px;background:var(--hair);font-size:14px;text-align:left}
+#viewsPop .sb2{width:36px;height:36px;border-radius:10px}
+#viewsPop .pill{flex:1;justify-content:center}
+#elevTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(84px + env(safe-area-inset-top));display:none;align-items:center;gap:6px;padding:4px 4px 4px 14px;border-radius:14px;font-size:14px;font-weight:600;z-index:4}
+#elevTag.open{display:flex}
+#elevTag .sb2{width:32px;height:32px;border-radius:9px;font-size:18px}
+</style>
+<div id="viewsPop" class="panel chrome"></div><div id="elevTag" class="panel"></div>
 <div id="areas" class="panel chrome"></div>
 
 <style>
@@ -292,7 +308,7 @@ const PENS = {
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
 const TOPBAR = [
   ['layers', 'Trace sheets', null], ['floors', 'Floor lines', null], ['areas', 'Areas', null],
-  ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage'], ['views', 'Saved views', 'Saved views arrive with 3D'],
+  ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage'], ['views', 'Views', null],
   ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['section', 'Section cut', 'Section cuts arrive with 3D'],
   ['site', 'Site context', 'Site context arrives in a later stage'], ['grid', 'Canvas grid', null], ['export', 'Export', null]
 ];
@@ -1403,7 +1419,7 @@ function showPreview(blob, label) {
   dialog(`<h3>${esc(label)}</h3><div class="prev"><img src="${url}" alt="${esc(label)}"></div><p class="sub" style="margin:0">If the share sheet didn't open, press and hold the picture to save or share it.</p><div class="btns"><button class="pill dark" data-dlg="ok">Done</button></div>`);
 }
 function exportPNG(whole) {
-  if (v3d && !whole && T) { const cam = placeCamera(); T.r.render(T.scene, cam); T.c.toBlob(bl => bl && shareFile(bl, safe(P.name) + ' 3D view.png', '3D view'), 'image/png'); return; }
+  if (v3d && !whole && T) { const cam = placeCamera(); T.r.render(T.scene, cam); const nm = T.cam.elev ? ELEV[T.cam.elev].name + ' elevation' : '3D view'; T.c.toBlob(bl => bl && shareFile(bl, safe(P.name) + ' ' + nm + '.png', nm), 'image/png'); return; }
   const b = whole ? extents(P) : null;
   if (whole && !b) { toast('Nothing drawn yet'); return; }
   const w = whole ? Math.min(3000, Math.max(1200, (b[2] - b[0]) * 2)) : W, h = whole ? w * Math.max(0.3, Math.min(2, (b[3] - b[1]) / Math.max(b[2] - b[0], 1))) : Hh;
@@ -1442,19 +1458,20 @@ function renderTL() {
 }
 function renderTop() {
   $('#top').innerHTML = TOPBAR.map(([k, label, later]) => {
-    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
+    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}" data-act="top" data-k="${k}" aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   }).join('');
   $('#tr').children[0].innerHTML = LINE.settings;
   $('#planBtn').innerHTML = v3d ? LINE.plan + '<span>Plan</span>' : LINE.cube + '<span>3D</span>';
   $('#planBtn').setAttribute('aria-label', v3d ? 'Back to plan' : 'Open the 3D view');
-  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'axo') === !!(T && T.cam.axo)));
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', !(T && T.cam.elev) && (b.dataset.v === 'axo') === !!(T && T.cam.axo)));
+  const ev = $('#elevTag'); if (ev) { ev.classList.toggle('open', !!(v3d && T && T.cam.elev)); if (T && T.cam.elev) ev.innerHTML = `<span>${ELEV[T.cam.elev].name} elevation</span><button class="sb2" data-act="elevOff" aria-label="Leave the elevation">×</button>`; }
   $('#hint').innerHTML = MARK;
 }
-function popOpen() { return ['#gridPop', '#exportPop', '#sheetMenu'].some(s => $(s).classList.contains('open')); }
+function popOpen() { return ['#gridPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
 function closePops(keep) {
   let ch = false;
-  for (const s of ['#gridPop', '#exportPop', '#sheetMenu']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
+  for (const s of ['#gridPop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
   if (panel && keep !== 'panel') { panel = null; ch = true; renderPanel(); renderRail(); }
   if (ch) renderTop();
 }
@@ -1469,6 +1486,7 @@ function topAction(k) {
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (v3d) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
+  if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } const o = !$('#viewsPop').classList.contains('open'); closePops('#viewsPop'); $('#viewsPop').classList.toggle('open', o); if (o) { renderViews(); anchorUnder($('#viewsPop'), 'views'); } renderTop(); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
   if (k === 'export') { const o = !$('#exportPop').classList.contains('open'); closePops('#exportPop'); $('#exportPop').classList.toggle('open', o); if (o) { renderExportPop(); anchorUnder($('#exportPop'), 'export'); } renderTop(); }
 }
@@ -1708,6 +1726,7 @@ async function openSettings() {
   <div class="sec">This project</div><div class="box">
    <div class="row"><span>Name</span><button class="pill" data-act="renameCur">${esc(P.name)}</button></div>
    <div class="row"><span>Ground floor</span><span style="display:flex;align-items:center;gap:6px"><input class="num" id="gfIn" type="number" inputmode="decimal" step="0.1" value="${P.gf}" aria-label="Ground floor height in metres"><span class="sub">m</span></span></div>
+   <div class="row"><span>North<span class="sub" style="display:block">Degrees clockwise from the top of the sheet</span></span><span style="display:flex;align-items:center;gap:6px"><input class="num" id="northIn" type="number" inputmode="decimal" step="1" value="${P.north || 0}" aria-label="North, degrees clockwise from the top of the sheet"><span class="sub">°</span></span></div>
    <div class="row"><span>Typical floor</span><span style="display:flex;align-items:center;gap:6px"><input class="num" id="tfIn" type="number" inputmode="decimal" step="0.1" value="${P.tf}" aria-label="Typical floor height in metres"><span class="sub">m</span></span></div>
   <div class="sec">Earlier versions</div><div class="box vlist">${vs.length ? vs.map(v => `<div class="row"><span>${t(v.time)}</span><button class="pill" data-act="restore" data-v="${v.key}">Restore</button></div>`).join('') : '<div class="row sub">A version is kept every five minutes while you work, the last 20.</div>'}</div>
   <div class="sec">Storage</div><div class="box">
@@ -1716,8 +1735,9 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4.4 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
+  $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
 }
@@ -1759,7 +1779,15 @@ document.addEventListener('click', async e => {
     case 'redo': redo(); break;
     case 'settings': openSettings(); break;
     case 'plan': v3d ? exit3D() : enter3D(); break;
-    case 'cam': T.cam.axo = v === 'axo'; renderTop(); render3D(); break;
+    case 'cam': if (T.cam.elev) leaveElev(true); T.cam.axo = v === 'axo'; renderTop(); renderViews(); render3D(); break;
+    case 'elev': goElev(v); break;
+    case 'elevOff': leaveElev(); break;
+    case 'twoPt': { const on = !T.cam.two; if (on && T.cam.elev) leaveElev(); T.cam.two = on; } if (T.cam.two) { T.cam.axo = false; T.cam.ph = clamp(T.cam.ph, 0.9, 2.2); } toast(T.cam.two ? 'Two-point perspective: verticals stay vertical' : 'Three-point perspective'); renderTop(); renderViews(); render3D(); break;
+    case 'lineStyle': T.lineStyle = !T.lineStyle; build3D(); renderViews(); break;
+    case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
+    case 'viewGo': { const x = (P.views || []).find(q => q.id === v); if (!x) break; T.cam = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); T.lineStyle = !!x.line; build3D(); renderTop(); renderViews(); render3D(); break; }
+    case 'viewDel': P.views = (P.views || []).filter(q => q.id !== v); dirty(); renderViews(); break;
+    case 'viewImg': exportPNG(false); break;
     case 'blkFloor': { if (faceSel) { if (+v > 0) { const before = blocks().slice(); blockFromFace(P.gf); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); } break; } const b = blocks().find(k => k.id === blkSel); if (b) { setFloors(b.id, floorsOf(b) + +v, true); } break; }
     case 'blkLevels': stkOpen = !stkOpen; renderStack(); refreshPill(); break;
     case 'blkSheetPop': {
@@ -2053,7 +2081,7 @@ function init3D() {
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
   scene.add(gBlocks, gSketch, gCand);
-  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false }, pointers: new Map(), raycaster: new THREE.Raycaster() };
+  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
   c.addEventListener('pointerdown', d3Down, { passive: false });
   c.addEventListener('wheel', e => { e.preventDefault(); T.cam.d = clamp(T.cam.d * Math.exp(e.deltaY * 0.0015), 2, 4000); render3D(); }, { passive: false });
   frameAll();
@@ -2072,10 +2100,10 @@ function build3D() {
     const base = baseOf(b), sel = blkSel === b.id;
     const geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts), { depth: Math.max(0.05, b.h), bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
-    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: sel ? pc.sel : pc.face }));
-    m.position.y = base; m.castShadow = true; m.receiveShadow = true; m.userData = { kind: 'block', id: b.id };
+    const m = new THREE.Mesh(geo, T.lineStyle ? new THREE.MeshBasicMaterial({ color: sel ? pc.sel : (dark ? 0x2A2A2C : 0xFFFFFF), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : new THREE.MeshLambertMaterial({ color: sel ? pc.sel : pc.face }));
+    m.position.y = base; m.castShadow = !T.lineStyle; m.receiveShadow = !T.lineStyle; m.userData = { kind: 'block', id: b.id };
     gBlocks.add(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: pc.edge, transparent: true, opacity: sel ? 0.95 : 0.7 }));
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: T.lineStyle ? (dark ? 0xECEAE5 : 0x1D1D1F) : pc.edge, transparent: true, opacity: T.lineStyle || sel ? 0.95 : 0.7 }));
     e.position.y = base; gBlocks.add(e);
     if (sel && floorSel && floorSel.id === b.id) {
       // A picked floor: its band takes the selection tint.
@@ -2144,7 +2172,7 @@ function placeSun() {
   const box = Math.max(30, b ? Math.max(b[2] - b[0], b[3] - b[1]) / PXM * 0.75 + hmax : 30);
   sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9); sun.target.position.set(cx, 0, cz);
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6; sc.updateProjectionMatrix();
-  T.ground.visible = blocks().length > 0;
+  T.ground.visible = blocks().length > 0 && !T.lineStyle;
   if (!grip) r.shadowMap.needsUpdate = true;
 }
 function contentBox() {
@@ -2160,21 +2188,35 @@ function frameAll() {
   const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM, 10), hmax = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
   c.ty = hmax * 0.3; c.d = span * 1.6 + hmax;
 }
+const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'East' }, S: { th: 0, name: 'South' }, W: { th: -Math.PI / 2, name: 'West' } };
+const fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;   // 35 mm-film equivalent, measured on the short side
 function placeCamera() {
   const { THREE, persp, ortho, cam, r, sun } = T, w = innerWidth, h = innerHeight;
+  if (cam.elev) { cam.th = ELEV[cam.elev].th + (P.north || 0) * Math.PI / 180; cam.ph = Math.PI / 2; }
+  persp.fov = fovOf(cam.lens || 33);
   const dir = new THREE.Vector3(Math.sin(cam.ph) * Math.sin(cam.th), Math.cos(cam.ph), Math.sin(cam.ph) * Math.cos(cam.th));
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
   const up = new THREE.Vector3(-Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), -Math.cos(cam.th) * Math.cos(cam.ph));
   persp.up.copy(up); ortho.up.copy(up);
-  persp.aspect = w / h; persp.near = Math.max(0.05, cam.d / 300); persp.far = cam.d * 60 + 500; persp.position.copy(tgt).addScaledVector(dir, cam.d); persp.lookAt(tgt); persp.updateProjectionMatrix();
+  persp.aspect = w / h; persp.near = Math.max(0.05, cam.d / 300); persp.far = cam.d * 60 + 500; persp.position.copy(tgt).addScaledVector(dir, cam.d);
+  if (cam.two && !cam.axo && !cam.elev) {
+    // Two-point perspective: the camera looks level so verticals stay vertical; the picture is shifted (like a shift lens) to keep the target in the middle.
+    persp.up.set(0, 1, 0);
+    const lvl = new THREE.Vector3(tgt.x, persp.position.y, tgt.z); if (lvl.distanceTo(persp.position) < 1e-3) lvl.x += 1e-3;
+    persp.lookAt(lvl);
+    const dh = Math.hypot(persp.position.x - tgt.x, persp.position.z - tgt.z), dy = persp.position.y - tgt.y;
+    const k = (dy / Math.max(dh, 1e-3)) / Math.tan(persp.fov * Math.PI / 360);
+    persp.setViewOffset(w, h, 0, clamp(k, -3, 3) * h / 2, w, h);
+  } else { persp.clearViewOffset(); persp.lookAt(tgt); }
+  persp.updateProjectionMatrix();
   const half = cam.d * Math.tan(20 * Math.PI / 180);
   ortho.left = -half * w / h; ortho.right = half * w / h; ortho.top = half; ortho.bottom = -half;
   ortho.position.copy(tgt).addScaledVector(dir, cam.d * 4); ortho.lookAt(tgt); ortho.near = -cam.d * 20; ortho.far = cam.d * 20; ortho.updateProjectionMatrix();
-  return cam.axo ? ortho : persp;
+  return cam.axo || cam.elev ? ortho : persp;
 }
 let r3 = 0;
 function render3D() { if (!T || !v3d) return; if (!r3) r3 = requestAnimationFrame(() => { r3 = 0; const cam = placeCamera(); T.r.render(T.scene, cam); placePill(); }); }
-function camNow() { return T.cam.axo ? T.ortho : T.persp; }
+function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
 function project3(v) { const p = v.clone().project(camNow()); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, p.z]; }
 function pick(x, y) {
   const { THREE, raycaster } = T;
@@ -2204,7 +2246,8 @@ addEventListener('pointermove', e => {
   if (g3.moved < 4) return;
   setLo(true);
   const c = T.cam, c0 = g3.cam0, dx = cur.mx - g3.base.mx, dy = cur.my - g3.base.my;
-  if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = clamp(c0.ph - dy * 0.005, 0.06, 3.08); }
+  if (c.elev && cur.n === 1) { leaveElev(); g3.cam0 = Object.assign({}, c); return; }
+  if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = clamp(c0.ph - dy * 0.005, c.two ? 0.9 : 0.06, c.two ? 2.2 : 3.08); }
   else {
     if (g3.base.d > 0) c.d = clamp(c0.d * g3.base.d / Math.max(cur.d, 1), 2, 4000);
     const k = c.d * 0.0016, cs = Math.cos(c.th), sn = Math.sin(c.th);
@@ -2369,6 +2412,46 @@ function moveBlockToSheet(id, toId) {
   toast((b.name || 'Block') + ' moved to ' + to.name + ' at ' + to.height.toFixed(1) + ' m');
 }
 
+/* Views: elevations, two-point perspective, lens, saved views, picture export. */
+let preElev = null;
+function goElev(k) {
+  const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
+  c.elev = k;
+  // Frame the whole massing square on.
+  const b = contentBox(), hmax = Math.max(3, ...blocks().map(q => baseOf(q) + q.h));
+  if (b) { c.tx = (b[0] + b[2]) / 2 / PXM; c.tz = (b[1] + b[3]) / 2 / PXM; const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM); c.ty = hmax / 2; c.d = Math.max(hmax * 0.8, span * 0.75 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); c.ty = hmax * 0.42; }
+  renderTop(); renderViews(); render3D();
+}
+function leaveElev(keepPose) {
+  const c = T.cam; if (!c.elev) return;
+  const was = c.elev; c.elev = null;
+  if (!keepPose && preElev) { Object.assign(c, preElev, { elev: null }); }
+  else { c.th = ELEV[was].th + (P.north || 0) * Math.PI / 180; c.ph = 1.35; }
+  renderTop(); renderViews(); render3D();
+}
+function setLens(mm) {
+  const c = T.cam, f0 = fovOf(c.lens || 33), f1 = fovOf(mm);
+  c.d = clamp(c.d * Math.tan(f0 * Math.PI / 360) / Math.tan(f1 * Math.PI / 360), 2, 4000);   // keep the subject the same size, change only the perspective
+  c.lens = mm; render3D();
+}
+function renderViews() {
+  const el = $('#viewsPop'); if (!el || !el.classList.contains('open') || !T) return;
+  const c = T.cam, list = P.views || [];
+  el.innerHTML = `<div class="row"><span class="lbl">Views</span><span class="sub">${c.elev ? ELEV[c.elev].name + ' elevation' : c.axo ? 'Axonometric' : c.two ? 'Two-point perspective' : 'Perspective'}</span></div>
+  <div><div class="sub" style="margin-bottom:6px">Elevations, square on${P.north ? ', north ' + P.north + '°' : ''}</div>
+  <div class="seg">${['N', 'E', 'S', 'W'].map(k => `<button data-act="elev" data-v="${k}" class="${c.elev === k ? 'on' : ''}" aria-label="${ELEV[k].name} elevation">${ELEV[k].name}</button>`).join('')}</div></div>
+  <div class="row tg"><span>Two-point perspective<span class="sub" style="display:block">Verticals stay vertical</span></span><button class="tog${c.two ? ' on' : ''}" data-act="twoPt" role="switch" aria-checked="${c.two}" aria-label="Two-point perspective"></button></div>
+  <div class="${c.axo || c.elev ? 'dim' : ''}"><div class="row"><span>Lens</span><span class="sub" id="lensV">${Math.round(c.lens || 33)} mm</span></div>
+  <input type="range" id="lensIn" min="0" max="100" step="1" value="${Math.round(Math.log((c.lens || 33) / 14) / Math.log(135 / 14) * 100)}" aria-label="Lens, from wide to long">
+  <div class="row sub" style="font-size:11px"><span>14 wide</span><span>35</span><span>85</span><span>135 long</span></div></div>
+  <div class="row tg"><span>Line drawing<span class="sub" style="display:block">White blocks, no shadows</span></span><button class="tog${T.lineStyle ? ' on' : ''}" data-act="lineStyle" role="switch" aria-checked="${!!T.lineStyle}" aria-label="Line drawing style"></button></div>
+  <div style="display:flex;flex-direction:column;gap:2px"><div class="sub">Saved views</div>
+  ${list.length ? list.map(x => `<div class="vrow"><button class="it" data-act="viewGo" data-v="${x.id}">${esc(x.name)}<span class="sub">${x.cam.elev ? ELEV[x.cam.elev].name + ' elev.' : x.cam.axo ? 'Axo' : Math.round(x.cam.lens || 33) + ' mm'}</span></button><button class="sb2" data-act="viewDel" data-v="${x.id}" aria-label="Delete ${esc(x.name)}">${LINE.trash}</button></div>`).join('') : '<div class="sub" style="font-size:12px">None yet</div>'}</div>
+  <div style="display:flex;gap:6px"><button class="pill" data-act="viewSave">${LINE.plus}Save this view</button><button class="pill" data-act="viewImg">${LINE.export || ''}Export image</button></div>`;
+  const li = $('#lensIn');
+  li.addEventListener('input', e => { const mm = Math.round(14 * Math.pow(135 / 14, +e.target.value / 100)); const snap = [14, 18, 24, 28, 35, 50, 85, 135].find(x => Math.abs(x - mm) / x < 0.04) || mm; $('#lensV').textContent = snap + ' mm'; if (!T.cam.axo && !T.cam.elev) setLens(snap); });
+}
+
 /* Floor stack panel: the block's floor groups, top floor first. */
 function editStack(fn) {
   const before = blocks().slice(), b = before.find(k => k.id === blkSel); if (!b) return;
@@ -2437,7 +2520,7 @@ async function enter3D() {
   if (!T) init3D(); else frameAll(); ensureRoom();
   v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
 }
-function exit3D() { v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
+function exit3D() { $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
 addEventListener('resize', () => resize3D());
 
 /* Plan: blocks show as a light footprint with their floors and height. */
