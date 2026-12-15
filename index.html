@@ -1669,7 +1669,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3 web · stage 2a, 3D massing</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.3.1 web · stage 2a, 3D massing</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#f2f').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0) { P.f2f = v; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1829,21 +1829,86 @@ function loadThree() {
   });
   return threeLoading;
 }
-// Closed strokes on a sheet that can be pulled up.
-function closedShapes(sh) {
-  const out = [];
-  for (const s of sh.strokes) {
-    const p = s.p; if (p.length < 3) continue;
-    let per = 0; for (let i = 1; i < p.length; i++) per += D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
-    const f = p[0], l = p[p.length - 1];
-    if (D(f[0] - l[0], f[1] - l[1]) > Math.max(14, per * 0.07)) continue;
-    let poly = s.fit || s.crisp ? p.map(q => [q[0], q[1]]) : rdp(p.map(q => [q[0], q[1]]), 2);
-    const cleaned = []; for (const q of poly) { const z = cleaned[cleaned.length - 1]; if (!z || D(q[0] - z[0], q[1] - z[1]) > 0.5) cleaned.push(q); }
-    if (cleaned.length > 3 && D(cleaned[0][0] - cleaned[cleaned.length - 1][0], cleaned[0][1] - cleaned[cleaned.length - 1][1]) < 14) cleaned.pop();
-    if (cleaned.length < 3 || polyArea(cleaned) < (PXM * 0.6) ** 2) continue;
-    out.push({ src: s.id, pts: cleaned });
+// Areas enclosed by crossing or touching lines, as in SketchUp.
+function findFaces(polys, opt) {
+  const tol = opt.tol, minArea = opt.minArea, eps = Math.min(1.5, tol);
+  // Ends that nearly meet another line's end are joined first.
+  polys = polys.map(pl => pl.map(q => [q[0], q[1]]));
+  const ends = []; polys.forEach((pl, i) => { ends.push([i, 0]); ends.push([i, pl.length - 1]); });
+  for (let a = 0; a < ends.length; a++) for (let b = a + 1; b < ends.length; b++) {
+    const p = polys[ends[a][0]][ends[a][1]], q = polys[ends[b][0]][ends[b][1]];
+    if (p !== q && Math.hypot(p[0] - q[0], p[1] - q[1]) < tol) { const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; p[0] = q[0] = m[0]; p[1] = q[1] = m[1]; }
   }
-  return out;
+  // 1. Segments
+  const segs = [];
+  for (const pl of polys) for (let i = 1; i < pl.length; i++) { const a = pl[i - 1], b = pl[i]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.01) segs.push({ a, b, ts: [0, 1] }); }
+  if (segs.length > 4000) return [];
+  const bb = s => [Math.min(s.a[0], s.b[0]) - tol, Math.min(s.a[1], s.b[1]) - tol, Math.max(s.a[0], s.b[0]) + tol, Math.max(s.a[1], s.b[1]) + tol];
+  segs.forEach(s => s.bb = bb(s));
+  const proj = (p, s) => { const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], l2 = dx * dx + dy * dy; const t = ((p[0] - s.a[0]) * dx + (p[1] - s.a[1]) * dy) / l2; return { t, d: Math.hypot(s.a[0] + dx * t - p[0], s.a[1] + dy * t - p[1]) }; };
+  // 2. Crossings, and line ends that stop just short of another line
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const s = segs[i], u = segs[j];
+    if (s.bb[2] < u.bb[0] || u.bb[2] < s.bb[0] || s.bb[3] < u.bb[1] || u.bb[3] < s.bb[1]) continue;
+    const r = [s.b[0] - s.a[0], s.b[1] - s.a[1]], q = [u.b[0] - u.a[0], u.b[1] - u.a[1]], den = r[0] * q[1] - r[1] * q[0];
+    if (Math.abs(den) > 1e-9) {
+      const t = ((u.a[0] - s.a[0]) * q[1] - (u.a[1] - s.a[1]) * q[0]) / den, v = ((u.a[0] - s.a[0]) * r[1] - (u.a[1] - s.a[1]) * r[0]) / den;
+      if (t > -1e-9 && t < 1 + 1e-9 && v > -1e-9 && v < 1 + 1e-9) { s.ts.push(t); u.ts.push(v); continue; }
+    }
+    for (const [e, o] of [[s.a, u], [s.b, u], [u.a, s], [u.b, s]]) { const pr = proj(e, o); if (pr.t > 0 && pr.t < 1 && pr.d < tol) o.ts.push(pr.t); }
+  }
+  // 3. Vertices, merged within tol
+  const verts = [], key = new Map(), cell = eps;
+  const vid = p => {
+    const cx = Math.floor(p[0] / cell), cy = Math.floor(p[1] / cell);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const l = key.get((cx + dx) + ',' + (cy + dy)); if (l) for (const k of l) if (Math.hypot(verts[k][0] - p[0], verts[k][1] - p[1]) < eps) return k; }
+    verts.push([p[0], p[1]]); const k2 = cx + ',' + cy; (key.get(k2) || key.set(k2, []).get(k2)).push(verts.length - 1); return verts.length - 1;
+  };
+  const adj = new Map(), addE = (a, b) => { if (a === b) return; (adj.get(a) || adj.set(a, new Set()).get(a)).add(b); (adj.get(b) || adj.set(b, new Set()).get(b)).add(a); };
+  for (const s of segs) {
+    const ts = [...new Set(s.ts.map(t => Math.min(1, Math.max(0, t))))].sort((x, y) => x - y);
+    let prev = null;
+    for (const t of ts) { const k = vid([s.a[0] + (s.b[0] - s.a[0]) * t, s.a[1] + (s.b[1] - s.a[1]) * t]); if (prev !== null) addE(prev, k); prev = k; }
+  }
+  // 4. Drop loose ends
+  let changed = true;
+  while (changed) { changed = false; for (const [k, n] of adj) if (n.size < 2) { for (const m of n) adj.get(m).delete(k); adj.delete(k); changed = true; } }
+  // 5. Walk the faces
+  const order = new Map();
+  for (const [k, n] of adj) order.set(k, [...n].sort((x, y) => Math.atan2(verts[x][1] - verts[k][1], verts[x][0] - verts[k][0]) - Math.atan2(verts[y][1] - verts[k][1], verts[y][0] - verts[k][0])));
+  const seen = new Set(), faces = [];
+  for (const [u, ns] of order) for (const v of ns) {
+    if (seen.has(u + '>' + v)) continue;
+    const cyc = []; let a = u, b = v, guard = 0;
+    while (!seen.has(a + '>' + b) && guard++ < 5000) {
+      seen.add(a + '>' + b); cyc.push(a);
+      const o = order.get(b), i = o.indexOf(a), c = o[(i - 1 + o.length) % o.length];
+      a = b; b = c;
+    }
+    if (cyc.length < 3) continue;
+    const pts = cyc.map(k => verts[k]);
+    let ar = 0; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) ar += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+    ar /= 2;
+    if (ar > minArea) faces.push(pts);
+  }
+  return faces;
+}
+
+// Every area enclosed by the sketch on a sheet: closed strokes, or lines that cross or meet.
+const faceCache = new WeakMap();
+function closedShapes(sh) {
+  const hit = faceCache.get(sh.strokes); if (hit) return hit;
+  const polys = sh.strokes.filter(s => s.p.length > 1).map(s => {
+    const pts = s.p.map(q => [q[0], q[1]]);
+    return rdp(pts, 1.2);
+  });
+  let out = [];
+  try { out = findFaces(polys, { tol: 5, minArea: (PXM * 0.6) ** 2 }); } catch (e) { out = []; }
+  const res = out.map(pts => {
+    const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+    return { src: 'f' + Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(polyArea(pts) / 10), pts };
+  });
+  faceCache.set(sh.strokes, res); return res;
 }
 function init3D() {
   const THREE = window.THREE;
@@ -1909,7 +1974,7 @@ function build3D() {
     for (const cs of closedShapes(sh)) {
       if (used.has(cs.src)) continue;
       const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: pc.cand, transparent: true, opacity: act ? 0.06 : 0.03, depthWrite: false, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: pc.cand, transparent: true, opacity: act ? 0.09 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
       m.position.y = sh.height + 0.01; m.userData = { kind: 'cand', sheet: sh.id, src: cs.src, pts: cs.pts };
       gCand.add(m);
     }
