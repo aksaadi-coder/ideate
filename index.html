@@ -1107,9 +1107,15 @@ function finishCut(pts) {
   const closed = D(f[0] - l[0], f[1] - l[1]) < Math.max(40 / V.z, len * 0.22) && polyArea(pts) > 400 / (V.z * V.z);
   if (closed) {
     cutKinds = ALL_KINDS.slice();
-    const mode = loopMode(pts), ids = pickInLoop(sh, pts, mode);
-    sel = { sheet: sh.id, ids, dx: 0, dy: 0, loop: pts, mode };
-    selToast(); renderSelbar(); renderRail(); renderPanel();
+    const mode = loopMode(pts); let from = sh, ids = pickInLoop(sh, pts, mode);
+    if (!ids.size) {
+      // Nothing on the active sheet: pick from the visible sheet the loop catches most of, and make it active.
+      for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode); if (got.size > ids.size) { ids = got; from = o; } }
+      if (from !== sh) { P.active = from.id; renderSheets(); need(); }
+    }
+    sel = { sheet: from.id, ids, dx: 0, dy: 0, loop: pts, mode };
+    selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active sheet');
+    renderSelbar(); renderRail(); renderPanel();
     return;
   }
   const before = sh.strokes.slice(), out = []; let cut = 0;
@@ -1697,7 +1703,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4.1 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.4.2 web · stage 2a, 3D massing and floor stacks</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
   $('#settings').classList.add('open');
@@ -1796,7 +1802,8 @@ document.addEventListener('click', async e => {
     case 'selDel': { if (!sel.ids.size) break; const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(); commitMove(); sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); sel = null; record(sh, before); need(); renderRail(); break; }
     case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids; record(sh, before); need(); break; }
     case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
-    case 'selPopFilter': case 'selPopSheet': { const k = a === 'selPopFilter' ? 'filter' : 'sheet', pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === k) pop.classList.remove('open'); else renderSelPop(k); break; }
+    case 'selPopFilter': case 'selPopSheet': {
+      if (a === 'selPopSheet' && !(sel && sel.ids.size)) { toast('Nothing selected yet. Loop around the strokes first'); break; } const k = a === 'selPopFilter' ? 'filter' : 'sheet', pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === k) pop.classList.remove('open'); else renderSelPop(k); break; }
     case 'selSmooth': { const pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === 'smooth') pop.classList.remove('open'); else if (selEditing()) { commitMove(); renderSelPop('smooth'); } break; }
     case 'selSmoothOld': {
       if (!selEditing()) break; commitMove();
