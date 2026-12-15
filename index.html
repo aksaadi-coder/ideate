@@ -1780,7 +1780,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.3 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.4 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2488,7 +2488,7 @@ function goElev(k) {
   const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
   const th = ELEV[k].th + (P.north || 0) * Math.PI / 180, ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
   c.elev = null;
-  glide(Object.assign({ th, ph }, elevFrame(k)), () => { c.elev = k; renderTop(); renderViews(); render3D(); });
+  glide(Object.assign({ th, ph }, elevFrame(k)), () => { c.elev = k; if (VC) VC.pick = null; renderTop(); renderViews(); render3D(); });
 }
 // Any direction from the cube: an edge or a corner. Keeps the camera type you're in.
 function goDir(v) {
@@ -2558,12 +2558,12 @@ function openViews(sec, anchor) {
 /* The view cube: a small 3D cube that always faces the way the camera does.
    Drag it to turn the view; tap a face for that elevation, plan or view from below, an edge or a corner for that direction. */
 let VC = null, chipsKey = '';
-function cubeLabel(THREE, text, dark, rotDeg) {
+function cubeLabel(THREE, text, dark, rotDeg, on) {
   const k = document.createElement('canvas'); k.width = k.height = 256; const g = k.getContext('2d');
-  g.fillStyle = dark ? '#3A3A3E' : '#FFFFFF'; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.10)'; g.lineWidth = 6; g.strokeRect(30, 30, 196, 196);
+  const ink = dark ? '#ECEAE5' : '#1D1D1F', paper = dark ? '#3A3A3E' : '#FFFFFF';
+  g.fillStyle = on ? ink : paper; g.fillRect(0, 0, 256, 256);
   g.translate(128, 128); g.rotate((rotDeg || 0) * Math.PI / 180);
-  g.fillStyle = dark ? '#ECEAE5' : '#1D1D1F'; g.font = '700 ' + (text.length > 5 ? 38 : 44) + 'px Inter, -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = on ? paper : ink; g.font = '700 ' + (text.length > 5 ? 38 : 44) + 'px Inter, -apple-system, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 0, 2);
   const t = new THREE.CanvasTexture(k); t.anisotropy = 4; return t;
 }
@@ -2590,16 +2590,18 @@ function initCube() {
 function buildCube() {
   const { THREE, grp } = VC, dark = document.documentElement.classList.contains('dark');
   while (grp.children.length) { const o = grp.children.pop(); o.geometry && o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m) { m.map && m.map.dispose(); m.dispose(); } }); }
+  if (VC.tex) VC.tex.forEach(p => p.forEach(t => t.dispose()));
   VC.dark = dark;
   // Box faces in three.js order: +x east, -x west, +y top, -y bottom, +z south, -z north. Labels read upright from outside; the top reads with north up.
   const labels = [['EAST'], ['WEST'], ['TOP'], ['BOTTOM', 180], ['SOUTH'], ['NORTH']];
-  const mats = labels.map(([t, rot]) => new THREE.MeshLambertMaterial({ map: cubeLabel(THREE, t, dark, rot) }));
+  VC.tex = labels.map(([t, rot]) => [cubeLabel(THREE, t, dark, rot, false), cubeLabel(THREE, t, dark, rot, true)]);
+  const mats = VC.tex.map(([a]) => new THREE.MeshLambertMaterial({ map: a })); VC.mats = mats; VC.on = -1;
   const box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mats); box.userData.cube = true; grp.add(box);
   grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })));
   const ring = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1), new THREE.MeshBasicMaterial({ map: ringLabel(THREE, dark), transparent: true, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = -1.02; ring.userData.ring = true; grp.add(ring);
   // Highlight for the face, edge or corner under the finger.
-  const hl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xE3A23B, transparent: true, opacity: 0.55, depthTest: false }));
+  const hl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F, transparent: true, opacity: 0.85, depthTest: false }));
   hl.visible = false; grp.add(hl); VC.hl = hl;
 }
 function drawCube() {
@@ -2610,6 +2612,9 @@ function drawCube() {
   if (c.two && !c.axo && !c.elev) up.set(0, 1, 0);
   VC.cam.position.copy(d).multiplyScalar(10); VC.cam.up.copy(up); VC.cam.lookAt(0, 0, 0); VC.cam.updateProjectionMatrix();
   VC.grp.rotation.y = -(P.north || 0) * Math.PI / 180;
+  // The face you're looking at square on (or just tapped) turns black.
+  const k = VC.pick || c.elev, on = k ? ({ E: 0, W: 1, T: 2, B: 3, S: 4, N: 5 })[k] : -1;
+  if (on !== VC.on) { VC.mats.forEach((m, i) => { m.map = VC.tex[i][i === on ? 1 : 0]; m.needsUpdate = true; }); VC.on = on; }
   VC.r.render(VC.scene, VC.cam);
 }
 // Which part of the cube is at (x, y): a face, an edge or a corner, as a direction in cube terms.
@@ -2636,13 +2641,13 @@ function cubeDown(e) {
   try { VC.cv.setPointerCapture(e.pointerId); } catch (_) {}
   const h = cubeHit(e.clientX, e.clientY);
   cubeG = { id: e.pointerId, x0: e.clientX, y0: e.clientY, th0: T.cam.th, ph0: T.cam.ph, moved: false, hit: h, ring: h && h.ring };
-  if (h && h.v) { showHl(h.v); drawCube(); }
+  if (h && h.v) { if (h.v.filter(a => a).length === 1) { VC.pick = ({ '1,0,0': 'E', '-1,0,0': 'W', '0,1,0': 'T', '0,-1,0': 'B', '0,0,1': 'S', '0,0,-1': 'N' })[h.v.join(',')]; cubeG.press = true; } else showHl(h.v); drawCube(); }
 }
 addEventListener('pointermove', e => {
   if (!cubeG || e.pointerId !== cubeG.id) return;
   const dx = e.clientX - cubeG.x0, dy = e.clientY - cubeG.y0;
   if (!cubeG.moved && Math.hypot(dx, dy) < 5) return;
-  if (!cubeG.moved) { cubeG.moved = true; showHl(null); cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = ELEV[k].th + (P.north || 0) * Math.PI / 180; T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
+  if (!cubeG.moved) { cubeG.moved = true; showHl(null); if (cubeG.press) VC.pick = null; cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = ELEV[k].th + (P.north || 0) * Math.PI / 180; T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
   // The cube turns under your finger; the view turns with it.
   T.cam.th = cubeG.th0 - dx * 0.014;
   if (!cubeG.ring) T.cam.ph = clamp(cubeG.ph0 - dy * 0.012, T.cam.two ? 0.9 : 0.0005, T.cam.two ? 2.2 : Math.PI - 0.0005);
@@ -2652,11 +2657,11 @@ function cubeUp(e) {
   if (!cubeG || e.pointerId !== cubeG.id) return;
   const g = cubeG; cubeG = null; showHl(null);
   if (g.moved) { setLo(false); renderTop(); render3D(); return; }
-  if (!g.hit || !g.hit.v) { drawCube(); return; }
+  if (!g.hit || !g.hit.v) { VC.pick = null; drawCube(); return; }
   const v = g.hit.v, n = v.filter(a => a).length;
   if (n === 1) {
     const k = v[1] > 0 ? 'T' : v[1] < 0 ? 'B' : v[0] > 0 ? 'E' : v[0] < 0 ? 'W' : v[2] > 0 ? 'S' : 'N';
-    if (T.cam.elev === k) leaveElev(); else goElev(k);
+    if (T.cam.elev === k) { VC.pick = null; leaveElev(); } else { VC.pick = k; goElev(k); }
   } else goDir(v);
 }
 addEventListener('pointerup', cubeUp); addEventListener('pointercancel', cubeUp);
