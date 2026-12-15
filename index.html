@@ -895,7 +895,7 @@ function startPen(e, touchDraw) {
   if (S.straight && !penDown.lock) {
     const st = live.stroke, press = Math.max(pressOf(e), 0.55);
     penDown.straight = true; penDown.snapped = true; penDown.press = press;
-    penDown.start = snapsToGrid() ? snapGrid(wq) : wq;
+    penDown.start = snapsToGrid() ? [nearGrid(wq[0]), nearGrid(wq[1])] : wq;
     penDown.w = st.pr ? widthAt(st, press) : st.w;
     straightStroke(penDown, penDown.start);
     need('live'); return;
@@ -911,9 +911,11 @@ function gridStep() {
 }
 const snapsToGrid = () => S.gridSnap && P.grid.style !== 'none';
 function snapGrid(w) { const st = gridStep(); return st ? [Math.round(w[0] / st) * st, Math.round(w[1] / st) * st] : w; }
+// Snap one coordinate to the grid only when it is within a few points of a grid line, so the line stays under the Pencil.
+function nearGrid(v) { const st = gridStep(); if (!st) return v; const g = Math.round(v / st) * st; return Math.abs(g - v) * V.z < 9 ? g : v; }
 function straightEnd(a, w) {
   // On the grid, lines run only along its directions: across or up and down, from grid point to grid point.
-  if (snapsToGrid()) { const g = snapGrid(w); return Math.abs(w[0] - a[0]) >= Math.abs(w[1] - a[1]) ? [g[0], a[1]] : [a[0], g[1]]; }
+  if (snapsToGrid()) return Math.abs(w[0] - a[0]) >= Math.abs(w[1] - a[1]) ? [nearGrid(w[0]), a[1]] : [a[0], nearGrid(w[1])];
   const dx = w[0] - a[0], dy = w[1] - a[1], len = D(dx, dy), ang = Math.atan2(dy, dx), st = Math.PI / 12, near = Math.round(ang / st) * st;
   return Math.abs(ang - near) < 5 * Math.PI / 180 ? [a[0] + Math.cos(near) * len, a[1] + Math.sin(near) * len] : w;
 }
