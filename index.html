@@ -1780,7 +1780,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.4 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.5 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2589,20 +2589,23 @@ function initCube() {
 }
 function buildCube() {
   const { THREE, grp } = VC, dark = document.documentElement.classList.contains('dark');
-  while (grp.children.length) { const o = grp.children.pop(); o.geometry && o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m) { m.map && m.map.dispose(); m.dispose(); } }); }
+  grp.traverse(o => { o.geometry && o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.map && m.map.dispose(); m.dispose(); }); });
+  while (grp.children.length) grp.remove(grp.children[0]);
   if (VC.tex) VC.tex.forEach(p => p.forEach(t => t.dispose()));
   VC.dark = dark;
   // Box faces in three.js order: +x east, -x west, +y top, -y bottom, +z south, -z north. Labels read upright from outside; the top reads with north up.
   const labels = [['EAST'], ['WEST'], ['TOP'], ['BOTTOM', 180], ['SOUTH'], ['NORTH']];
   VC.tex = labels.map(([t, rot]) => [cubeLabel(THREE, t, dark, rot, false), cubeLabel(THREE, t, dark, rot, true)]);
   const mats = VC.tex.map(([a]) => new THREE.MeshLambertMaterial({ map: a })); VC.mats = mats; VC.on = -1;
-  const box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mats); box.userData.cube = true; grp.add(box);
-  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })));
+  // The cube sits inside the ring with room around it: a sub-group at three-quarter size.
+  const cg = new THREE.Group(); cg.scale.setScalar(0.72); grp.add(cg); VC.cg = cg;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mats); box.userData.cube = true; cg.add(box);
+  cg.add(new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })));
   const ring = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1), new THREE.MeshBasicMaterial({ map: ringLabel(THREE, dark), transparent: true, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = -1.02; ring.userData.ring = true; grp.add(ring);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = -0.74; ring.userData.ring = true; grp.add(ring);
   // Highlight for the face, edge or corner under the finger.
   const hl = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F, transparent: true, opacity: 0.85, depthTest: false }));
-  hl.visible = false; grp.add(hl); VC.hl = hl;
+  hl.visible = false; cg.add(hl); VC.hl = hl;
 }
 function drawCube() {
   if (!VC || !T) return;
@@ -2621,10 +2624,10 @@ function drawCube() {
 function cubeHit(x, y) {
   const r = VC.cv.getBoundingClientRect(), THREE = VC.THREE, rc = new THREE.Raycaster();
   rc.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), VC.cam);
-  const hits = rc.intersectObjects(VC.grp.children.filter(o => o.userData.cube || o.userData.ring));
+  const hits = rc.intersectObjects(VC.grp.children.filter(o => o.userData.ring).concat(VC.cg.children.filter(o => o.userData.cube)));
   if (!hits.length) return null;
   if (hits[0].object.userData.ring) return { ring: true };
-  const p = VC.grp.worldToLocal(hits[0].point.clone()), v = [p.x, p.y, p.z].map(a => Math.abs(a) > 0.6 ? Math.sign(a) : 0);
+  const p = VC.cg.worldToLocal(hits[0].point.clone()), v = [p.x, p.y, p.z].map(a => Math.abs(a) > 0.6 ? Math.sign(a) : 0);
   return { v };
 }
 function showHl(v) {
