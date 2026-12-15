@@ -1780,7 +1780,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.6 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.7 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2298,8 +2298,12 @@ addEventListener('pointermove', e => {
   if (cur.n === 1) { c.th = c0.th - dx * 0.006; c.ph = c.two && !c.axo ? phTwo(c0.ph - dy * 0.005) : clamp(c0.ph - dy * 0.005, 0.06, 3.08); }
   else {
     if (g3.base.d > 0) c.d = clamp(c0.d * g3.base.d / Math.max(cur.d, 1), 2, 4000);
-    const k = c.d * 0.0016, cs = Math.cos(c.th), sn = Math.sin(c.th);
-    c.tx = c0.tx - (dx * cs) * k - (dy * sn) * k * Math.cos(c.ph); c.tz = c0.tz + (dx * sn) * k - (dy * cs) * k * Math.cos(c.ph);
+    // Pan in the plane of the screen: the model follows your fingers, up and down included (in two-point that raises or lowers the view).
+    const k = c.d * 0.0016 * (c.axo || c.elev ? 1 : Math.tan(fovOf(c.lens || 33) * Math.PI / 360) / Math.tan(20 * Math.PI / 180));
+    const sp = Math.sin(c.ph), d = [sp * Math.sin(c.th), Math.cos(c.ph), sp * Math.cos(c.th)];
+    const u = c.two && !c.axo && !c.elev ? [0, 1, 0] : [-Math.sin(c.th) * Math.cos(c.ph), sp, -Math.cos(c.th) * Math.cos(c.ph)];
+    const r = [u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]], rl = Math.hypot(...r) || 1;
+    c.tx = c0.tx - r[0] / rl * dx * k + u[0] * dy * k; c.ty = c0.ty - r[1] / rl * dx * k + u[1] * dy * k; c.tz = c0.tz - r[2] / rl * dx * k + u[2] * dy * k;
   }
   render3D();
 });
