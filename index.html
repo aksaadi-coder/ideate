@@ -194,7 +194,7 @@ body.v3d #viewSeg{display:flex}
 </style>
 <div id="hp" class="panel"></div>
 <style>
-#stk{position:fixed;right:calc(24px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 48px));max-height:55vh;overflow:auto;border-radius:20px;padding:12px 14px;display:none;flex-direction:column;gap:8px;z-index:6;touch-action:pan-y}
+#stk{position:fixed;right:calc(204px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:min(560px,calc(100% - 240px));max-height:55vh;overflow:auto;border-radius:20px;padding:12px 14px;display:none;flex-direction:column;gap:8px;z-index:6;touch-action:pan-y}
 #stk.open{display:flex}
 #stk .stkrows{display:flex;flex-direction:column;gap:4px}
 #stk .stkrow{display:flex;align-items:center;gap:6px;padding:4px;border-radius:12px;background:var(--hair)}
@@ -228,7 +228,38 @@ body.v3d #viewSeg{display:flex}
 <style>
 #viewsPop{position:fixed;top:calc(78px + env(safe-area-inset-top));width:310px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px;z-index:7;max-height:calc(100vh - 110px);overflow:auto}
 #viewsPop.open{display:flex}
-#viewsPop .seg button{flex:1;font-size:13px}
+#viewsPop{width:340px;gap:14px}
+#viewsPop .vsec{display:flex;flex-direction:column;gap:8px}
+#viewsPop .vh{font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+#viewsPop .vts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#viewsPop .vts.two{grid-template-columns:1fr 1fr}
+#viewsPop .vt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 8px;border-radius:14px;background:var(--hair);color:var(--sub);text-align:center}
+#viewsPop .vt svg{width:52px;height:40px}
+#viewsPop .vt b{font-size:13px;font-weight:600;color:var(--ink)}
+#viewsPop .vt span{font-size:10.5px;line-height:1.2}
+#viewsPop .vt.on{background:var(--ink);color:var(--onInk)}#viewsPop .vt.on b{color:var(--onInk)}
+#viewsPop .comp{position:relative;width:200px;height:200px;margin:0 auto}
+#viewsPop .ring{position:absolute;inset:20%;border-radius:50%;border:1px dashed var(--hair)}
+#viewsPop .plan{position:absolute;left:50%;top:50%;width:52px;height:52px}
+#viewsPop .plan i{position:absolute;inset:8px;border-radius:5px;background:var(--hair);border:1.5px solid var(--sub)}
+#viewsPop .plan::before{content:"";position:absolute;left:50%;top:-14px;border:6px solid transparent;border-bottom:9px solid var(--ink);transform:translateX(-50%)}
+#viewsPop .cp{position:absolute;transform:translate(-50%,-50%);width:50px;height:50px;border-radius:25px;background:var(--hair);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:var(--ink)}
+#viewsPop .cp span{display:flex;width:18px;height:18px}#viewsPop .cp svg{width:18px;height:18px}
+#viewsPop .cp b{font-size:12px;font-weight:700;line-height:1}
+#viewsPop .cp.on{background:var(--ink);color:var(--onInk)}
+#viewsPop .nlab{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:11px;color:var(--sub)}
+#viewsPop .cone{width:150px;height:95px;margin:0 auto;display:block;color:var(--ink)}
+#viewsPop .chips{display:flex;gap:6px;justify-content:space-between}
+#viewsPop .chip{flex:1;height:32px;border-radius:10px;background:var(--hair);font-size:13px;font-weight:600}
+#viewsPop .chip.on{background:var(--ink);color:var(--onInk)}
+#viewsPop .thumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#viewsPop .th{position:relative}
+#viewsPop .tb{width:100%;display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:0;background:none;text-align:left;font-size:12px;font-weight:600}
+#viewsPop .tb img,#viewsPop .tb svg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--hair);border:1px solid var(--hair)}
+#viewsPop .tb svg{padding:16px;color:var(--sub)}
+#viewsPop .tb.add{align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:10px;border:1.5px dashed var(--hair);color:var(--sub);font-weight:500}
+#viewsPop .tb.add svg{width:24px;height:24px;aspect-ratio:auto;padding:0;background:none;border:0}
+#viewsPop .td{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:13px;background:var(--panel);font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 #viewsPop .tg{gap:10px;align-items:center}
 #viewsPop .dim{opacity:.4;pointer-events:none}
 #viewsPop input[type=range]{width:100%}
@@ -240,7 +271,27 @@ body.v3d #viewSeg{display:flex}
 #elevTag.open{display:flex}
 #elevTag .sb2{width:32px;height:32px;border-radius:9px;font-size:18px}
 </style>
-<div id="viewsPop" class="panel chrome"></div><div id="elevTag" class="panel"></div>
+<div id="viewsPop" class="panel chrome"></div><div id="vcube" class="chrome"></div>
+<style>
+:root{--panelSolid:#FFFFFF}:root.dark{--panelSolid:#2A2A2E}
+body.v3d #viewSeg{display:none!important}
+#vcube{position:fixed;right:calc(20px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:168px;display:none;flex-direction:column;align-items:stretch;gap:6px;z-index:4;transition:opacity .2s,transform .2s}
+#vcube.open{display:flex}
+body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
+#vcube .vc{width:168px;height:168px;touch-action:none;overflow:visible}
+#vcube .ring{fill:none;stroke:var(--hair);stroke-width:14;cursor:grab;pointer-events:stroke}
+#vcube .rl{font:700 10.5px Inter,-apple-system,system-ui,sans-serif;fill:var(--sub);text-anchor:middle;pointer-events:none}
+#vcube .rl.n{fill:var(--ink)}
+#vcube .cf path{stroke:var(--ink);stroke-width:1.1;stroke-linejoin:round;fill:var(--panelSolid);cursor:pointer}
+#vcube .cf text{font:700 8.5px Inter,-apple-system,system-ui,sans-serif;fill:var(--ink);text-anchor:middle;pointer-events:none;letter-spacing:.04em}
+#vcube .cf.on path{fill:var(--ink)}#vcube .cf.on text{fill:var(--onInk)}
+#vcube .cc{fill:var(--panelSolid);stroke:var(--ink);stroke-width:1.2;cursor:pointer}
+#vcube .vcs{display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:16px;background:var(--panel);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:var(--shadow)}
+#vcube .seg{display:flex}#vcube .seg button{flex:1;height:32px;font-size:12.5px}
+#vcube .vrow{height:34px;border-radius:10px;background:var(--hair);display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:12.5px;font-weight:600}
+#vcube .vrow b{font-weight:600;color:var(--sub)}#vcube .vrow.on{background:var(--ink);color:var(--onInk)}#vcube .vrow.on b{color:var(--onInk)}
+#viewsPop{width:300px}
+</style><div id="elevTag" class="panel"></div>
 <div id="areas" class="panel chrome"></div>
 
 <style>
@@ -1419,7 +1470,7 @@ function showPreview(blob, label) {
   dialog(`<h3>${esc(label)}</h3><div class="prev"><img src="${url}" alt="${esc(label)}"></div><p class="sub" style="margin:0">If the share sheet didn't open, press and hold the picture to save or share it.</p><div class="btns"><button class="pill dark" data-dlg="ok">Done</button></div>`);
 }
 function exportPNG(whole) {
-  if (v3d && !whole && T) { const cam = placeCamera(); T.r.render(T.scene, cam); const nm = T.cam.elev ? ELEV[T.cam.elev].name + ' elevation' : '3D view'; T.c.toBlob(bl => bl && shareFile(bl, safe(P.name) + ' ' + nm + '.png', nm), 'image/png'); return; }
+  if (v3d && !whole && T) { const cam = placeCamera(); T.r.render(T.scene, cam); const nm = T.cam.elev ? (T.cam.elev === 'T' ? 'Plan from above' : ELEV[T.cam.elev].name + ' elevation') : '3D view'; T.c.toBlob(bl => bl && shareFile(bl, safe(P.name) + ' ' + nm + '.png', nm), 'image/png'); return; }
   const b = whole ? extents(P) : null;
   if (whole && !b) { toast('Nothing drawn yet'); return; }
   const w = whole ? Math.min(3000, Math.max(1200, (b[2] - b[0]) * 2)) : W, h = whole ? w * Math.max(0.3, Math.min(2, (b[3] - b[1]) / Math.max(b[2] - b[0], 1))) : Hh;
@@ -1465,7 +1516,8 @@ function renderTop() {
   $('#planBtn').innerHTML = v3d ? LINE.plan + '<span>Plan</span>' : LINE.cube + '<span>3D</span>';
   $('#planBtn').setAttribute('aria-label', v3d ? 'Back to plan' : 'Open the 3D view');
   document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', !(T && T.cam.elev) && (b.dataset.v === 'axo') === !!(T && T.cam.axo)));
-  const ev = $('#elevTag'); if (ev) { ev.classList.toggle('open', !!(v3d && T && T.cam.elev)); if (T && T.cam.elev) ev.innerHTML = `<span>${ELEV[T.cam.elev].name} elevation</span><button class="sb2" data-act="elevOff" aria-label="Leave the elevation">×</button>`; }
+  renderCam(true);
+  const ev = $('#elevTag'); if (ev) { ev.classList.toggle('open', !!(v3d && T && T.cam.elev)); if (T && T.cam.elev) ev.innerHTML = `<span>${T.cam.elev === 'T' ? 'Plan, from above' : ELEV[T.cam.elev].name + ' elevation'}</span><button class="sb2" data-act="elevOff" aria-label="Leave the elevation">×</button>`; }
   $('#hint').innerHTML = MARK;
 }
 function popOpen() { return ['#gridPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
@@ -1486,7 +1538,7 @@ function topAction(k) {
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (v3d) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
-  if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } const o = !$('#viewsPop').classList.contains('open'); closePops('#viewsPop'); $('#viewsPop').classList.toggle('open', o); if (o) { renderViews(); anchorUnder($('#viewsPop'), 'views'); } renderTop(); return; }
+  if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
   if (k === 'export') { const o = !$('#exportPop').classList.contains('open'); closePops('#exportPop'); $('#exportPop').classList.toggle('open', o); if (o) { renderExportPop(); anchorUnder($('#exportPop'), 'export'); } renderTop(); }
 }
@@ -1735,7 +1787,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.5.2 web · stage 2a, 3D massing, floor stacks and views</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -1782,9 +1834,14 @@ document.addEventListener('click', async e => {
     case 'cam': if (T.cam.elev) leaveElev(true); T.cam.axo = v === 'axo'; renderTop(); renderViews(); render3D(); break;
     case 'elev': goElev(v); break;
     case 'elevOff': leaveElev(); break;
+    case 'cubeFace': goElev(v); break;
+    case 'cubeCorner': { if (T.cam.elev) T.cam.elev = null; const nr = (P.north || 0) * Math.PI / 180, th = { NE: 3 * Math.PI / 4, SE: Math.PI / 4, SW: -Math.PI / 4, NW: -3 * Math.PI / 4 }[v]; T.cam.th = th + nr; T.cam.ph = 0.955; T.cam.axo = true; T.cam.two = false; frameAll(); renderTop(); render3D(); break; }
+    case 'vpop': openViews(v, b); break;
     case 'twoPt': { const on = !T.cam.two; if (on && T.cam.elev) leaveElev(); T.cam.two = on; } if (T.cam.two) { T.cam.axo = false; T.cam.ph = clamp(T.cam.ph, 0.9, 2.2); } toast(T.cam.two ? 'Two-point perspective: verticals stay vertical' : 'Three-point perspective'); renderTop(); renderViews(); render3D(); break;
-    case 'lineStyle': T.lineStyle = !T.lineStyle; build3D(); renderViews(); break;
-    case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
+    case 'lineStyle': T.lineStyle = v === undefined ? !T.lineStyle : v === '1'; build3D(); renderViews(); break;
+    case 'vmode': if (T.cam.elev) { const k = T.cam.elev; leaveElev(true); if (k === 'T') T.cam.ph = 0.6; } T.cam.axo = v === 'axo'; T.cam.two = v === 'two'; if (T.cam.two) T.cam.ph = clamp(T.cam.ph, 0.9, 2.2); renderTop(); renderViews(); render3D(); break;
+    case 'lensSet': if (T.cam.elev) leaveElev(); T.cam.axo = false; setLens(+v); renderTop(); renderViews(); break;
+    case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle, thumb: viewThumb() }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
     case 'viewGo': { const x = (P.views || []).find(q => q.id === v); if (!x) break; T.cam = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); T.lineStyle = !!x.line; build3D(); renderTop(); renderViews(); render3D(); break; }
     case 'viewDel': P.views = (P.views || []).filter(q => q.id !== v); dirty(); renderViews(); break;
     case 'viewImg': exportPNG(false); break;
@@ -2188,11 +2245,11 @@ function frameAll() {
   const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM, 10), hmax = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
   c.ty = hmax * 0.3; c.d = span * 1.6 + hmax;
 }
-const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'East' }, S: { th: 0, name: 'South' }, W: { th: -Math.PI / 2, name: 'West' } };
+const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'East' }, S: { th: 0, name: 'South' }, W: { th: -Math.PI / 2, name: 'West' }, T: { th: 0, name: 'Top', plan: true } };
 const fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;   // 35 mm-film equivalent, measured on the short side
 function placeCamera() {
   const { THREE, persp, ortho, cam, r, sun } = T, w = innerWidth, h = innerHeight;
-  if (cam.elev) { cam.th = ELEV[cam.elev].th + (P.north || 0) * Math.PI / 180; cam.ph = Math.PI / 2; }
+  if (cam.elev) { cam.th = ELEV[cam.elev].th + (P.north || 0) * Math.PI / 180; cam.ph = cam.elev === 'T' ? 0.0005 : Math.PI / 2; }
   persp.fov = fovOf(cam.lens || 33);
   const dir = new THREE.Vector3(Math.sin(cam.ph) * Math.sin(cam.th), Math.cos(cam.ph), Math.sin(cam.ph) * Math.cos(cam.th));
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
@@ -2215,7 +2272,7 @@ function placeCamera() {
   return cam.axo || cam.elev ? ortho : persp;
 }
 let r3 = 0;
-function render3D() { if (!T || !v3d) return; if (!r3) r3 = requestAnimationFrame(() => { r3 = 0; const cam = placeCamera(); T.r.render(T.scene, cam); placePill(); }); }
+function render3D() { if (!T || !v3d) return; if (!r3) r3 = requestAnimationFrame(() => { r3 = 0; const cam = placeCamera(); T.r.render(T.scene, cam); placePill(); renderCam(); }); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
 function project3(v) { const p = v.clone().project(camNow()); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, p.z]; }
 function pick(x, y) {
@@ -2419,14 +2476,15 @@ function goElev(k) {
   c.elev = k;
   // Frame the whole massing square on.
   const b = contentBox(), hmax = Math.max(3, ...blocks().map(q => baseOf(q) + q.h));
-  if (b) { c.tx = (b[0] + b[2]) / 2 / PXM; c.tz = (b[1] + b[3]) / 2 / PXM; const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM); c.ty = hmax / 2; c.d = Math.max(hmax * 0.8, span * 0.75 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); c.ty = hmax * 0.42; }
+  if (b && k === 'T') { c.tx = (b[0] + b[2]) / 2 / PXM; c.tz = (b[1] + b[3]) / 2 / PXM; c.ty = 0; c.d = Math.max((b[3] - b[1]) / PXM * 0.7, (b[2] - b[0]) / PXM * 0.7 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); }
+  else if (b) { c.tx = (b[0] + b[2]) / 2 / PXM; c.tz = (b[1] + b[3]) / 2 / PXM; const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM); c.ty = hmax / 2; c.d = Math.max(hmax * 0.8, span * 0.75 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); c.ty = hmax * 0.42; }
   renderTop(); renderViews(); render3D();
 }
 function leaveElev(keepPose) {
   const c = T.cam; if (!c.elev) return;
   const was = c.elev; c.elev = null;
   if (!keepPose && preElev) { Object.assign(c, preElev, { elev: null }); }
-  else { c.th = ELEV[was].th + (P.north || 0) * Math.PI / 180; c.ph = 1.35; }
+  else { c.th = ELEV[was].th + (P.north || 0) * Math.PI / 180; c.ph = was === 'T' ? 0.6 : 1.35; }
   renderTop(); renderViews(); render3D();
 }
 function setLens(mm) {
@@ -2434,22 +2492,109 @@ function setLens(mm) {
   c.d = clamp(c.d * Math.tan(f0 * Math.PI / 360) / Math.tan(f1 * Math.PI / 360), 2, 4000);   // keep the subject the same size, change only the perspective
   c.lens = mm; render3D();
 }
+const VIC = {
+  persp: '<svg viewBox="0 0 56 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M28 6 47 14 44 36 28 40 12 36 9 14Z"/><path d="M9 14 28 21 47 14M28 21 28 40" /><path d="M28 21 28 40" opacity=".35"/></svg>',
+  two: '<svg viewBox="0 0 56 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M10 12 28 18 46 12 46 34 28 38 10 34Z"/><path d="M10 12 28 7 46 12M28 18V38"/></svg>',
+  axo: '<svg viewBox="0 0 56 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M28 5 46 14 46 31 28 40 10 31 10 14Z"/><path d="M10 14 28 23 46 14M28 23V40"/></svg>',
+  shade: '<svg viewBox="0 0 56 44" stroke-linejoin="round"><path d="M22 34 48 38 52 30 30 27Z" fill="currentColor" opacity=".14"/><path d="M16 12 30 17 30 36 16 31Z" fill="currentColor" opacity=".2"/><path d="M30 17 42 12 42 31 30 36Z" fill="currentColor" opacity=".08"/><path d="M16 12 29 7 42 12 30 17Z" fill="currentColor" opacity=".04"/><path d="M16 12 29 7 42 12 42 31 30 36 16 31Z M16 12 30 17 42 12 M30 17V36" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  line: '<svg viewBox="0 0 56 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M16 12 29 7 42 12 42 31 30 36 16 31Z M16 12 30 17 42 12 M30 17V36"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>'
+};
+function viewMode(c) { return c.elev ? 'elev' : c.axo ? 'axo' : c.two ? 'two' : 'persp'; }
+let viewsSec = 'views';
+function coneD(a, r) { const k = Math.PI / 180; return `M60 70 L${60 - Math.sin(a * k) * r} ${70 - Math.cos(a * k) * r} A${r} ${r} 0 0 1 ${60 + Math.sin(a * k) * r} ${70 - Math.cos(a * k) * r} Z`; }
+const coneHalf = mm => Math.min(80, fovOf(mm) * Math.max(1, innerWidth / innerHeight) / 2);
 function renderViews() {
   const el = $('#viewsPop'); if (!el || !el.classList.contains('open') || !T) return;
-  const c = T.cam, list = P.views || [];
-  el.innerHTML = `<div class="row"><span class="lbl">Views</span><span class="sub">${c.elev ? ELEV[c.elev].name + ' elevation' : c.axo ? 'Axonometric' : c.two ? 'Two-point perspective' : 'Perspective'}</span></div>
-  <div><div class="sub" style="margin-bottom:6px">Elevations, square on${P.north ? ', north ' + P.north + '°' : ''}</div>
-  <div class="seg">${['N', 'E', 'S', 'W'].map(k => `<button data-act="elev" data-v="${k}" class="${c.elev === k ? 'on' : ''}" aria-label="${ELEV[k].name} elevation">${ELEV[k].name}</button>`).join('')}</div></div>
-  <div class="row tg"><span>Two-point perspective<span class="sub" style="display:block">Verticals stay vertical</span></span><button class="tog${c.two ? ' on' : ''}" data-act="twoPt" role="switch" aria-checked="${c.two}" aria-label="Two-point perspective"></button></div>
-  <div class="${c.axo || c.elev ? 'dim' : ''}"><div class="row"><span>Lens</span><span class="sub" id="lensV">${Math.round(c.lens || 33)} mm</span></div>
-  <input type="range" id="lensIn" min="0" max="100" step="1" value="${Math.round(Math.log((c.lens || 33) / 14) / Math.log(135 / 14) * 100)}" aria-label="Lens, from wide to long">
-  <div class="row sub" style="font-size:11px"><span>14 wide</span><span>35</span><span>85</span><span>135 long</span></div></div>
-  <div class="row tg"><span>Line drawing<span class="sub" style="display:block">White blocks, no shadows</span></span><button class="tog${T.lineStyle ? ' on' : ''}" data-act="lineStyle" role="switch" aria-checked="${!!T.lineStyle}" aria-label="Line drawing style"></button></div>
-  <div style="display:flex;flex-direction:column;gap:2px"><div class="sub">Saved views</div>
-  ${list.length ? list.map(x => `<div class="vrow"><button class="it" data-act="viewGo" data-v="${x.id}">${esc(x.name)}<span class="sub">${x.cam.elev ? ELEV[x.cam.elev].name + ' elev.' : x.cam.axo ? 'Axo' : Math.round(x.cam.lens || 33) + ' mm'}</span></button><button class="sb2" data-act="viewDel" data-v="${x.id}" aria-label="Delete ${esc(x.name)}">${LINE.trash}</button></div>`).join('') : '<div class="sub" style="font-size:12px">None yet</div>'}</div>
-  <div style="display:flex;gap:6px"><button class="pill" data-act="viewSave">${LINE.plus}Save this view</button><button class="pill" data-act="viewImg">${LINE.export || ''}Export image</button></div>`;
-  const li = $('#lensIn');
-  li.addEventListener('input', e => { const mm = Math.round(14 * Math.pow(135 / 14, +e.target.value / 100)); const snap = [14, 18, 24, 28, 35, 50, 85, 135].find(x => Math.abs(x - mm) / x < 0.04) || mm; $('#lensV').textContent = snap + ' mm'; if (!T.cam.axo && !T.cam.elev) setLens(snap); });
+  const c = T.cam, list = P.views || [], lens = Math.round(c.lens || 33);
+  if (viewsSec === 'lens') {
+    el.innerHTML = `<div class="vh">Lens <span class="sub" id="lensV">${lens} mm</span></div>
+    <svg class="cone" viewBox="0 0 120 76" aria-hidden="true"><path d="${coneD(80, 62)}" fill="currentColor" opacity=".05"/><path id="coneP" d="${coneD(coneHalf(lens), 62)}" fill="currentColor" opacity=".14" stroke="currentColor" stroke-width="1"/><rect x="53" y="66" width="14" height="9" rx="2" fill="currentColor"/></svg>
+    <input type="range" id="lensIn" min="0" max="100" step="1" value="${Math.round(Math.log(lens / 14) / Math.log(135 / 14) * 100)}" aria-label="Lens, from wide to long">
+    <div class="chips">${[18, 24, 35, 50, 85].map(mm => `<button class="chip${lens === mm ? ' on' : ''}" data-act="lensSet" data-v="${mm}">${mm}</button>`).join('')}</div>
+    <div class="sub" style="font-size:11.5px">Wide shows more and exaggerates depth; long flattens it. The building stays the same size.</div>`;
+    const li = $('#lensIn');
+    li.addEventListener('input', e => { const mm = Math.round(14 * Math.pow(135 / 14, +e.target.value / 100)); const snap = [14, 18, 24, 28, 35, 50, 85, 135].find(x => Math.abs(x - mm) / x < 0.04) || mm; $('#lensV').textContent = snap + ' mm'; $('#coneP').setAttribute('d', coneD(coneHalf(snap), 62)); if (T.cam.elev || T.cam.axo) { if (T.cam.elev) leaveElev(); T.cam.axo = false; } setLens(snap); renderCam(); });
+    li.addEventListener('change', () => renderViews());
+    return;
+  }
+  el.innerHTML = `<div class="vh">Saved views</div><div class="thumbs">
+    ${list.map(x => `<div class="th"><button class="tb" data-act="viewGo" data-v="${x.id}" aria-label="Go to ${esc(x.name)}">${x.thumb ? `<img src="${x.thumb}" alt="">` : VIC[x.cam.elev ? 'line' : x.cam.axo ? 'axo' : x.cam.two ? 'two' : 'persp']}<span>${esc(x.name)}</span></button><button class="td" data-act="viewDel" data-v="${x.id}" aria-label="Delete ${esc(x.name)}">×</button></div>`).join('')}
+    <button class="tb add" data-act="viewSave" aria-label="Save this view">${LINE.plus}<span>Save this view</span></button></div>
+  <div class="vh">Style</div><div class="vts two">
+    <button class="vt${T.lineStyle ? '' : ' on'}" data-act="lineStyle" data-v="0" aria-pressed="${!T.lineStyle}">${VIC.shade}<b>Shaded</b><span>Sun and shadows</span></button>
+    <button class="vt${T.lineStyle ? ' on' : ''}" data-act="lineStyle" data-v="1" aria-pressed="${!!T.lineStyle}">${VIC.line}<b>Line drawing</b><span>White, no shadows</span></button></div>
+  <button class="pill" data-act="viewImg" style="justify-content:center">Export image</button>`;
+}
+function openViews(sec, anchor) {
+  const el = $('#viewsPop'), same = el.classList.contains('open') && viewsSec === sec;
+  closePops(); if (same) { renderCam(); return; }
+  viewsSec = sec; el.classList.add('open'); renderViews();
+  // Opens beside the cube, its foot level with the cube's panel.
+  const r = $('#vcube').getBoundingClientRect(), w = el.offsetWidth;
+  el.style.left = Math.max(12, r.left - w - 10) + 'px';
+  el.style.top = clamp(r.bottom - el.offsetHeight, 80, innerHeight - el.offsetHeight - 12) + 'px';
+  renderCam(); renderTop();
+}
+
+/* The view cube, bottom right. It turns with the camera: tap a face for that elevation (or the top for plan), a top corner for an axo, drag the ring to turn. */
+let cubeKey = '';
+function renderCam(force) {
+  const el = $('#vcube'); if (!el) return;
+  if (!v3d || !T) { el.classList.remove('open'); return; }
+  el.classList.add('open');
+  const c = T.cam, key = [c.th.toFixed(3), c.ph.toFixed(3), c.elev, c.axo, c.two, Math.round(c.lens || 33), P.north || 0, (P.views || []).length, $('#viewsPop').classList.contains('open') ? viewsSec : ''].join('|');
+  if (!force && key === cubeKey) return; cubeKey = key;
+  const sp = Math.sin(c.ph), d = [sp * Math.sin(c.th), Math.cos(c.ph), sp * Math.cos(c.th)];
+  const u = [-Math.sin(c.th) * Math.cos(c.ph), sp, -Math.cos(c.th) * Math.cos(c.ph)];
+  const rt = [u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]];
+  const nr = (P.north || 0) * Math.PI / 180, rot = (x, z) => [x * Math.cos(nr) - z * Math.sin(nr), x * Math.sin(nr) + z * Math.cos(nr)];
+  const S = 30, pr = p => [80 + (rt[0] * p[0] + rt[1] * p[1] + rt[2] * p[2]) * S, 80 - (u[0] * p[0] + u[1] * p[1] + u[2] * p[2]) * S];
+  const V = (x, y, z) => { const [a, b] = rot(x, z); return [a, y, b]; };
+  // Faces in plan terms: north is -z before the project's north turn.
+  const F = [
+    { k: 'T', n: [0, 1, 0], p: [V(-1, 1, -1), V(1, 1, -1), V(1, 1, 1), V(-1, 1, 1)], lab: 'TOP' },
+    { k: 'N', n: V(0, 0, -1), p: [V(-1, -1, -1), V(1, -1, -1), V(1, 1, -1), V(-1, 1, -1)], lab: 'NORTH' },
+    { k: 'S', n: V(0, 0, 1), p: [V(-1, -1, 1), V(1, -1, 1), V(1, 1, 1), V(-1, 1, 1)], lab: 'SOUTH' },
+    { k: 'E', n: V(1, 0, 0), p: [V(1, -1, -1), V(1, -1, 1), V(1, 1, 1), V(1, 1, -1)], lab: 'EAST' },
+    { k: 'W', n: V(-1, 0, 0), p: [V(-1, -1, -1), V(-1, -1, 1), V(-1, 1, 1), V(-1, 1, -1)], lab: 'WEST' }
+  ];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const vis = F.map(f => Object.assign({ dd: dot(f.n, d) }, f)).filter(f => f.dd > 0.02).sort((a, b) => a.dd - b.dd);
+  const act = c.elev || '';
+  const faces = vis.map(f => { const q = f.p.map(pr), cx = q.reduce((a, v) => a + v[0], 0) / 4, cy = q.reduce((a, v) => a + v[1], 0) / 4, on = act === f.k;
+    const shade = f.k === 'T' ? 0 : 0.05 + (1 - f.dd) * 0.08;
+    return `<g class="cf${on ? ' on' : ''}" data-act="cubeFace" data-v="${f.k}"><path d="M${q.map(v => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join('L')}Z" ${on ? '' : `style="fill:color-mix(in srgb, var(--ink) ${Math.round(shade * 100)}%, var(--panelSolid))"`}/>${f.dd > 0.3 ? `<text x="${cx.toFixed(1)}" y="${(cy + 3.5).toFixed(1)}">${f.lab}</text>` : ''}</g>`; }).join('');
+  // Top corners give an axo from that corner.
+  const corners = c.ph < 1.5 ? [[-1, -1, 'NW'], [1, -1, 'NE'], [1, 1, 'SE'], [-1, 1, 'SW']].map(([x, z, k]) => { const v = V(x, 1, z), q = pr(v), facing = dot([v[0], 0, v[2]], d) > -0.2;
+    return facing ? `<circle class="cc" data-act="cubeCorner" data-v="${k}" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="7"><title>${k} axo</title></circle>` : ''; }).join('') : '';
+  // Compass letters on the ring follow the camera's turn.
+  const ring = ['N', 'E', 'S', 'W'].map((k, i) => { const a = c.th - nr - i * Math.PI / 2 + Math.PI; const x = 80 + Math.sin(a) * 68, y = 80 + Math.cos(a) * 68 * Math.max(0.35, Math.cos(c.ph) > 0 ? 1 - 0.65 * Math.sin(c.ph) : 1);
+    return `<text class="rl${k === 'N' ? ' n' : ''}" x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}">${k}</text>`; }).join('');
+  const ry = 68 * Math.max(0.35, 1 - 0.65 * Math.sin(c.ph));
+  const mode = c.elev ? (c.elev === 'T' ? 'Plan' : ELEV[c.elev].name) : c.axo ? 'axo' : c.two ? 'two' : 'persp';
+  el.innerHTML = `<svg viewBox="0 0 160 160" class="vc" aria-label="View cube">
+    <ellipse class="ring" cx="80" cy="80" rx="68" ry="${ry.toFixed(1)}"/>${ring}${faces}${corners}</svg>
+    <div class="vcs"><div class="seg">${[['persp', '3-pt'], ['two', '2-pt'], ['axo', 'Axo']].map(([v, t]) => `<button data-act="vmode" data-v="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <button class="vrow${$('#viewsPop').classList.contains('open') && viewsSec === 'lens' ? ' on' : ''}" data-act="vpop" data-v="lens"><span>Lens</span><b>${c.axo || c.elev ? '–' : Math.round(c.lens || 33) + ' mm'}</b></button>
+    <button class="vrow${$('#viewsPop').classList.contains('open') && viewsSec === 'views' ? ' on' : ''}" data-act="vpop" data-v="views"><span>Views</span><b>${(P.views || []).length}</b></button></div>`;
+}
+// Dragging the ring turns the view around the model.
+let ringDrag = null;
+addEventListener('pointerdown', e => {
+  const t = e.target.closest && e.target.closest('#vcube .ring'); if (!t || !T) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = $('#vcube svg').getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.ph = k === 'T' ? 0.6 : 1.35; }
+  ringDrag = { id: e.pointerId, a0: Math.atan2(e.clientX - cx, e.clientY - cy), th0: T.cam.th, cx, cy };
+}, true);
+addEventListener('pointermove', e => {
+  if (!ringDrag || e.pointerId !== ringDrag.id) return;
+  const a = Math.atan2(e.clientX - ringDrag.cx, e.clientY - ringDrag.cy); T.cam.th = ringDrag.th0 + (a - ringDrag.a0); setLo(true); render3D();
+});
+addEventListener('pointerup', e => { if (ringDrag && e.pointerId === ringDrag.id) { ringDrag = null; setLo(false); renderTop(); } });
+function viewThumb() {
+  try { const cam = placeCamera(); T.r.render(T.scene, cam); const k = document.createElement('canvas'), w = 240, h = Math.round(240 * innerHeight / innerWidth); k.width = w; k.height = h; k.getContext('2d').drawImage(T.c, 0, 0, w, h); return k.toDataURL('image/jpeg', 0.7); } catch (e) { return null; }
 }
 
 /* Floor stack panel: the block's floor groups, top floor first. */
