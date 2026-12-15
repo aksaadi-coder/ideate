@@ -76,7 +76,10 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 
 <style>
 #rail{position:fixed;left:calc(24px + env(safe-area-inset-left));top:calc(96px + env(safe-area-inset-top));width:68px;border-radius:24px;padding:8px 0 10px;display:flex;flex-direction:column;align-items:center;gap:6px}
-#rail .tool{width:56px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--soft)}
+#rail .tool{width:56px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;position:relative}
+#rail .tool.on{background:var(--soft)}
+#rail .tool .more{position:absolute;right:3px;bottom:3px;width:7px;height:7px;border-right:1.5px solid var(--sub);border-bottom:1.5px solid var(--sub);border-radius:0 0 2px 0}
+#rail .tool.q{height:46px}
 #rail .rb{width:56px;padding:4px 0;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--sub);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
 #rail .rb.on,#rail .gb.on{background:var(--soft)}
 #rail .sw{width:28px;height:28px;border-radius:14px;box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--hair)}
@@ -252,6 +255,8 @@ function toggleKind(k) {
 const saveSettings = () => store.set('settings', S);
 
 /* ---------- App state ---------- */
+const INK_TOOLS = ['fineliner', 'pencil', 'marker', 'tone'];
+let lastPen = (() => { const v = store.get('lastPen', 'fineliner'); return INK_TOOLS.includes(v) ? v : 'fineliner'; })();
 let P = null;              // open project
 let tool = 'fineliner';
 let panel = null;          // rail panel open
@@ -1423,7 +1428,9 @@ function renderRail() {
   const editing = selEditing(), p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
   const sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : p.s / def.range[1] * 18, 3, 20);
   $('#rail').innerHTML = `
-  <button class="tool" data-act="panel" data-v="tools" aria-label="Tools: ${def.title}">${glyph(tool, 52, 26)}</button>
+  <button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>
+  <button class="tool q${tool === 'eraser' ? ' on' : ''}" data-act="quick" data-v="eraser" aria-label="Eraser" aria-pressed="${tool === 'eraser'}">${glyph('eraser', 50, 25)}</button>
+  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Cutter" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
   ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
   ${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}">Part</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}">Whole</button></div>` : ''}
   <div class="div"></div>
@@ -1443,7 +1450,7 @@ function renderPanel() {
   const p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
   if (panel === 'tools') {
     rp.style.width = '320px';
-    rp.innerHTML = `<span class="lbl">Tools</span><div class="tgrid">${Object.keys(PENS).map(k => `<button class="tcell${k === tool ? ' on' : ''}${PENS[k].na ? ' na' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
+    rp.innerHTML = `<span class="lbl">Pens</span><div class="tgrid">${Object.keys(PENS).filter(k => k !== 'eraser' && k !== 'cutter').map(k => `<button class="tcell${k === tool ? ' on' : ''}${PENS[k].na ? ' na' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
     <div class="sub">Hold the Pencil still at the end of a stroke to snap it into a clean line, arc, circle or rectangle. With the cutter, a clockwise loop selects only what's inside it; an anticlockwise loop selects anything it touches.</div>`;
   }
   if (panel === 'colour') {
@@ -1660,7 +1667,9 @@ document.addEventListener('click', async e => {
     case 'chrome': setChrome(true); break;
     case 'top': topAction(b.dataset.k); break;
     case 'panel': { const n = panel === v ? null : v; closePops('panel'); panel = n; renderRail(); renderPanel(); break; }
-    case 'tool': if (v === 'eraser' && tool === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break; } if (PENS[v].na) { toast(PENS[v].title + ' arrives in a later stage'); break; } if (tool === 'cutter' && v !== 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
+    case 'penBtn': if (INK_TOOLS.includes(tool)) { const n = panel === 'tools' ? null : 'tools'; closePops('panel'); panel = n; renderRail(); renderPanel(); } else { if (tool === 'cutter') clearSel(); tool = lastPen; panel = null; renderRail(); renderPanel(); } break;
+    case 'quick': if (tool === v) { if (v === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); } break; } if (tool === 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
+    case 'tool': if (INK_TOOLS.includes(v)) { lastPen = v; store.set('lastPen', v); } if (v === 'eraser' && tool === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break; } if (PENS[v].na) { toast(PENS[v].title + ' arrives in a later stage'); break; } if (tool === 'cutter' && v !== 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
     case 'colour': useColour(v); break;
     case 'pr': setPen(tool, { pr: !pen().pr }); break;
     case 'eraseMode': setPen('eraser', { pr: v === 'part' }); toast(v === 'part' ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break;
