@@ -1830,7 +1830,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.14 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.15 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2499,6 +2499,25 @@ function blockFromFace(h) {
 }
 function recordBlocks(before) { H.push({ blk: true, before, after: blocks().slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 
+// The handle's outline on screen, with a margin, so a menu can keep clear of it.
+function gizmoRect() {
+  const g = T && T.gGizmo; if (!g || !g.visible) return null;
+  g.updateMatrixWorld(true); const bx = new T.THREE.Box3().setFromObject(g); if (bx.isEmpty()) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) { const p = project3(new T.THREE.Vector3(x, y, z)); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  const m = 14; return { x0: x0 - m, y0: y0 - m, x1: x1 + m, y1: y1 + m };
+}
+// Put a menu by its anchor point, but never over the handle: above it, below it, or to a side, whichever fits first.
+function placeClear(el, at, avoid) {
+  const w = el.offsetWidth || 400, h = el.offsetHeight || 54, X0 = 12, X1 = innerWidth - w - 12, Y0 = 70, Y1 = innerHeight - h - 12;
+  const cx = clamp(at[0] - w / 2, X0, X1), fits = (x, y) => x >= X0 - 0.5 && x <= X1 + 0.5 && y >= Y0 - 0.5 && y <= Y1 + 0.5;
+  const clear = (x, y) => !avoid || x + w <= avoid.x0 || x >= avoid.x1 || y + h <= avoid.y0 || y >= avoid.y1;
+  const tries = [[cx, at[1] - h - 26]];
+  if (avoid) tries.push([cx, avoid.y0 - h], [cx, avoid.y1], [avoid.x1, clamp((avoid.y0 + avoid.y1) / 2 - h / 2, Y0, Y1)], [avoid.x0 - w, clamp((avoid.y0 + avoid.y1) / 2 - h / 2, Y0, Y1)]);
+  let pick = tries.find(([x, y]) => fits(x, y) && clear(x, y));
+  if (!pick) pick = [cx, clamp(tries[0][1], Y0, Y1)];
+  el.style.left = pick[0] + 'px'; el.style.top = pick[1] + 'px';
+}
 /* Height pill: drag the arrows up or down, type a height, or step a floor at a time. */
 function placePill() {
   const el = $('#hp');
@@ -2507,9 +2526,7 @@ function placePill() {
     const top = project3(toThree(T.THREE, planeToWorld(pl, cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
     if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
 
-    const w = el.offsetWidth || 400;
-    el.style.left = clamp(top[0] - w / 2, 12, innerWidth - w - 12) + 'px';
-    el.style.top = clamp(top[1] - (el.offsetHeight || 54) - 26, 70, innerHeight - (el.offsetHeight || 54) - 12) + 'px';
+    placeClear(el, top, gizmoRect());
     return;
   } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
