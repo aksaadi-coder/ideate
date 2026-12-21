@@ -1805,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.2 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.3 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2446,7 +2446,9 @@ function followSketch() {
   let changed = false;
   P.blocks = blocks().map(b => {
     const sh = P.sheets.find(x => x.id === b.sheet); if (!sh) return b;
-    const shapes = closedShapes(sh); if (shapes.some(c => c.src === b.src)) return b;
+    const shapes = closedShapes(sh), same = shapes.find(c => c.src === b.src);
+    // Blocks made before corners were fitted get their outline redone from the same lines, once.
+    if (same) { if (b.fit || (b.ops && b.ops.length)) return b; changed = true; return Object.assign({}, b, { pts: cleanFootprint(same.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true, fit: true }); }
     const A = Math.abs(polyArea(b.pts)), cb = b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length, t[1] + q[1] / b.pts.length], [0, 0]);
     let best = null, bs = Infinity;
     for (const c of shapes) {
@@ -2456,14 +2458,14 @@ function followSketch() {
     }
     if (!best) return b;
     changed = true;
-    return Object.assign({}, b, { src: best.src, pts: cleanFootprint(best.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true });
+    return Object.assign({}, b, { src: best.src, pts: cleanFootprint(best.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true, fit: true });
   });
   if (changed) { renderAreas(); dirty(true); }
 }
 // Turn the selected surface into a block; nothing is saved to history until the height is set.
 function blockFromFace(h) {
   const f = faceSel; if (!f) return null;
-  const b = { id: uid(), sheet: f.sheet, src: f.src, pts: cleanFootprint(f.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true, h, name: 'Block ' + (blocks().length + 1) };
+  const b = { id: uid(), sheet: f.sheet, src: f.src, pts: cleanFootprint(f.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true, fit: true, h, name: 'Block ' + (blocks().length + 1) };
   P.blocks = blocks().concat([b]); faceSel = null; blkSel = b.id; return b;
 }
 function recordBlocks(before) { H.push({ blk: true, before, after: blocks().slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
