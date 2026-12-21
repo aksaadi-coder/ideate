@@ -242,6 +242,22 @@ window.__suite = async function (only, foot) {
       setFloors(blk().id, 4, true); check('then a floor added', measure(), { vol: 96 * 16.5, planes: 6 });
       setFloors(blk().id, 2, true); check('then down to 2 floors', measure(), { vol: 96 * 7.5, planes: 6 });
     },
+    move_turn(f) {
+      // A block with a pulled floor, a recess and a roof cut, moved 7.5 m and turned 30°: same volume, same floor
+      // areas, still clean and square to its own (turned) walls.
+      makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
+      const e = wallPoint(f, 'E', 4, 2); tap(e.p, e.n); push(-1.5);
+      const { u, v } = frame(f); tap(V3.add(V3.add(V3.mul(u, 3), V3.mul(v, 4)), [0, 0, 13.5]), [0, 0, 1], true); push(-1);
+      const m0 = measure(), b0 = blk();
+      for (const [deg, dx, dy] of [[30, 7.5, -2], [-45, 0, 0], [90, 3, 3]]) {
+        const th = deg * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th), pv = [6 * PX, 4 * PX];
+        const m = { a: c, b: sn, c: -sn, d: c, e: pv[0] - c * pv[0] + sn * pv[1] + dx * PX, f: pv[1] - sn * pv[0] - c * pv[1] + dy * PX };
+        P.blocks = [mapBlock(b0, m)]; build3D();
+        const saved = FOOT[cur]; FOOT[cur] = Object.assign({}, saved, { rot: saved.rot + th });
+        const m1 = measure(); FOOT[cur] = saved;
+        check('moved and turned ' + deg + '°', m1, { vol: m0.vol, fa: m0.fa.map(x => Math.round(x * 100) / 100) });
+      }
+    },
     sketch_moves(f) {
       makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
       const before = JSON.stringify(blk().pts); blk().src = 'gone'; followSketch(); build3D();
