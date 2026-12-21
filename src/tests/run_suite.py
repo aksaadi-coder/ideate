@@ -29,6 +29,8 @@ async def main():
             await pg.goto(f'http://localhost:{PORT}/suite.html'); await pg.wait_for_timeout(1500)
             await pg.evaluate("ensureManifold()"); await pg.wait_for_timeout(1500)
             if os.environ.get('VERBOSE'): await pg.evaluate("window.__verbose = true")
+            if os.environ.get('FUZZ'): await pg.evaluate(f"window.__fuzzRuns = {int(os.environ['FUZZ'])}")
+            if os.environ.get('REPLAY'): await pg.evaluate(f"window.__replay = {open(os.environ['REPLAY']).read()}")
             res = await pg.evaluate(f"__suite({json.dumps(ONLY) if ONLY else 'null'})")
             shots = os.environ.get('SHOTS')
             if shots:
@@ -40,8 +42,10 @@ async def main():
                         await pg.evaluate(f"__view({th})"); await pg.wait_for_timeout(900)
                         await pg.screenshot(path=os.path.join(shots, f'{name}_{k}.png'))
             if os.environ.get('PROBE'):
-                await pg.evaluate(f"__suite({json.dumps(ONLY)}, 'square')"); print(json.dumps(await pg.evaluate("__probe()"))[:3000])
+                await pg.evaluate(f"__suite({json.dumps(ONLY)}, {json.dumps(os.environ.get('FOOT', 'square'))})"); print(json.dumps(await pg.evaluate("__probe()"))[:3000])
             bad = 0
+            fails = [r for r in res if not r['ok'] and r.get('replay')]
+            if fails: json.dump([r['replay'] for r in fails], open('/tmp/replays.json', 'w'))
             for r in res:
                 if not r['ok']: bad += 1
                 print(('ok  ' if r['ok'] else 'FAIL') + f"  {r['foot']:7} {r['name']}" + ('' if r['ok'] else '  -> ' + '; '.join(r['fails'])))

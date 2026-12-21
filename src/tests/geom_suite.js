@@ -51,9 +51,14 @@ window.__suite = async function (only, foot) {
     const f = FOOT[cur], { u, v } = frame(f), axes = [u, V3.mul(u, -1), v, V3.mul(v, -1), [0, 0, 1], [0, 0, -1]];
     const P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]], planes = new Map();
     let tilted = 0;
+    // Judged on what is drawn: films the drawing leaves out (see solidTris) are skipped.
+    const hcx = solidCache.get(b.id), shown = solidTris(s, hcx && hcx.ctx);
     for (let t = 0; t < nT; t++) {
+      if (shown.drop[t]) continue;
       const a = P3(tv[t * 3]), bb = P3(tv[t * 3 + 1]), c = P3(tv[t * 3 + 2]), cr = V3.cross(V3.sub(bb, a), V3.sub(c, a)), ar = Math.hypot(...cr) / 2;
       if (ar < 1e-6) continue; const n = V3.norm(cr); // under a square millimetre: too small to see
+      // Thinner than a twentieth of a millimetre: too thin to see, whatever its length.
+      { const L = Math.max(Math.hypot(...V3.sub(bb, a)), Math.hypot(...V3.sub(c, a)), Math.hypot(...V3.sub(c, bb))); if (2 * ar / L < 5e-5) continue; }
       let k = -1, best = 0; axes.forEach((x, i) => { const d = V3.dot(x, n); if (d > best) { best = d; k = i; } });
       // Tilted means visibly out of line: more than a twentieth of a millimetre across the triangle.
       const dev = k < 0 ? 1 : Math.max(Math.abs(V3.dot(axes[k], V3.sub(bb, a))), Math.abs(V3.dot(axes[k], V3.sub(c, a))));
@@ -72,15 +77,15 @@ window.__suite = async function (only, foot) {
       // opposite direction planes too
     }
     const opp = [[0, 1], [2, 3], [4, 5]];
-    for (const [i, j] of opp) { const a = planes.get(i) || [], c = (planes.get(j) || []).map(x => -x); for (const x of a) for (const y of c) { const g = Math.abs(x - y); if (g > 1e-4 && g < 0.05) { bad.push('skin ' + g.toFixed(4) + ' m thick'); break; } } }
+    for (const [i, j] of opp) { const a = planes.get(i) || [], c = (planes.get(j) || []).map(x => -x); for (const x of a) for (const y of c) { const g = Math.abs(x - y); if (g > 1e-4 && g < 0.05) { bad.push('skin ' + g.toFixed(4) + ' m thick' + (window.__verbose ? ' (axis ' + i + ' at ' + x.toFixed(4) + ' vs ' + y.toFixed(4) + '; ' + detail.join(' | ') + ')' : '')); break; } } }
     // Lines drawn on the model: any that is not along a wall, a floor or the vertical is a stray line across a face.
     { const hc = solidCache.get(b.id), eg = solidEdges(THREE, s, hc && hc.ctx), ep = eg.attributes.position.array; let stray = 0;
       for (let i = 0; i < ep.length; i += 6) { const d = V3.norm([ep[i + 3] - ep[i], ep[i + 5] - ep[i + 2], ep[i + 4] - ep[i + 1]]), L = Math.hypot(ep[i + 3] - ep[i], ep[i + 4] - ep[i + 1], ep[i + 5] - ep[i + 2]);
         if (L > 0.01 && !axes.some(x => Math.abs(V3.dot(x, d)) > 0.9999)) stray++; }
       eg.dispose(); if (stray) bad.push(stray + ' stray lines'); }
-    const g = s.genus(); if (g !== 0) bad.push('genus ' + g);
+    const g = s.genus(); if (g < 0) bad.push('genus ' + g); // a ring of rooms (genus 1 or more) is a real shape
     // Separate pieces
-    const parts = s.decompose(); if (parts.length !== 1) bad.push(parts.length + ' separate pieces'); parts.forEach(p => p.delete());
+    const parts = s.decompose(); if (parts.length !== 1) bad.push(parts.length + ' separate pieces (' + parts.map(p => p.volume().toExponential(2)).join(', ') + ' m³)'); parts.forEach(p => p.delete());
     return { vol: s.volume(), tris: nT, planes: nPl, fa: floorAreas(b), bad, detail };
   }
   const r2 = x => Math.round(x * 100) / 100;
@@ -119,13 +124,13 @@ window.__suite = async function (only, foot) {
       setFloors(blk().id, 5, true); check('add 2 floors after pulling floor 3', measure(), { fa: [96, 96, 132, 132, 132] });
       setFloors(blk().id, 2, true); check('take floors down to 2', measure(), { vol: A * 9, planes: 6, fa: [96, 96] });
       setFloors(blk().id, 1, true); check('take floors down to 1', measure(), { vol: A * 4.5, planes: 6, fa: [96] });
-      setFloors(blk().id, 3, true); check('back up to 3', measure(), { fa: [96, 96, 132] });
+      setFloors(blk().id, 3, true); check('back up to 3: the extension went with its floor', measure(), { vol: 96 * 13.5, planes: 6, fa: [96, 96, 96] });
     },
     pull_low_then_cut(f) {
       makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, FH + 2);
       tap(w.p, w.n); push(3); check('pull floor 2 out 3 m', measure(), { fa: [96, 132, 96] });
       setFloors(blk().id, 1, true); check('then down to 1 floor', measure(), { vol: A * 4.5, planes: 6, fa: [96] });
-      setFloors(blk().id, 2, true); check('then up to 2 floors', measure(), { fa: [96, 132] });
+      setFloors(blk().id, 2, true); check('then up to 2 floors: no extension', measure(), { vol: 96 * 9, planes: 6, fa: [96, 96] });
     },
     whole_face(f) {
       makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'E', 4, 3);
@@ -188,6 +193,54 @@ window.__suite = async function (only, foot) {
       makeBlock(f, 4); for (let i = 0; i < 4; i++) { const w = wallPoint(f, i % 2 ? 'E' : 'S', 3, i * 4.5 + 2); tap(w.p, w.n); push(i % 2 ? -1 : 1.5); }
       const b = blk(); const t0 = performance.now(); solidCache.delete(b.id); solidOf(b); const ms = performance.now() - t0;
       check('rebuild with 4 edits takes ' + Math.round(ms) + ' ms', Object.assign(measure(), { bad: ms > 150 ? ['too slow: ' + Math.round(ms) + ' ms'] : [] }), {});
+    },
+    fuzz(f) {
+      // Random taps, pushes, pulls and floor changes on random walls, floors and the roof. No expected volume:
+      // the shape must simply stay clean (square to the block, no films, no stray lines, one piece).
+      let seed = 7 + f.rot * 1000; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let run = 0; run < (window.__fuzzRuns || 6); run++) {
+        const nf0 = 3 + Math.floor(rnd() * 3); makeBlock(f, nf0); const log = ['start ' + nf0 + ' floors'], steps = [];
+        for (let step = 0; step < 7; step++) {
+          const b = blk(); if (!b) break; const r = rnd();
+          try {
+            if (r < 0.15) { const n = Math.max(1, floorsOf(b) + (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 2))); setFloors(b.id, n, true); steps.push({ floors: n }); log.push('floors ' + n); }
+            else {
+              // Aim at a point on the current solid: cast from outside towards the block's middle.
+              const sides = ['S', 'N', 'E', 'W', 'R'], sd = sides[Math.floor(rnd() * 5)], z = rnd() * b.h * 0.95 + 0.2, a1 = rnd(), a2 = rnd();
+              const whole = rnd() < 0.3, d = Math.round((rnd() * 6 - 3) * 10) / 10 || 1;
+              doStep({ sd, z, a1, a2, whole, d }); steps.push({ sd, z, a1, a2, whole, d }); log.push(sd + (whole ? ' whole ' : ' floor@' + z.toFixed(1) + ' ') + d);
+            }
+          } catch (e) { log.push('error ' + e.message); }
+          const m = measure(); if (m.gone) break;
+          if (m.bad.length) { out.push({ foot: cur, name: 'fuzz run ' + run + ': ' + log.join(', '), ok: false, fails: m.bad, replay: { foot: cur, nf0, steps } }); break; }
+        }
+      }
+      check('fuzz: 6 random runs of 7 steps', { bad: [], fa: [], vol: 0 }, {});
+      function doStep({ sd, z, a1, a2, whole, d, floors }) {
+              const b = blk(); if (floors) { setFloors(b.id, floors, true); return; }
+              let p, n; if (sd === 'R') { const { u, v } = frame(f); p = V3.add(V3.add(V3.mul(u, 1 + a1 * 10), V3.mul(v, 1 + a2 * 6)), [0, 0, b.h + 30]); n = [0, 0, 1]; }
+              else { const w = wallPoint(f, sd, 1 + a1 * ((sd === 'S' || sd === 'N') ? 10 : 6), z, 8); p = w.p; n = w.n; }
+              build3D(); const mesh = T.gBlocks.children.find(o => o.userData.kind === 'block'); mesh.updateMatrixWorld(true);
+              const rc = new THREE.Raycaster(toThree(THREE, V3.add(p, V3.mul(n, 30))), toThree(THREE, V3.mul(n, -1)).normalize()), hs = rc.intersectObject(mesh);
+              if (!hs.length) return;
+              faceEd = null; enterFace(blk(), mesh, hs[0]); if (!faceEd) return; if (whole) faceEd.sel = -1;
+              push(d);
+      }
+      window.__doStepFor = (ff, st) => doStep(st);
+    },
+    replay(f) {
+      // Replays one failing random run, given as window.__replay = { foot, nf0, steps }.
+      const r = window.__replay; if (!r || r.foot !== cur) return; makeBlock(f, r.nf0);
+      for (const st of r.steps) { window.__doStepFor(f, st); const m = measure(); if (m.bad.length) { check('replay step ' + JSON.stringify(st), m, {}); return; } }
+      check('replay clean', measure(), {});
+    },
+    roof_twice(f) {
+      // Roof pushed down twice, then floors changed: both cuts ride on the roof.
+      makeBlock(f, 3); const { u, v } = frame(f), p = h => V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, h]);
+      tap(p(13.5), [0, 0, 1], true); push(-1); tap(p(12.5), [0, 0, 1], true); push(-0.5);
+      check('roof pushed down twice', measure(), { vol: 96 * 12, planes: 6 });
+      setFloors(blk().id, 4, true); check('then a floor added', measure(), { vol: 96 * 16.5, planes: 6 });
+      setFloors(blk().id, 2, true); check('then down to 2 floors', measure(), { vol: 96 * 7.5, planes: 6 });
     },
     sketch_moves(f) {
       makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
