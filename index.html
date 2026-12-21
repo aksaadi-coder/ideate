@@ -522,6 +522,8 @@ function need(live) { if (live !== 'live') needMain = true; needLive = true; if 
 function frame() {
   raf = 0;
   if (v3d && T) { if (needMain) { needMain = false; if (S3) S3.dirty = true; sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
+  // In plan, the blocks under the drawing follow edits to their lines too.
+  if (T && needMain && P) { const k = P.sheets.map(x => strokesKey(x.strokes)).join('/'); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, 250); } }
   if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
   if (needLive) { needLive = false; drawLive(); }
 }
@@ -1803,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.1 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.2 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2219,6 +2221,7 @@ function build3D() {
     }
   }
   drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE);
+  followSketch();
   // Sketches lie on their sheet's level; closed shapes get a faint fill you can tap.
   const used = new Set(blocks().map(b => b.src));
   for (const sh of P.sheets) {
@@ -2420,7 +2423,42 @@ function cleanFootprint(pts) {
     if (out.length < 3 || out.length === q.length) { if (out.length >= 3) q = out; break; }
     q = out;
   }
-  return q.length >= 3 ? q : pts;
+  if (q.length < 3) return pts;
+  // Put each corner where its two edges cross: fit a straight line through the drawn points along each edge.
+  const idx = q.map(v => ring.indexOf(v)); if (idx.some(i => i < 0)) return q;
+  const n = q.length, lines = [];
+  for (let i = 0; i < n; i++) {
+    const a = idx[i], b = idx[(i + 1) % n], seg = []; for (let j = a; j !== b; j = (j + 1) % (ring.length - 1)) seg.push(ring[j]); seg.push(ring[b]);
+    const mx = seg.reduce((t, p) => t + p[0], 0) / seg.length, my = seg.reduce((t, p) => t + p[1], 0) / seg.length;
+    let sxx = 0, syy = 0, sxy = 0; seg.forEach(p => { const dx = p[0] - mx, dy = p[1] - my; sxx += dx * dx; syy += dy * dy; sxy += dx * dy; });
+    const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy); lines.push({ p: [mx, my], d: [Math.cos(ang), Math.sin(ang)] });
+  }
+  return q.map((v, i) => {
+    const L1 = lines[(i - 1 + n) % n], L2 = lines[i], den = L1.d[0] * L2.d[1] - L1.d[1] * L2.d[0];
+    if (Math.abs(den) < Math.sin(3 * Math.PI / 180)) return v;
+    const t = ((L2.p[0] - L1.p[0]) * L2.d[1] - (L2.p[1] - L1.p[1]) * L2.d[0]) / den, x = [L1.p[0] + L1.d[0] * t, L1.p[1] + L1.d[1] * t];
+    return D(x[0] - v[0], x[1] - v[1]) < 0.6 * PXM ? x : v;
+  });
+}
+// A block follows the lines it was made from: when they're redrawn, straightened or nudged, its outline
+// moves to the closed shape now in the same place (same size and position within a few per cent).
+function followSketch() {
+  let changed = false;
+  P.blocks = blocks().map(b => {
+    const sh = P.sheets.find(x => x.id === b.sheet); if (!sh) return b;
+    const shapes = closedShapes(sh); if (shapes.some(c => c.src === b.src)) return b;
+    const A = Math.abs(polyArea(b.pts)), cb = b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length, t[1] + q[1] / b.pts.length], [0, 0]);
+    let best = null, bs = Infinity;
+    for (const c of shapes) {
+      const a = Math.abs(polyArea(c.pts)), cc = c.pts.reduce((t, q) => [t[0] + q[0] / c.pts.length, t[1] + q[1] / c.pts.length], [0, 0]);
+      const dA = Math.abs(a - A) / Math.max(a, A), dC = D(cc[0] - cb[0], cc[1] - cb[1]) / Math.sqrt(A);
+      if (dA < 0.15 && dC < 0.12 && dA + dC < bs) { bs = dA + dC; best = c; }
+    }
+    if (!best) return b;
+    changed = true;
+    return Object.assign({}, b, { src: best.src, pts: cleanFootprint(best.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true });
+  });
+  if (changed) { renderAreas(); dirty(true); }
 }
 // Turn the selected surface into a block; nothing is saved to history until the height is set.
 function blockFromFace(h) {
@@ -3162,7 +3200,7 @@ function enterUnified(anim) {
   build3D(); renderAreas();
   if (anim) glide({ ph: 0.95, th: -0.55 }, () => { renderTop(); });
 }
-let goingPlan = false;
+let goingPlan = false, planSketchKey = '', planBuild = 0;
 function backToPlan() {
   if (!T || !v3d || goingPlan) return;
   if (faceEd) commitFace();
