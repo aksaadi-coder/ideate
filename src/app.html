@@ -39,6 +39,26 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .lbl{font-size:13px;font-weight:600}
 .sub{font-size:12px;color:var(--sub)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#numpad{position:fixed;z-index:30;width:292px;border-radius:22px;padding:10px;display:none;flex-direction:column;gap:8px;touch-action:none}
+#numpad.open{display:flex}
+#numpad.shake{animation:npShake .32s}
+@keyframes npShake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+#numpad .npd{background:var(--field);border-radius:14px;padding:8px 12px;min-height:46px;display:flex;flex-direction:column;justify-content:center}
+#numpad .npx{font:600 22px/1.2 Inter,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;align-self:flex-start;border-radius:6px;padding:0 3px;margin-left:-3px;white-space:nowrap;overflow:hidden;max-width:100%}
+#numpad .npx.sel{background:rgba(242,107,29,.28)}
+#numpad .npr{font-size:13px;color:var(--sub);min-height:16px}
+#numpad .npu{display:flex;gap:4px}
+#numpad .npu button{flex:1;height:34px;border-radius:10px;font-size:15px;color:var(--ink);background:transparent}
+#numpad .npu button.u{font-weight:600}
+#numpad .npk{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,50px);gap:6px}
+#numpad .npk button{border-radius:12px;font:500 21px Inter,-apple-system,system-ui,sans-serif;color:var(--ink);background:var(--soft)}
+#numpad .npk button.op{background:var(--hair)}
+#numpad .npk button.ok{grid-column:5;grid-row:2/5;background:var(--ink);color:var(--onInk);font-size:24px}
+#numpad .npk button[data-np="+"]{grid-column:4;grid-row:4}
+#numpad button:active{filter:brightness(.88)}
+#numpad button:disabled{opacity:.3}
+input[type=number].npOn{outline:2px solid #F26B1D;outline-offset:1px}
+input[type=number][data-np]{caret-color:transparent;cursor:pointer}
 </style>
 </head>
 <body>
@@ -1800,7 +1820,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.12 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.13 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -3648,6 +3668,88 @@ function drawFootprints(ctx, v, dpr) {
     ctx.fillText(floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', cx, cy + 4); ctx.textAlign = 'start';
   }
 }
+
+/* ---------- Number pad ----------
+   Every number field opens this floating pad instead of the iPad keyboard: the current value comes up selected,
+   so the first key replaces it; sums and units are allowed ("3.5+1.2", "350 cm"); the tick or Return applies it.
+   Fields stay read-only to the system keyboard. Applying sets the field and sends it a change event, so each field's
+   own handling (limits, rounding, undo) stays as it was. */
+const NP = { el: null, inp: null, expr: '', sel: true, unit: '' };
+function npUnitOf(inp) { const l = (inp.getAttribute('aria-label') || '').toLowerCase(); return /metres?\b/.test(l) ? 'm' : /degree/.test(l) ? 'deg' : ''; }
+function npPrep(inp) { inp.dataset.np = '1'; inp.readOnly = true; inp.setAttribute('inputmode', 'none'); }
+function npBuild() {
+  const el = document.createElement('div'); el.id = 'numpad'; el.className = 'panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Number pad');
+  const k = (v, lab, cls, aria) => `<button data-np="${v}" class="${cls || ''}" aria-label="${aria || lab}">${lab}</button>`;
+  el.innerHTML = `<div class="npd"><div class="npx" id="npX" aria-live="polite"></div><div class="npr" id="npR"></div></div>
+  <div class="npu" id="npU">${k('(', '(')}${k(')', ')')}${k('mm', 'mm', 'u')}${k('cm', 'cm', 'u')}${k('m', 'm', 'u')}${k('deg', 'deg', 'u')}</div>
+  <div class="npk">${k('7', '7')}${k('8', '8')}${k('9', '9')}${k('/', '÷', 'op', 'divide')}${k('back', '⌫', 'op', 'delete')}
+  ${k('4', '4')}${k('5', '5')}${k('6', '6')}${k('*', '×', 'op', 'times')}${k('ok', '✓', 'ok', 'apply')}
+  ${k('1', '1')}${k('2', '2')}${k('3', '3')}${k('-', '−', 'op', 'minus')}
+  ${k('neg', '+/−', 'op', 'change sign')}${k('0', '0')}${k('.', '.', '', 'point')}${k('+', '+', 'op', 'plus')}</div>`;
+  document.body.appendChild(el);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('[data-np]'); if (b) npKey(b.dataset.np); else if (e.target.closest('.npd')) { NP.sel = true; npShow(); } });
+  NP.el = el;
+}
+// Sums with units: each number may carry mm, cm, m or deg; lengths come out in metres.
+function npEval(s) {
+  const t = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\s+/g, ''); let i = 0;
+  const num = () => { const m = /^(\d+\.?\d*|\.\d+)(mm|cm|m|deg)?/.exec(t.slice(i)); if (!m) throw 0; i += m[0].length; return +m[1] * (m[2] === 'mm' ? 0.001 : m[2] === 'cm' ? 0.01 : 1); };
+  const fac = () => { if (t[i] === '-') { i++; return -fac(); } if (t[i] === '+') { i++; return fac(); } if (t[i] === '(') { i++; const v = sum(); if (t[i] !== ')') throw 0; i++; return v; } return num(); };
+  const prod = () => { let v = fac(); while (t[i] === '*' || t[i] === '/') { const o = t[i++], w = fac(); v = o === '*' ? v * w : v / w; } return v; };
+  const sum = () => { let v = prod(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], w = prod(); v = o === '+' ? v + w : v - w; } return v; };
+  if (!t) throw 0; const v = sum(); if (i !== t.length || !isFinite(v)) throw 0; return v;
+}
+const npFmt = v => String(Math.round(v * 1e6) / 1e6);
+function npShow() {
+  const x = $('#npX'), r = $('#npR'); x.textContent = (NP.expr || '0').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/(\d)(mm|cm|m|deg)/g, '$1 $2'); x.classList.toggle('sel', NP.sel && !!NP.expr);
+  let res = ''; if (/[-+*/()a-z]/.test(NP.expr.replace(/^-/, ''))) { try { res = '= ' + npFmt(npEval(NP.expr)) + (NP.unit === 'm' ? ' m' : NP.unit === 'deg' ? '°' : ''); } catch (e) { res = ''; } }
+  r.textContent = res;
+}
+function npOpen(inp) {
+  if (!NP.el) npBuild(); if (NP.inp && NP.inp !== inp) npClose();
+  NP.inp = inp; NP.expr = inp.value; NP.sel = true; NP.unit = npUnitOf(inp); inp.classList.add('npOn');
+  const intOnly = inp.getAttribute('inputmode') === 'numeric' || inp.dataset.int === '1' || (inp.step && +inp.step >= 1 && NP.unit !== 'm');
+  NP.el.querySelectorAll('#npU .u').forEach(b => { const u = b.dataset.np; b.hidden = NP.unit === 'm' ? u === 'deg' : NP.unit === 'deg' ? u !== 'deg' : true; });
+  NP.el.querySelector('[data-np="."]').disabled = intOnly;
+  NP.el.classList.add('open'); npShow();
+  const r = inp.getBoundingClientRect(), w = NP.el.offsetWidth, h = NP.el.offsetHeight, below = r.bottom + 10 + h < innerHeight - 8;
+  NP.el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
+  NP.el.style.top = (below ? r.bottom + 10 : Math.max(8, r.top - h - 10)) + 'px';
+}
+function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); }
+function npApply() {
+  const inp = NP.inp; if (!inp) return; let v;
+  try { v = npEval(NP.expr); } catch (e) { NP.el.classList.remove('shake'); void NP.el.offsetWidth; NP.el.classList.add('shake'); return; }
+  if (inp.getAttribute('inputmode') === 'numeric') v = Math.round(v);
+  npClose(); inp.value = npFmt(v); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function npKey(k) {
+  if (!NP.inp) return;
+  if (k === 'ok') return npApply();
+  if (k === 'back') { NP.expr = NP.sel ? '' : NP.expr.replace(/(mm|cm|deg|m|.)$/, ''); NP.sel = false; return npShow(); }
+  if (k === 'neg') { const e = NP.expr || '0'; NP.expr = /^-\(.*\)$/.test(e) ? e.slice(2, -1) : /^-[\d.]+$/.test(e) ? e.slice(1) : /^[\d.]+$/.test(e) ? '-' + e : '-(' + e + ')'; NP.sel = false; return npShow(); }
+  // Typing over the selected value replaces it; operators and units carry on from it.
+  const carry = /^[-+*/)]$/.test(k) || /^(mm|cm|m|deg)$/.test(k);
+  if (NP.sel && !carry) NP.expr = '';
+  NP.sel = false;
+  if (/^(mm|cm|m|deg)$/.test(k)) { NP.expr = NP.expr.replace(/(mm|cm|deg|m)$/, '') + k; return npShow(); }
+  NP.expr += k; npShow();
+}
+// Any number field, however it was made, opens the pad.
+new MutationObserver(() => document.querySelectorAll('input[type=number]:not([data-np])').forEach(npPrep)).observe(document.body, { childList: true, subtree: true });
+document.querySelectorAll('input[type=number]').forEach(npPrep);
+addEventListener('pointerdown', e => {
+  const inp = e.target.closest && e.target.closest('input[type=number]');
+  if (inp && !inp.disabled) { e.preventDefault(); npOpen(inp); return; }
+  if (NP.inp && !(NP.el && NP.el.contains(e.target))) npClose();
+}, true);
+addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input[type=number]') && NP.inp !== e.target) { e.target.blur(); npOpen(e.target); } }, true);
+// A keyboard, if one is attached, types into the pad.
+addEventListener('keydown', e => {
+  if (!NP.inp) return; const m = { Enter: 'ok', Backspace: 'back', Delete: 'back', x: '*', X: '*' }, k = m[e.key] || e.key;
+  if (e.key === 'Escape') { npClose(); } else if (/^[0-9.+\-*/()]$/.test(k) || k === 'ok' || k === 'back') npKey(k); else if (e.key === 'a' && (e.metaKey || e.ctrlKey)) { NP.sel = true; npShow(); } else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}, true);
 
 /* ---------- Start ---------- */
 (async function start() {
