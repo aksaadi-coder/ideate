@@ -542,7 +542,7 @@ function drawScene(ctx, w, h, dpr, v, opt) {
   for (const sh of sheetOrder()) {
     const isAct = sh.id === P.active;
     if (!sh.visible && !isAct) continue;
-    const a = isAct ? 1 : 0.32;
+    const a = 1;   // every visible sheet at full strength; only the active one takes edits
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
     const moving = opt.sel && sel && sel.sheet === sh.id && (sel.dx || sel.dy);
     for (const s of sh.strokes) {
@@ -1805,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.5 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.6 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -3254,7 +3254,7 @@ function paintSheet(cv, reg, k, dpr, sh, opt) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(hx0, hy0, hx1 - hx0, hy1 - hy0); ctx.clip('evenodd');
   }
   if (opt.grid) drawGrid(ctx, w / dpr, h / dpr, { z: v.z / dpr, x: v.x / dpr, y: v.y / dpr }, dpr);
-  const a = sh.id === P.active ? 1 : 0.32, skip = sel && sel.sheet === sh.id ? sel.ids : null;
+  const a = 1, skip = sel && sel.sheet === sh.id ? sel.ids : null;
   const vx0 = reg[0], vy0 = reg[1], vx1 = reg[2], vy1 = reg[3];
   ctx.setTransform(k, 0, 0, k, v.x, v.y);
   for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(ctx, s, a); }
