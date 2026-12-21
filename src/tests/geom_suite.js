@@ -1,0 +1,209 @@
+// Ideate geometry regression suite. Injected into the app page (it needs the app's own functions),
+// it runs push / pull / floor / undo sequences through the same code the buttons use, and checks each
+// solid against what an architect would expect: exact volumes, no tilted faces, no thin skins, no stray parts.
+window.__suite = async function (only, foot) {
+  const out = [], PX = PXM, THREE = T.THREE;
+  const deg = Math.PI / 180;
+  // Footprints in metres: square to the grid, turned 7 degrees, and hand-drawn (a quarter of a degree off).
+  const FOOT = {
+    square: { w: 12, dpt: 8, rot: 0 },
+    turned: { w: 12, dpt: 8, rot: 7 * deg },
+    hand:   { w: 12, dpt: 8, rot: 0.25 * deg },
+  };
+  const sheet = () => P.sheets.find(s => s.id === P.active) || P.sheets[0];
+  function makeBlock(f, floors, ring) {
+    const c = Math.cos(f.rot), s = Math.sin(f.rot), R = (x, y) => [(x * c - y * s) * PX, (x * s + y * c) * PX];
+    const pts = (ring || [[0, 0], [f.w, 0], [f.w, f.dpt], [0, f.dpt]]).map(q => R(q[0], q[1]));
+    P.blocks = [{ id: 'tb' + Math.random().toString(36).slice(2, 7), sheet: sheet().id, src: 'test', pts, clean: true, fit: true, h: 0.1, name: 'Test block' }];
+    const b = P.blocks[0]; P.blocks = [withFloors(b, floors)]; H.length = 0; F.length = 0; faceEd = null; build3D();
+    return P.blocks[0];
+  }
+  const blk = () => blocks()[0];
+  // Axes of the footprint: u along the first wall, v into the block.
+  function frame(f) { const c = Math.cos(f.rot), s = Math.sin(f.rot); return { u: [c, s, 0], v: [-s, c, 0] }; }
+  // Plan point (metres) on a wall: side S = south (v = 0), N, W, E; a = distance along, z = height.
+  function wallPoint(f, side, a, z, out_) {
+    const { u, v } = frame(f); let p, n;
+    if (side === 'S') { p = V3.add(V3.mul(u, a), [0, 0, z]); n = V3.mul(v, -1); }
+    if (side === 'N') { p = V3.add(V3.add(V3.mul(u, a), V3.mul(v, f.dpt)), [0, 0, z]); n = v; }
+    if (side === 'W') { p = V3.add(V3.mul(v, a), [0, 0, z]); n = V3.mul(u, -1); }
+    if (side === 'E') { p = V3.add(V3.add(V3.mul(u, f.w), V3.mul(v, a)), [0, 0, z]); n = u; }
+    return { p: V3.add(p, V3.mul(n, out_ || 0)), n };
+  }
+  // Tap a face, as a finger would: a ray from outside, straight at the point.
+  function tap(p, n, whole) {
+    build3D();
+    const mesh = T.gBlocks.children.find(o => o.userData.kind === 'block'); if (!mesh) throw new Error('no block mesh');
+    mesh.updateMatrixWorld(true);
+    const from = V3.add(p, V3.mul(n, 40)), rc = new THREE.Raycaster(toThree(THREE, from), toThree(THREE, V3.mul(n, -1)).normalize());
+    const hits = rc.intersectObject(mesh); if (!hits.length) throw new Error('missed the face at ' + p.map(x => x.toFixed(2)));
+    faceEd = null; enterFace(blk(), mesh, hits[0]);
+    if (!faceEd) throw new Error('no face picked');
+    if (whole) faceEd.sel = -1;
+  }
+  function push(d) { faceEd.before = blocks().slice(); previewDepth(d); saveFaceStep(); commitFace(); }
+  // Checks on the solid.
+  function measure() {
+    const b = blk(); if (!b) return { gone: true };
+    const s = solidOf(b), A = polyAreaM2(b.pts);
+    if (!s) return { vol: A * b.h, tris: 12, planes: 6, fa: floorAreas(b), bad: [] };
+    const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, nT = tv.length / 3, bad = [];
+    const f = FOOT[cur], { u, v } = frame(f), axes = [u, V3.mul(u, -1), v, V3.mul(v, -1), [0, 0, 1], [0, 0, -1]];
+    const P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]], planes = new Map();
+    let tilted = 0;
+    for (let t = 0; t < nT; t++) {
+      const a = P3(tv[t * 3]), bb = P3(tv[t * 3 + 1]), c = P3(tv[t * 3 + 2]), cr = V3.cross(V3.sub(bb, a), V3.sub(c, a)), ar = Math.hypot(...cr) / 2;
+      if (ar < 1e-6) continue; const n = V3.norm(cr); // under a square millimetre: too small to see
+      let k = -1, best = 0; axes.forEach((x, i) => { const d = V3.dot(x, n); if (d > best) { best = d; k = i; } });
+      // Tilted means visibly out of line: more than a twentieth of a millimetre across the triangle.
+      const dev = k < 0 ? 1 : Math.max(Math.abs(V3.dot(axes[k], V3.sub(bb, a))), Math.abs(V3.dot(axes[k], V3.sub(c, a))));
+      if (best < 0.999999 && dev > 5e-5) { tilted++; if (window.__verbose) bad.push('tilt n=' + n.map(x => x.toFixed(5)) + ' at ' + a.map(x => x.toFixed(3)) + ' area ' + ar.toExponential(2)); continue; }
+      if (best < 0.999999) continue;
+      const off = V3.dot(axes[k], a), key = k; (planes.get(key) || planes.set(key, []).get(key)).push([off, ar]);
+    }
+    if (tilted) bad.push(tilted + ' tilted triangles');
+    // Thin skins: two different parallel planes closer than 5 cm.
+    let nPl = 0; const detail = [];
+    for (const [k, offs] of planes) {
+      const o = offs.sort((x, y) => x[0] - y[0]), cl = [[o[0][0], 0]]; for (const [x, a] of o) { if (x - cl[cl.length - 1][0] > 1e-4) cl.push([x, 0]); cl[cl.length - 1][1] += a; }
+      nPl += cl.length; detail.push(k + ':' + cl.map(x => x[0].toFixed(5) + '(' + x[1].toFixed(4) + 'm²)').join(','));
+      planes.set(k, cl.map(x => x[0]));
+      for (let i = 1; i < cl.length; i++) if (cl[i][0] - cl[i - 1][0] < 0.05) bad.push('planes ' + (cl[i][0] - cl[i - 1][0]).toFixed(4) + ' m apart');
+      // opposite direction planes too
+    }
+    const opp = [[0, 1], [2, 3], [4, 5]];
+    for (const [i, j] of opp) { const a = planes.get(i) || [], c = (planes.get(j) || []).map(x => -x); for (const x of a) for (const y of c) { const g = Math.abs(x - y); if (g > 1e-4 && g < 0.05) { bad.push('skin ' + g.toFixed(4) + ' m thick'); break; } } }
+    // Lines drawn on the model: any that is not along a wall, a floor or the vertical is a stray line across a face.
+    { const hc = solidCache.get(b.id), eg = solidEdges(THREE, s, hc && hc.ctx), ep = eg.attributes.position.array; let stray = 0;
+      for (let i = 0; i < ep.length; i += 6) { const d = V3.norm([ep[i + 3] - ep[i], ep[i + 5] - ep[i + 2], ep[i + 4] - ep[i + 1]]), L = Math.hypot(ep[i + 3] - ep[i], ep[i + 4] - ep[i + 1], ep[i + 5] - ep[i + 2]);
+        if (L > 0.01 && !axes.some(x => Math.abs(V3.dot(x, d)) > 0.9999)) stray++; }
+      eg.dispose(); if (stray) bad.push(stray + ' stray lines'); }
+    const g = s.genus(); if (g !== 0) bad.push('genus ' + g);
+    // Separate pieces
+    const parts = s.decompose(); if (parts.length !== 1) bad.push(parts.length + ' separate pieces'); parts.forEach(p => p.delete());
+    return { vol: s.volume(), tris: nT, planes: nPl, fa: floorAreas(b), bad, detail };
+  }
+  const r2 = x => Math.round(x * 100) / 100;
+  let cur = 'square';
+  function check(name, got, exp) {
+    const fails = (got.bad || []).slice();
+    if (exp.vol !== undefined && Math.abs(got.vol - exp.vol) > 0.05) fails.push('volume ' + r2(got.vol) + ' expected ' + r2(exp.vol));
+    if (exp.planes !== undefined && got.planes !== exp.planes) fails.push(got.planes + ' faces, expected ' + exp.planes + (window.__verbose ? ' [' + got.detail.join(' | ') + ']' : ''));
+    if (exp.fa) { const fa = got.fa.map(r2); if (fa.length !== exp.fa.length || fa.some((x, i) => Math.abs(x - exp.fa[i]) > 0.05)) fails.push('floor areas ' + JSON.stringify(fa) + ' expected ' + JSON.stringify(exp.fa)); }
+    if (exp.gone !== undefined && !!got.gone !== exp.gone) fails.push(got.gone ? 'block gone' : 'block still there');
+    out.push({ foot: cur, name, ok: !fails.length, fails });
+  }
+  const FH = 4.5; // floor height in these tests
+  const scen = {
+    // Pull floor 3 out 3 m, then push that new face back 3 m: the plain box again.
+    pull_then_flush(f) {
+      makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, 2 * FH + 2);
+      tap(w.p, w.n); push(3); check('pull floor 3 out 3 m', measure(), { vol: A * 13.5 + 12 * 3 * 4.5, fa: [96, 96, 132] });
+      const w2 = wallPoint(f, 'S', 6, 2 * FH + 2, 3); tap(w2.p, w2.n); push(-3);
+      check('push the new face back 3 m', measure(), { vol: A * 13.5, planes: 6, fa: [96, 96, 96] });
+    },
+    pull_then_past(f) {
+      makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, 2 * FH + 2);
+      tap(w.p, w.n); push(3); const w2 = wallPoint(f, 'S', 6, 2 * FH + 2, 3); tap(w2.p, w2.n); push(-5);
+      check('pull out 3 m, push back 5 m', measure(), { vol: A * 13.5 - 12 * 2 * 4.5, fa: [96, 96, 72] });
+    },
+    push_then_back(f) {
+      makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, FH + 2);
+      tap(w.p, w.n); push(-2); check('push floor 2 in 2 m', measure(), { vol: A * 13.5 - 12 * 2 * 4.5, fa: [96, 72, 96] });
+      const w2 = wallPoint(f, 'S', 6, FH + 2, -2); tap(w2.p, w2.n); push(2);
+      check('pull it back out 2 m', measure(), { vol: A * 13.5, planes: 6, fa: [96, 96, 96] });
+    },
+    floors_after_pull(f) {
+      makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, 2 * FH + 2);
+      tap(w.p, w.n); push(3);
+      setFloors(blk().id, 5, true); check('add 2 floors after pulling floor 3', measure(), { fa: [96, 96, 132, 132, 132] });
+      setFloors(blk().id, 2, true); check('take floors down to 2', measure(), { vol: A * 9, planes: 6, fa: [96, 96] });
+      setFloors(blk().id, 1, true); check('take floors down to 1', measure(), { vol: A * 4.5, planes: 6, fa: [96] });
+      setFloors(blk().id, 3, true); check('back up to 3', measure(), { fa: [96, 96, 132] });
+    },
+    pull_low_then_cut(f) {
+      makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, FH + 2);
+      tap(w.p, w.n); push(3); check('pull floor 2 out 3 m', measure(), { fa: [96, 132, 96] });
+      setFloors(blk().id, 1, true); check('then down to 1 floor', measure(), { vol: A * 4.5, planes: 6, fa: [96] });
+      setFloors(blk().id, 2, true); check('then up to 2 floors', measure(), { fa: [96, 132] });
+    },
+    whole_face(f) {
+      makeBlock(f, 3); const A = f.w * f.dpt, w = wallPoint(f, 'E', 4, 3);
+      tap(w.p, w.n, true); push(-2); check('push the whole east face in 2 m', measure(), { vol: (f.w - 2) * f.dpt * 13.5, planes: 6, fa: [80, 80, 80] });
+      setFloors(blk().id, 4, true); check('then add a floor', measure(), { vol: (f.w - 2) * f.dpt * 18, planes: 6, fa: [80, 80, 80, 80] });
+      const w2 = wallPoint(f, 'E', 4, 3, -2); tap(w2.p, w2.n, true); push(-12); check('push it right through', measure(), { gone: true });
+    },
+    two_walls(f) {
+      makeBlock(f, 2); const w = wallPoint(f, 'S', 6, 2); tap(w.p, w.n); push(2);
+      const e = wallPoint(f, 'E', 4, 6.5); tap(e.p, e.n); push(2);
+      check('pull floor 1 south and floor 2 east', measure(), { fa: [120, 112] });
+      const w2 = wallPoint(f, 'S', 6, 2, 2); tap(w2.p, w2.n); push(-2); const e2 = wallPoint(f, 'E', 4, 6.5, 2); tap(e2.p, e2.n); push(-2);
+      check('push both back flush', measure(), { vol: f.w * f.dpt * 9, planes: 6, fa: [96, 96] });
+    },
+    roof(f) {
+      makeBlock(f, 2); const { u, v } = frame(f), p = V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, 9]);
+      tap(p, [0, 0, 1], true); push(-4.5); check('push the whole roof down a floor', measure(), { vol: f.w * f.dpt * 4.5, planes: 6, fa: [96, 0] });
+    },
+    undo_all(f) {
+      makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
+      const w2 = wallPoint(f, 'S', 6, 2 * FH + 2, 3); tap(w2.p, w2.n); push(-5); setFloors(blk().id, 4, true);
+      while (H.length) undo(); build3D();
+      check('undo everything', measure(), { vol: f.w * f.dpt * 13.5, planes: 6, fa: [96, 96, 96] });
+    },
+    window_cut(f) {
+      // A 3 x 2 m window drawn in the middle of floor 2, pushed in 0.4 m, then pulled out 0.6 m as a bay.
+      makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 6.5); tap(w.p, w.n);
+      const q = faceEd.lastTap.q, r = clipToFace([[q[0] - 1.5, q[1] - 1], [q[0] + 1.5, q[1] - 1], [q[0] + 1.5, q[1] + 1], [q[0] - 1.5, q[1] + 1]]);
+      faceEd.regions.push(r); faceEd.sel = faceEd.regions.length - 1; push(-0.4);
+      check('window pushed in 0.4 m', measure(), { vol: f.w * f.dpt * 13.5 - 6 * 0.4, planes: 11, fa: [96, 96, 96] });
+      const w2 = wallPoint(f, 'S', 6, 6.5, -0.4); tap(w2.p, w2.n, true); push(1);
+      check('window face pulled out 1 m', measure(), { vol: f.w * f.dpt * 13.5 + 6 * 0.6, planes: 11 });
+    },
+    l_shape(f) {
+      // L-shaped block; pull floor 2 of the inside-corner wall out 2 m, then push it back.
+      makeBlock(f, 2, [[0, 0], [12, 0], [12, 4], [5, 4], [5, 10], [0, 10]]); const A = 12 * 4 + 5 * 6;
+      const { u, v } = frame(f), p = V3.add(V3.add(V3.mul(u, 8), V3.mul(v, 4)), [0, 0, 6.5]);
+      tap(p, v); push(2); check('L shape: inner wall floor 2 out 2 m', measure(), { vol: A * 9 + 7 * 2 * 4.5, fa: [A, A + 14] });
+      tap(V3.add(p, V3.mul(v, 2)), v); push(-2); check('L shape: pushed back flush', measure(), { vol: A * 9, planes: 8, fa: [A, A] });
+      tap(p, v, true); push(-1); check('L shape: whole inner wall in 1 m', measure(), { vol: A * 9 - 7 * 1 * 9, planes: 8 });
+    },
+    old_edits(f) {
+      // Edits saved by older versions: a hair off true, no face outline, no height stamp.
+      makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
+      const w2 = wallPoint(f, 'S', 6, 2 * FH + 2, 3); tap(w2.p, w2.n); push(-5);
+      const jig = x => x + (Math.random() - 0.5) * 6e-5;
+      P.blocks = blocks().map(b => Object.assign({}, b, { ops: b.ops.map(o => ({ id: o.id, U: V3.norm(o.U.map(jig)), V: o.V.map(jig), N: V3.norm(o.N.map(x => x + (Math.random() - 0.5) * 4e-5)), o: o.o.map(jig), top: o.top, poly: o.poly.map(l => l.map(q => q.map(jig))), d: o.d })) }));
+      check('older, slightly-off edits come out clean', measure(), { vol: f.w * f.dpt * 13.5 - 12 * 2 * 4.5, fa: [96, 96, 72] });
+      setFloors(blk().id, 4, true); check('then add a floor', measure(), { fa: [96, 96, 72, 72] });
+    },
+    mixed_floors(f) {
+      // Ground floor 6 m, then 3.5 m floors; pull the top floor out, add one, take two away.
+      makeBlock(f, 1); P.blocks = [withStack(blk(), [{ name: 'Ground', h: 6, n: 1, use: '' }, { name: 'Typical', h: 3.5, n: 2, use: '', rep: true }])]; build3D();
+      const w = wallPoint(f, 'S', 6, 11); tap(w.p, w.n); push(2);
+      check('mixed heights: top floor out 2 m', measure(), { vol: f.w * f.dpt * 13 + 12 * 2 * 3.5, fa: [96, 96, 120] });
+      setFloors(blk().id, 4, true); check('mixed heights: add a floor', measure(), { fa: [96, 96, 120, 120] });
+      setFloors(blk().id, 2, true); check('mixed heights: down to 2', measure(), { vol: f.w * f.dpt * 9.5, planes: 6, fa: [96, 96] });
+    },
+    speed(f) {
+      makeBlock(f, 4); for (let i = 0; i < 4; i++) { const w = wallPoint(f, i % 2 ? 'E' : 'S', 3, i * 4.5 + 2); tap(w.p, w.n); push(i % 2 ? -1 : 1.5); }
+      const b = blk(); const t0 = performance.now(); solidCache.delete(b.id); solidOf(b); const ms = performance.now() - t0;
+      check('rebuild with 4 edits takes ' + Math.round(ms) + ' ms', Object.assign(measure(), { bad: ms > 150 ? ['too slow: ' + Math.round(ms) + ' ms'] : [] }), {});
+    },
+    sketch_moves(f) {
+      makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
+      const before = JSON.stringify(blk().pts); blk().src = 'gone'; followSketch(); build3D();
+      check('block with edits keeps its outline when the sketch changes', Object.assign(measure(), { bad: JSON.stringify(blk().pts) === before ? [] : ['outline was refitted under the edits'] }), { fa: [96, 96, 132] });
+    },
+  };
+  for (const k of Object.keys(FOOT)) {
+    if (foot && k !== foot) continue;
+    cur = k;
+    for (const [n, fn] of Object.entries(scen)) {
+      if (only && !only.includes(n)) continue;
+      try { fn(FOOT[k]); } catch (e) { out.push({ foot: k, name: n, ok: false, fails: ['error: ' + e.message] }); }
+    }
+  }
+  return out;
+};
+// Show the block from the south-east, for a screenshot.
+window.__view = function (th) { if (!v3d) enterUnified(false, true); Object.assign(T.cam, { th: th === undefined ? 0.55 : th, ph: 1.05, d: 55, tx: 6, ty: 5, tz: 0, axo: false, elev: null }); faceEd = null; blkSel = null; build3D(); placeCamera && placeCamera(); render3D(); };

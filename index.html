@@ -1805,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.10 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.11 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2184,12 +2184,13 @@ function build3D() {
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
     const base = baseOf(b), sel = blkSel === b.id;
     const sol = hasOps(b) ? solidOf(b) : null; if (hasOps(b) && !MF) ensureManifold();
-    let geo; if (sol) geo = solidGeometry(THREE, sol); else { geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts), { depth: Math.max(0.05, b.h), bevelEnabled: false }); geo.rotateX(-Math.PI / 2); }
+    const sctx = sol && solidCache.get(b.id) ? solidCache.get(b.id).ctx : null;
+    let geo; if (sol) geo = solidGeometry(THREE, sol, sctx); else { geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts), { depth: Math.max(0.05, b.h), bevelEnabled: false }); geo.rotateX(-Math.PI / 2); }
     const yb = sol ? 0 : base;
     const m = new THREE.Mesh(geo, T.lineStyle ? new THREE.MeshBasicMaterial({ color: sel ? pc.sel : (dark ? 0x2A2A2C : 0xFFFFFF), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : new THREE.MeshLambertMaterial({ color: sel ? pc.sel : pc.face }));
     m.position.y = yb; m.castShadow = !T.lineStyle; m.receiveShadow = !T.lineStyle; m.userData = { kind: 'block', id: b.id };
     gBlocks.add(m);
-    const e = new THREE.LineSegments(sol ? solidEdges(THREE, sol) : new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: sel && sol && !(faceEd && faceEd.id === b.id) ? SEL_TINT : T.lineStyle ? (dark ? 0xECEAE5 : 0x1D1D1F) : pc.edge, transparent: true, opacity: T.lineStyle || sel ? 0.95 : 0.7 }));
+    const e = new THREE.LineSegments(sol ? solidEdges(THREE, sol, sctx) : new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({ color: sel && sol && !(faceEd && faceEd.id === b.id) ? SEL_TINT : T.lineStyle ? (dark ? 0xECEAE5 : 0x1D1D1F) : pc.edge, transparent: true, opacity: T.lineStyle || sel ? 0.95 : 0.7 }));
     e.position.y = yb; gBlocks.add(e);
     if (sel && floorSel && floorSel.id === b.id) {
       // A picked floor: its band takes the selection tint.
@@ -2447,6 +2448,8 @@ function followSketch() {
   let changed = false;
   P.blocks = blocks().map(b => {
     const sh = P.sheets.find(x => x.id === b.sheet); if (!sh) return b;
+    // A block with pushes and pulls keeps its outline: refitting it would leave the edits off its walls.
+    if (b.ops && b.ops.length) return b;
     const shapes = closedShapes(sh), same = shapes.find(c => c.src === b.src);
     // Blocks made before corners were fitted get their outline redone from the same lines, once.
     if (same) { if (b.fit || (b.ops && b.ops.length)) return b; changed = true; return Object.assign({}, b, { pts: cleanFootprint(same.pts).map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10]), clean: true, fit: true }); }
@@ -2855,60 +2858,139 @@ const hasOps = b => !!(b && b.ops && b.ops.length);
 // The world origin of an edit: stored against the block's base, or its top for edits on the roof, so they follow when the height changes.
 function opOrigin(b, op) { const base = baseOf(b); return [op.o[0], op.o[1], op.o[2] + (op.top ? base + b.h : base)]; }
 const solidCache = new Map();
+// The block's exact geometry, worked out from its outline, levels and edits rather than read back from the
+// screen mesh (which only keeps about six digits). Faces picked on screen and stored edits are snapped to it,
+// so every cut and extension lines up exactly with the walls, floors and earlier edits.
+function geomCtx(b, hmax) {
+  const base = baseOf(b), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]), normals = [[0, 0, 1], [0, 0, -1]], pts = [];
+  const zs = new Set([base, base + b.h, base + hmax]); levelsOf(b, hmax + 0.1).forEach(y => zs.add(base + y));
+  (b.ops || []).forEach(o => { if (o.h0) zs.add(base + o.h0); });
+  ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l > 1e-9) normals.push([dy / l, -dx / l, 0], [-dy / l, dx / l, 0]); });
+  const ctx = { normals, pts, zs: [...zs] };
+  ring.forEach(a => ctx.zs.forEach(z => pts.push([a[0], a[1], z])));
+  return ctx;
+}
+function ctxAddOp(ctx, so) {
+  for (const v of [so.N, so.U, so.V]) ctx.normals.push(v, V3.mul(v, -1));
+  for (const l of so.poly) for (const q of l) {
+    const p0 = V3.add(so.o, V3.add(V3.mul(so.U, q[0]), V3.mul(so.V, q[1]))), p1 = V3.add(p0, V3.mul(so.N, so.d));
+    ctx.pts.push(p0, p1); ctx.zs.forEach(z => { ctx.pts.push([p0[0], p0[1], z], [p1[0], p1[1], z]); });
+  }
+}
+function snapN(n, ctx) { let best = null, bd = 0.9999; for (const c of ctx.normals) { const d = V3.dot(c, n); if (d > bd) { bd = d; best = c; } } return best ? best.slice() : V3.norm(n); }
+function snapP(p, ctx, tol) { let best = null, bd = tol || 0.005; for (const c of ctx.pts) { const d = Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]); if (d < bd) { bd = d; best = c; } } return best ? best.slice() : p; }
+// A stored edit made exact: plane, axes and outline snapped to the block's own geometry. World coordinates.
+function snapOp(b, op, ctx) {
+  const o0 = opOrigin(b, op), N = snapN(op.N, ctx), ax = faceAxes(N);
+  const U = V3.dot(ax.U, op.U) > 0.999 ? ax.U : V3.norm(V3.sub(op.U, V3.mul(N, V3.dot(op.U, N)))), V = V3.cross(N, U);
+  const toW = l => l.map(q => snapP(V3.add(o0, V3.add(V3.mul(op.U, q[0]), V3.mul(op.V, q[1]))), ctx));
+  const P = op.poly.map(toW), FL = op.face ? op.face.map(toW) : null;
+  // The plane: through the snapped outline (all of it lies on one plane when the face was picked from this block).
+  const offs = P.flat().map(p => V3.dot(p, N)).sort((x, y) => x - y), off = offs[offs.length >> 1];
+  const o = V3.add(o0, V3.mul(N, off - V3.dot(o0, N)));
+  const uv = l => l.map(p => { const r = V3.sub(p, o); return [V3.dot(r, U), V3.dot(r, V)]; });
+  return { N, U, V, o, poly: P.map(uv), face: FL && FL.map(uv), d: op.d };
+}
+// Is a point inside the solid? Slices it at the point's height and looks under a 2 mm square.
+function insideSolid(s, p) {
+  const { CrossSection } = MF, cs = s.slice(p[2]), sq = CrossSection.square([0.002, 0.002], true).translate([p[0], p[1]]), i = cs.intersect(sq), a = i.area();
+  [cs, sq, i].forEach(x => x.delete()); return a > 2e-6;
+}
 function solidOf(b) {
   if (!MF || !hasOps(b)) return null;
   const key = JSON.stringify([b.pts, b.h, baseOf(b), b.ops]);
   const hit = solidCache.get(b.id); if (hit && hit.key === key) return hit.solid;
   const { Manifold, CrossSection } = MF, base = baseOf(b);
-  // Side edits belong to the height the block had when they were made. Floors added later take the plate
-  // of the floor below them, so they follow every extension and cut; floors taken away trim the solid.
+  // Side edits belong to the height the block had when they were made. An edit that reaches the top of the block
+  // carries on up through floors added later, so new floors follow every extension and cut; floors taken away trim the top.
   const side = b.ops.filter(op => !op.top), tops = b.ops.filter(op => op.top);
-  let hc = Math.max(0.05, side.length && side[0].h0 ? side[0].h0 : b.h);
-  let s = CrossSection.ofPolygons([b.pts.map(q => [q[0] / PXM, q[1] / PXM])], 'NonZero').extrude(hc).translate([0, 0, base]);
-  const toH = h => {
-    h = Math.max(0.05, h); if (Math.abs(h - hc) < 1e-4) return;
-    let ns;
-    if (h > hc) { const cs = s.slice(base + hc - 0.05), up = cs.extrude(h - hc + 0.01).translate([0, 0, base + hc - 0.01]); cs.delete(); ns = s.add(up); up.delete(); }
-    else { const bx = s.boundingBox(), cut = Manifold.cube([bx.max[0] - bx.min[0] + 2, bx.max[1] - bx.min[1] + 2, h], false).translate([bx.min[0] - 1, bx.min[1] - 1, base]); ns = s.intersect(cut); cut.delete(); }
-    s.delete(); s = ns; hc = h;
-  };
-  for (const op of side.concat([null], tops)) {
-    if (op === null) { toH(b.h); continue; }
-    if (!op.top) toH(op.h0 || b.h);
-    if (!op.d || Math.abs(op.d) < 0.01) continue;
-    // Directions are squared up (older edits could be a hair off true), and a push in starts a little in front
-    // of the face, so it takes the whole face away and never leaves a thin skin behind.
-    const sq = a => { const v = a.map(x => Math.abs(x) < 2e-3 ? 0 : x), l = Math.hypot(...v) || 1; return v.map(x => x / l); };
-    const N = sq(op.N), U = sq(op.U), V = V3.norm(V3.cross(N, U)), o = opOrigin(b, op), out = op.d > 0, start = out ? -0.02 : op.d, len = Math.abs(op.d) + (out ? 0.02 : 0.06);
-    const O = V3.add(o, V3.mul(N, start));
-    let pr = CrossSection.ofPolygons(op.poly, 'EvenOdd').extrude(len).transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]);
+  const later = []; { let m = b.h; for (let i = side.length - 1; i >= 0; i--) { m = Math.max(m, side[i].h0 || b.h); later[i] = m; } }
+  const hmax = Math.max(0.05, b.h, ...side.map(o => o.h0 || b.h));
+  const ctx = geomCtx(b, hmax);
+  let s = CrossSection.ofPolygons([b.pts.map(q => [q[0] / PXM, q[1] / PXM])], 'NonZero').extrude(hmax).translate([0, 0, base]);
+  const apply = so => {
+    if (!so.d || Math.abs(so.d) < 0.01) return;
+    // A push in starts a little in front of the face, a pull out a little inside it, so neither leaves a skin.
+    const out = so.d > 0, start = out ? -0.02 : so.d, len = Math.abs(so.d) + (out ? 0.02 : 0.06), { U, V, N } = so, O = V3.add(so.o, V3.mul(N, start));
+    // Where a side of the cut or addition meets the block's own faces exactly, it is widened by a hundredth of a
+    // millimetre across that side where that changes nothing that can be seen: into open air for a cut, into the
+    // block for an addition (looked at just past the face and halfway along). It then goes cleanly past those faces
+    // instead of leaving a paper-thin film.
+    let cs = CrossSection.ofPolygons(so.poly, 'EvenOdd');
+    const strips = [], depths = [Math.sign(so.d) * Math.min(0.01, Math.abs(so.d) / 4), so.d / 2];
+    for (const l of so.poly) {
+      const ar = l.reduce((t, q, i) => { const r = l[(i + 1) % l.length]; return t + q[0] * r[1] - r[0] * q[1]; }, 0) > 0 ? 1 : -1;
+      for (let i = 0; i < l.length; i++) {
+        const p0 = l[i], p1 = l[(i + 1) % l.length], ex = p1[0] - p0[0], ey = p1[1] - p0[1], L = Math.hypot(ex, ey); if (L < 1e-6) continue;
+        const w = [ar * ey / L, -ar * ex / L], t = [ex / L, ey / L], m = [(p0[0] + p1[0]) / 2 + w[0] * 0.01, (p0[1] + p1[1]) / 2 + w[1] * 0.01];
+        if (!depths.some(dd => insideSolid(s, V3.add(so.o, V3.add(V3.add(V3.mul(U, m[0]), V3.mul(V, m[1])), V3.mul(N, dd)))) === out)) continue;
+        const e = 1e-5, A = [p0[0] - t[0] * e, p0[1] - t[1] * e], B = [p1[0] + t[0] * e, p1[1] + t[1] * e];
+        strips.push([A, B, [B[0] + w[0] * e, B[1] + w[1] * e], [A[0] + w[0] * e, A[1] + w[1] * e]]);
+      }
+    }
+    if (strips.length) { const st = CrossSection.ofPolygons(strips, 'NonZero'), c2 = cs.add(st); cs.delete(); st.delete(); cs = c2; }
+    const pr = cs.extrude(len).transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]); cs.delete();
     const ns = out ? s.add(pr) : s.subtract(pr); s.delete(); pr.delete(); s = ns;
+  };
+  side.forEach((op, i) => {
+    const so = snapOp(b, op, ctx), top = base + (op.h0 || b.h);
+    if (Math.abs(so.N[2]) < 1e-9 && later[i] > (op.h0 || b.h) + 1e-6) {
+      // On a wall, V points straight up: stretch the edit's top edge to the highest the block has been since.
+      so.poly = so.poly.map(l => l.map(q => Math.abs(so.o[2] + q[1] - top) < 1e-6 ? [q[0], base + later[i] - so.o[2]] : q));
+    }
+    const zmin = Math.min(...so.poly.flat().map(q => so.o[2] + q[1] * so.V[2])) + Math.min(0, so.d * so.N[2]);
+    if (zmin < base + b.h - 1e-6) apply(so);
+    ctxAddOp(ctx, so);
+  });
+  if (hmax > b.h + 1e-6) {
+    const bx = s.boundingBox(), cut = Manifold.cube([bx.max[0] - bx.min[0] + 2, bx.max[1] - bx.min[1] + 2, Math.max(0.05, b.h)], false).translate([bx.min[0] - 1, bx.min[1] - 1, base]);
+    const ns = s.intersect(cut); s.delete(); cut.delete(); s = ns;
   }
-  { const t = s.simplify(1e-3); s.delete(); s = t; }
+  ctx.zs.push(base + b.h);
+  tops.forEach(op => { const so = snapOp(b, op, ctx); apply(so); ctxAddOp(ctx, so); });
+  { const t = s.simplify(2e-5); s.delete(); s = t; }
   if (hit && hit.solid) hit.solid.delete();
-  solidCache.set(b.id, { key, solid: s });
+  solidCache.set(b.id, { key, solid: s, ctx });
   return s;
 }
-function solidEdges(THREE, s) {
-  const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, nT = tv.length / 3;
-  const P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]], nrm = [];
-  for (let t = 0; t < nT; t++) { const a = P3(tv[t * 3]), b = P3(tv[t * 3 + 1]), c = P3(tv[t * 3 + 2]); nrm.push(V3.norm(V3.cross(V3.sub(b, a), V3.sub(c, a)))); }
+// The exact geometry to snap a newly picked face to.
+function blockCtx(b) {
+  if (hasOps(b) && MF) { solidOf(b); const h = solidCache.get(b.id); if (h && h.ctx) return h.ctx; }
+  return geomCtx(b, b.h);
+}
+// Each triangle's normal, set to the block's exact face direction it belongs to. The mesh comes back with about six
+// digits, so a long thin triangle along a joint can lean a degree or two; left alone, it shades darker and draws a
+// stray line across a flat wall.
+function solidTris(s, ctx) {
+  const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, nT = tv.length / 3, nrm = [], area = [];
+  const P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]];
+  for (let t = 0; t < nT; t++) {
+    const a = P3(tv[t * 3]), b = P3(tv[t * 3 + 1]), c = P3(tv[t * 3 + 2]), cr = V3.cross(V3.sub(b, a), V3.sub(c, a)), ar = Math.hypot(...cr) / 2, n = V3.norm(cr);
+    let best = null, bd = -2; if (ctx) for (const k of ctx.normals) { const d = V3.dot(k, n); if (d > bd) { bd = d; best = k; } }
+    nrm.push(best && (bd > 0.9994 || ar < 1e-4) ? best : n); area.push(ar);
+  }
+  return { m, np, vp, tv, nT, nrm, area, P3 };
+}
+function solidEdges(THREE, s, ctx) {
+  const { tv, nT, nrm, area, P3 } = solidTris(s, ctx);
   // Corners are matched by position too, in case the solid has two copies of the same corner.
   const key = i => { const p = P3(i); return Math.round(p[0] * 1e3) + ',' + Math.round(p[1] * 1e3) + ',' + Math.round(p[2] * 1e3); };
   const em = new Map();
-  for (let t = 0; t < nT; t++) for (let k = 0; k < 3; k++) { const a = tv[t * 3 + k], b = tv[t * 3 + (k + 1) % 3], ka = key(a), kb = key(b); if (ka === kb) continue; const e = ka < kb ? ka + '|' + kb : kb + '|' + ka; let r = em.get(e); if (!r) em.set(e, r = { a, b, t: [] }); r.t.push(t); }
+  // Specks left where joins fold together (no area) are skipped.
+  for (let t = 0; t < nT; t++) { if (area[t] < 1e-7) continue; for (let k = 0; k < 3; k++) { const a = tv[t * 3 + k], b = tv[t * 3 + (k + 1) % 3], ka = key(a), kb = key(b); if (ka === kb) continue; const e = ka < kb ? ka + '|' + kb : kb + '|' + ka; let r = em.get(e); if (!r) em.set(e, r = { a, b, t: [] }); r.t.push(t); } }
   const pos = [];
   for (const r of em.values()) {
-    const sharp = r.t.length !== 2 || V3.dot(nrm[r.t[0]], nrm[r.t[1]]) < 0.9998;
+    // A line where the surface turns: the triangles along the edge face different ways (or the edge is open).
+    const sharp = r.t.length < 2 || r.t.some(t => V3.dot(nrm[t], nrm[r.t[0]]) < 0.9998);
     if (!sharp) continue; const a = P3(r.a), b = P3(r.b); pos.push(a[0], a[2], a[1], b[0], b[2], b[1]);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
 }
-function solidGeometry(THREE, s) {
-  const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, pos = new Float32Array(tv.length * 3);
+function solidGeometry(THREE, s, ctx) {
+  const { vp, np, tv, nrm } = solidTris(s, ctx), pos = new Float32Array(tv.length * 3), nor = new Float32Array(tv.length * 3);
   // Plan (x, y, z up) to three.js (x, y up, z): a mirror, so each triangle is written in reverse to keep it facing out.
-  for (let t = 0; t < tv.length; t += 3) for (let k = 0; k < 3; k++) { const vi = tv[t + (k === 0 ? 0 : k === 1 ? 2 : 1)] * np, o = (t + k) * 3; pos[o] = vp[vi]; pos[o + 1] = vp[vi + 2]; pos[o + 2] = vp[vi + 1]; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+  for (let t = 0; t < tv.length; t += 3) { const n = nrm[t / 3]; for (let k = 0; k < 3; k++) { const vi = tv[t + (k === 0 ? 0 : k === 1 ? 2 : 1)] * np, o = (t + k) * 3; pos[o] = vp[vi]; pos[o + 1] = vp[vi + 2]; pos[o + 2] = vp[vi + 1]; nor[o] = n[0]; nor[o + 1] = n[2]; nor[o + 2] = n[1]; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return g;
 }
 // Floor areas from slices through the solid, so carving and adding count.
 function floorAreas(b) {
@@ -2928,9 +3010,11 @@ function faceFromHit(mesh, hit) {
   const nTri = (g.index ? g.index.count : pos.count) / 3, idx = i => g.index ? g.index.getX(i) : i;
   const tris = [];
   for (let t = 0; t < nTri; t++) { const a = P3(idx(t * 3)), b = P3(idx(t * 3 + 1)), c = P3(idx(t * 3 + 2)); tris.push([a, b, c]); }
-  const nh = hit.face.normal.clone().transformDirection(mw).normalize(), d0 = nh.dot(hit.point);
+  const na0 = g.attributes.normal && !g.index && hit.faceIndex !== undefined ? new THREE.Vector3().fromBufferAttribute(g.attributes.normal, hit.faceIndex * 3) : hit.face.normal.clone();
+  const nh = na0.transformDirection(mw).normalize(), d0 = nh.dot(hit.point);
   const key = v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3);
-  const inPlane = tris.map(([a, b, c]) => { const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)); if (n.lengthSq() < 1e-12) return false; n.normalize(); return n.dot(nh) > 0.999 && Math.abs(nh.dot(a) - d0) < 0.01; });
+  // Triangles in the hit face's plane. The normal attribute holds each triangle's exact face direction (see solidTris).
+  const nAt = g.attributes.normal, inPlane = tris.map(([a, b, c], t) => { let n; if (nAt && !g.index) n = new THREE.Vector3().fromBufferAttribute(nAt, t * 3).transformDirection(mw); else { n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)); if (n.lengthSq() < 1e-12) return false; n.normalize(); } return n.dot(nh) > 0.999 && Math.abs(nh.dot(a) - d0) < 0.01 && Math.abs(nh.dot(b) - d0) < 0.01 && Math.abs(nh.dot(c) - d0) < 0.01; });
   // Join triangles that share a corner, starting from the one hit.
   const start = tris.findIndex((tr, i) => inPlane[i] && pointInTri(hit.point, tr));
   const keep = new Set(); const stack = [start >= 0 ? start : tris.findIndex((t, i) => inPlane[i])];
@@ -2938,19 +3022,19 @@ function faceFromHit(mesh, hit) {
   while (stack.length) { const i = stack.pop(); if (i < 0 || keep.has(i)) continue; keep.add(i); tris[i].forEach(v => vt.get(key(v)).forEach(j => { if (!keep.has(j)) stack.push(j); })); }
   // Outline: edges used by one kept triangle only.
   const ec = new Map(); for (const i of keep) { const tr = tris[i]; for (let k = 0; k < 3; k++) { const a = key(tr[k]), b = key(tr[(k + 1) % 3]), e = a < b ? a + '|' + b : b + '|' + a; ec.set(e, (ec.get(e) || 0) + 1); } }
-  const snapA = v => { v = v.map(c => Math.abs(c) < 2e-4 ? 0 : c); return V3.norm(v); };
-  const N = snapA(toPlan(nh)), ax = faceAxes(N), O = toPlan(hit.point), pts = new Map();
-  for (const i of keep) tris[i].forEach(v => pts.set(key(v), toPlan(v)));
+  // Snap to the block's exact geometry: the screen mesh only keeps about six digits.
+  const bk = blocks().find(k => k.id === mesh.userData.id), ctx = bk ? blockCtx(bk) : { normals: [], pts: [] };
+  const N = ctx.normals.length ? snapN(toPlan(nh), ctx) : V3.norm(toPlan(nh)), ax = faceAxes(N), pts = new Map();
+  for (const i of keep) tris[i].forEach(v => pts.set(key(v), snapP(toPlan(v), ctx)));
+  const offs = [...pts.values()].map(p => V3.dot(p, N)).sort((x, y) => x - y), off = offs[offs.length >> 1];
+  let O = toPlan(hit.point); O = V3.add(O, V3.mul(N, off - V3.dot(O, N)));
   const uv = p => { const r = V3.sub(p, O); return [V3.dot(r, ax.U), V3.dot(r, ax.V)]; };
   const adj = new Map(); for (const [e, c] of ec) if (c === 1) { const [a, b] = e.split('|'); (adj.get(a) || adj.set(a, []).get(a)).push(b); (adj.get(b) || adj.set(b, []).get(b)).push(a); }
   const loops = [], seen = new Set();
   for (const s of adj.keys()) { if (seen.has(s)) continue; const loop = []; let cur = s, prev = null; while (cur && !seen.has(cur)) { seen.add(cur); loop.push(uv(pts.get(cur))); const nx = (adj.get(cur) || []).find(x => x !== prev && !seen.has(x)); prev = cur; cur = nx; } if (loop.length > 2) loops.push(simplifyLoop(loop)); }
   // Put the face's origin on its lower-left corner so the drawing grid lines up with its edges.
   let mu = Infinity, mv = Infinity; loops.forEach(l => l.forEach(q => { mu = Math.min(mu, q[0]); mv = Math.min(mv, q[1]); }));
-  const r4 = v => Math.round(v * 1e4) / 1e4;
-  let o = V3.add(O, V3.add(V3.mul(ax.U, mu), V3.mul(ax.V, mv)));
-  // Put the face's origin exactly on its plane (the hit point can be a hair off), then round it.
-  o = V3.sub(o, V3.mul(ax.N, V3.dot(V3.sub(o, O), ax.N))); o = o.map(r4);
+  const o = V3.add(O, V3.add(V3.mul(ax.U, mu), V3.mul(ax.V, mv)));
   return { plane: { o, U: ax.U, V: ax.V, N: ax.N }, loops: loops.map(l => l.map(q => [q[0] - mu, q[1] - mv])) };
 }
 function pointInTri(p, [a, b, c]) {
@@ -3098,8 +3182,7 @@ function previewDepth(d) {
   const prof = faceProfile(); if (!prof) return;
   faceEd.d = Math.round(d * 10) / 10;
   const pl = faceEd.plane, base = baseOf(b), top = Math.abs(pl.N[2] - 1) < 1e-3 && Math.abs(pl.o[2] - (base + b.h)) < 0.02;
-  const r4 = v => Math.round(v * 1e4) / 1e4;
-  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], r4(pl.o[2] - (top ? base + b.h : base))], top, poly: prof.map(l => l.map(q => [r4(q[0]), r4(q[1])])), d: faceEd.d, h0: b.h };
+  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], pl.o[2] - (top ? base + b.h : base)], top, poly: prof.map(l => l.map(q => [q[0], q[1]])), face: faceEd.loops.map(l => l.map(q => [q[0], q[1]])), d: faceEd.d, h0: b.h };
   const ops = (b.ops || []).filter(o => o.id !== op.id).concat(faceEd.d ? [op] : []);
   P.blocks = blocks().map(k => k.id === b.id ? Object.assign({}, k, { ops }) : k);
   build3D(); renderAreas();
