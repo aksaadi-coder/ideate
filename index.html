@@ -394,7 +394,7 @@ let lastPen = (() => { const v = store.get('lastPen', 'fineliner'); return INK_T
 let P = null;              // open project
 let tool = 'fineliner';
 let panel = null;          // rail panel open
-let sheetsOpen = true;
+let sheetsOpen = false;   // folded until you open it
 let chrome = true;
 let guide = null;          // 'ruler' | 'protractor' | 'setsquare'
 let sel = null;            // { sheet, ids:Set, dx, dy }
@@ -1805,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.4 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.5 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2003,7 +2003,7 @@ addEventListener('pagehide', () => saveNow());
 function renderAll() { renderTL(); renderTop(); renderRail(); renderPanel(); renderSheets(); renderGuides(); renderGuideBar(); }
 
 /* ---------- 3D: pull closed shapes up into blocks ---------- */
-let floorSel = null, stkOpen = false, faceSel = null, v3d = false, T = null, blkSel = null, areasOpen = true, threeLoading = null;
+let floorSel = null, stkOpen = false, faceSel = null, v3d = false, T = null, blkSel = null, areasOpen = false, threeLoading = null;
 const BLOCK = { light: { bg: 0xF6F4EF, face: 0xFFFFFF, sel: 0xE8E5DD, edge: 0x2A2A2D, floor: 0x9A978F, cand: 0x1D1D1F }, dark: { bg: 0x17171A, face: 0xD8D6D0, sel: 0xBDBAB2, edge: 0x0E0E10, floor: 0x6E6C67, cand: 0xECEAE5 } };
 const pal3 = () => dark ? BLOCK.dark : BLOCK.light;
 const SEL_TINT = 0xF26B1D; // orange, used only to show what is selected in 3D
