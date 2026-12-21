@@ -1830,7 +1830,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.15 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.16 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2507,16 +2507,25 @@ function gizmoRect() {
   for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) { const p = project3(new T.THREE.Vector3(x, y, z)); x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
   const m = 14; return { x0: x0 - m, y0: y0 - m, x1: x1 + m, y1: y1 + m };
 }
-// Put a menu by its anchor point, but never over the handle: above it, below it, or to a side, whichever fits first.
-function placeClear(el, at, avoid) {
+// Floating menus by an object keep clear of it. The rule for every such menu in the app: never over the thing it acts
+// on, nor its handle. Each menu gives a list of what to keep clear of, most to least wanted (all of it, then just the
+// handle); it goes above, below, or to a side, whichever fits first, and only overlaps when nothing else fits.
+const unionRect = rs => { rs = rs.filter(Boolean); return rs.length ? { x0: Math.min(...rs.map(r => r.x0)), y0: Math.min(...rs.map(r => r.y0)), x1: Math.max(...rs.map(r => r.x1)), y1: Math.max(...rs.map(r => r.y1)) } : null; };
+function screenRect(pts3, m) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, n = 0;
+  for (const p of pts3) { const q = project3(toThree(T.THREE, p)); if (q[2] > 1) continue; n++; x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  m = m === undefined ? 12 : m; return n ? { x0: x0 - m, y0: y0 - m, x1: x1 + m, y1: y1 + m } : null;
+}
+function placeClear(el, at, avoids) {
   const w = el.offsetWidth || 400, h = el.offsetHeight || 54, X0 = 12, X1 = innerWidth - w - 12, Y0 = 70, Y1 = innerHeight - h - 12;
   const cx = clamp(at[0] - w / 2, X0, X1), fits = (x, y) => x >= X0 - 0.5 && x <= X1 + 0.5 && y >= Y0 - 0.5 && y <= Y1 + 0.5;
-  const clear = (x, y) => !avoid || x + w <= avoid.x0 || x >= avoid.x1 || y + h <= avoid.y0 || y >= avoid.y1;
-  const tries = [[cx, at[1] - h - 26]];
-  if (avoid) tries.push([cx, avoid.y0 - h], [cx, avoid.y1], [avoid.x1, clamp((avoid.y0 + avoid.y1) / 2 - h / 2, Y0, Y1)], [avoid.x0 - w, clamp((avoid.y0 + avoid.y1) / 2 - h / 2, Y0, Y1)]);
-  let pick = tries.find(([x, y]) => fits(x, y) && clear(x, y));
-  if (!pick) pick = [cx, clamp(tries[0][1], Y0, Y1)];
-  el.style.left = pick[0] + 'px'; el.style.top = pick[1] + 'px';
+  for (const av of (avoids || []).filter(Boolean)) {
+    const clear = (x, y) => x + w <= av.x0 || x >= av.x1 || y + h <= av.y0 || y >= av.y1;
+    const my = clamp((av.y0 + av.y1) / 2 - h / 2, Y0, Y1), ax = clamp(cx, X0, X1);
+    const pick = [[ax, Math.min(at[1] - h - 26, av.y0 - h)], [ax, av.y0 - h], [ax, av.y1], [av.x1, my], [av.x0 - w, my]].find(([x, y]) => fits(x, y) && clear(x, y));
+    if (pick) { el.style.left = pick[0] + 'px'; el.style.top = pick[1] + 'px'; return; }
+  }
+  el.style.left = cx + 'px'; el.style.top = clamp(at[1] - h - 26, Y0, Y1) + 'px';
 }
 /* Height pill: drag the arrows up or down, type a height, or step a floor at a time. */
 function placePill() {
@@ -2526,16 +2535,16 @@ function placePill() {
     const top = project3(toThree(T.THREE, planeToWorld(pl, cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
     if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
 
-    placeClear(el, top, gizmoRect());
+    const g = gizmoRect(), fr = screenRect(prof.flat().map(q => planeToWorld(pl, q[0], q[1], faceEd.d || 0)));
+    placeClear(el, top, [unionRect([g, fr]), g]);
     return;
   } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
   if (!el.classList.contains('open') || el.dataset.id !== b.id) { el.dataset.id = b.id; renderPill(b); el.classList.add('open'); }
-  const w = el.offsetWidth || 300;
-  el.style.left = clamp(top[0] - w / 2, 12, innerWidth - w - 12) + 'px';
-  el.style.top = clamp(top[1] - (el.offsetHeight || 54) - 26, 70, innerHeight - (el.offsetHeight || 54) - 12) + 'px';
+  const z0 = baseOf(b), z1 = z0 + (b.h || 0), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]);
+  placeClear(el, top, [screenRect(ring.map(q => [q[0], q[1], z0]).concat(ring.map(q => [q[0], q[1], z1])))]);
 }
 let pillMore = false;
 function refreshPill() { const el = $('#hp'); el.classList.remove('open'); $('#bsPop').classList.remove('open'); el.dataset.id = ''; render3D(); }
@@ -3181,7 +3190,7 @@ function enterFace(b, mesh, hit) {
   faceEd.lastTap = { t: performance.now(), q };
   if (isWall()) pickBand(q);
   refreshPill(); build3D();
-  toast(isWall() ? 'Floor picked. Double-tap for the whole face, or draw on it' : 'Draw a rectangle or a line on this face, or pull the whole face');
+  toast(isWall() ? 'Floor picked. Double-tap for the whole face' : FACE_DRAW ? 'Draw a rectangle or a line on this face, or pull the whole face' : 'Drag the arrow, or type a distance');
 }
 const isWall = () => faceEd && Math.abs(faceEd.plane.N[2]) < 0.01;
 // The strip of a wall between two floor lines, as a shape on the face.
@@ -3229,9 +3238,12 @@ function faceDown(e) {
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   return true;
 }
+// Drawing rectangles and lines on faces waits for the drawing-on-faces step: the code stays, switched off here.
+const FACE_DRAW = false;
 function faceMove(e) {
   if (!fdraw || e.pointerId !== fdraw.id) return false;
   if (!fdraw.moved && Math.hypot(e.clientX - fdraw.x0, e.clientY - fdraw.y0) < 6) return true;
+  if (!FACE_DRAW) { fdraw.moved = true; return true; }   // a drag on the face does nothing yet
   fdraw.moved = true;
   const q = screenToFace(e.clientX, e.clientY); if (!q) return true;
   let b = snapFace(q);
@@ -3244,6 +3256,7 @@ function faceUp(e) {
   if (!fdraw || e.pointerId !== fdraw.id) return false;
   const d = fdraw; fdraw = null; faceEd.draft = null; $('#fdim').classList.remove('open');
   if (!d.moved) { faceTap(d.q0); return true; }
+  if (!FACE_DRAW) { build3D(); return true; }
   return faceDrawn(d);
 }
 function faceTap(q0) {
@@ -3309,7 +3322,7 @@ function renderFacePill(el) {
   el.innerHTML = `<label class="hv"><input id="fpIn" type="number" inputmode="decimal" step="0.1" value="${d.toFixed(1)}" aria-label="Depth in metres: plus pulls out, minus pushes in"><span>m</span></label>
   <span class="fl">${d > 0 ? 'Out' : d < 0 ? 'In' : what}</span>
   <span class="sdiv"></span>
-  <div class="seg ftool"><button data-act="fTool" data-v="rect" class="${f.tool === 'rect' ? 'on' : ''}" aria-label="Draw rectangles">▭</button><button data-act="fTool" data-v="line" class="${f.tool === 'line' ? 'on' : ''}" aria-label="Draw lines">╱</button></div>
+  ${FACE_DRAW ? `<div class="seg ftool"><button data-act="fTool" data-v="rect" class="${f.tool === 'rect' ? 'on' : ''}" aria-label="Draw rectangles">▭</button><button data-act="fTool" data-v="line" class="${f.tool === 'line' ? 'on' : ''}" aria-label="Draw lines">╱</button></div>` : ''}
   <button class="pill" style="height:40px" data-act="fThrough" aria-label="Cut right through">Through</button>
   ${reg && reg.band !== undefined ? `<button class="pill" style="height:40px" data-act="fFloor" aria-label="Height and use of floor ${reg.band + 1}">Floor ${reg.band + 1} ›</button>` : ''}
   <span class="sdiv"></span>
