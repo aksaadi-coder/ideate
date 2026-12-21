@@ -166,7 +166,9 @@ body.selon #toast.show{transform:translate(-50%,0)}
 <style>
 #three{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none}
 body.v3d #three{display:block}
-body.v3d #stage,body.v3d #guides,body.v3d #rail,body.v3d #rp,body.v3d #gbar,body.v3d #selbar,body.v3d #selPop{display:none!important}
+body.v3d #stage,body.v3d #guides,body.v3d #gbar{display:none!important}
+body.under #three{display:block}
+#three{z-index:-1}
 #viewSeg{display:none;width:150px;margin-right:4px}
 body.v3d #viewSeg{display:flex}
 #hp{position:fixed;display:none;align-items:center;flex-wrap:wrap;gap:4px;padding:5px;border-radius:16px;z-index:5;max-width:min(560px,calc(100% - 24px))}
@@ -519,6 +521,7 @@ function resize() {
 function need(live) { if (live !== 'live') needMain = true; needLive = true; if (!raf) raf = requestAnimationFrame(frame); }
 function frame() {
   raf = 0;
+  if (v3d && T) { if (needMain) { needMain = false; if (S3) S3.dirty = true; sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
   if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
   if (needLive) { needLive = false; drawLive(); }
 }
@@ -529,7 +532,7 @@ function sheetOrder() {
 function drawScene(ctx, w, h, dpr, v, opt) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = dark ? '#17171A' : '#F6F4EF'; ctx.fillRect(0, 0, w, h);
+  if (T && ctx === cx) ctx.clearRect(0, 0, w, h); else { ctx.fillStyle = dark ? '#17171A' : '#F6F4EF'; ctx.fillRect(0, 0, w, h); }
   if (!P) return;
   if (opt.grid) drawGrid(ctx, w, h, v, dpr);
   drawFootprints(ctx, v, dpr);
@@ -576,7 +579,8 @@ function drawGrid(ctx, w, h, v, dpr) {
 
 /* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
-function drawLive() {
+function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); }
+function drawLiveTo(lx, DPR, V, W, Hh) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.clearRect(0, 0, W, Hh);
   if (!P) return;
   lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y);
@@ -951,6 +955,8 @@ function moveGesture() {
     renderGuides(); return;
   }
   if (gest.target === 'sel' && cur.n === 1) { sel.dx = gest.s0[0] + dx / V.z; sel.dy = gest.s0[1] + dy / V.z; need(); return; }
+  if (tilt) { tiltMove(cur.my); return; }
+  if (cur.n === 2 && gest.target === 'canvas' && !v3d && gest.base.d > 0 && dy < -28 && Math.abs(dy) > Math.abs(dx) * 2 && Math.abs(cur.d / gest.base.d - 1) < 0.12) { if (tiltStart(gest.base.my)) { tiltMove(cur.my); return; } }
   if (gest.moved < 6 && cur.n === 1) return;
   if (cur.n === 1 && !S.pencilOnly) return;
   const v0 = gest.v0;
@@ -963,6 +969,7 @@ function moveGesture() {
   viewChanged();
 }
 function endGesture() {
+  if (tilt) { tiltEnd(); return; }
   if (!gest) return;
   if (touches.size === 1) {
     const quick = performance.now() - gest.t0 < 320 && gest.moved < 12;
@@ -997,7 +1004,7 @@ function tapCanvas() {
 }
 let viewTimer = 0;
 function viewChanged() {
-  need();
+  need(); if (T && !v3d) { camFromPlan(); render3D(); }
   if (guide === 'ruler') renderGuides();
   clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z }; dirty(true); } }, 600);
 }
@@ -1428,7 +1435,7 @@ function load(p) {
   H = []; F = []; sel = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
   store.set('last', P.id);
-  renderAll(); renderAreas(); need(); if (v3d) { frameAll(); build3D(); }
+  renderAll(); renderAreas(); need(); if (v3d) { frameAll(); build3D(); } else planScene();
 }
 async function newProject(name) {
   const all = await getAll('projects'); let n = name, i = 2;
@@ -1796,7 +1803,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.6.4 web · stage 2b, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -1839,7 +1846,7 @@ document.addEventListener('click', async e => {
     case 'undo': undo(); break;
     case 'redo': redo(); break;
     case 'settings': openSettings(); break;
-    case 'plan': v3d ? exit3D() : enter3D(); break;
+    case 'plan': v3d ? backToPlan() : enter3D(); break;
     case 'cam': if (T.cam.elev) leaveElev(true); T.cam.axo = v === 'axo'; renderTop(); renderViews(); render3D(); break;
     case 'elev': goElev(v); break;
     case 'elevOff': leaveElev(); break;
@@ -2126,7 +2133,8 @@ function findFaces(polys, opt) {
 // Every area enclosed by the sketch on a sheet: closed strokes, or lines that cross or meet.
 const faceCache = new WeakMap();
 function closedShapes(sh) {
-  const hit = faceCache.get(sh.strokes); if (hit) return hit;
+  // Strokes can be added to the same list, so the cache also checks its length and last stroke.
+  const hit = faceCache.get(sh.strokes), tag = sh.strokes.length + ':' + (sh.strokes.length ? sh.strokes[sh.strokes.length - 1].id : ''); if (hit && hit.tag === tag) return hit.res;
   const polys = sh.strokes.filter(s => s.p.length > 1).map(s => {
     const pts = s.p.map(q => [q[0], q[1]]);
     return rdp(pts, 1.2);
@@ -2137,14 +2145,14 @@ function closedShapes(sh) {
     const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
     return { src: 'f' + Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(polyArea(pts) / 10), pts };
   });
-  faceCache.set(sh.strokes, res); return res;
+  faceCache.set(sh.strokes, { tag, res }); return res;
 }
 function init3D() {
   const THREE = window.THREE;
   const c = document.createElement('canvas'); c.id = 'three'; c.setAttribute('aria-label', '3D view');
   document.body.insertBefore(c, $('#tl'));
   const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
-  r.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  r.setPixelRatio(PR3());
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const persp = new THREE.PerspectiveCamera(40, 1, 0.1, 20000), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
@@ -2158,7 +2166,7 @@ function init3D() {
   T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
   c.addEventListener('pointerdown', d3Down, { passive: false });
   c.addEventListener('wheel', e => { e.preventDefault(); T.cam.d = clamp(T.cam.d * Math.exp(e.deltaY * 0.0015), 2, 4000); render3D(); }, { passive: false });
-  frameAll();
+  frameAll(); document.body.classList.add('under');
 }
 const toV = (THREE, x, y, h) => new THREE.Vector3(x / PXM, h, y / PXM);
 function shapeOf(THREE, pts) { const sh = new THREE.Shape(); pts.forEach((q, i) => i ? sh.lineTo(q[0] / PXM, -q[1] / PXM) : sh.moveTo(q[0] / PXM, -q[1] / PXM)); sh.closePath(); return sh; }
@@ -2216,16 +2224,7 @@ function build3D() {
   for (const sh of P.sheets) {
     if (!sh.visible) continue;
     const act = sh.id === P.active, y = sh.height + 0.02, pos = [], cols = [];
-    for (const s of sh.strokes) {
-      const simp = s.p.length > 3 ? rdp(s.p.map(q => [q[0], q[1]]), 0.8 / Math.max(0.3, 1)) : s.p;
-      if (simp.length < 2) continue;
-      const col = new THREE.Color(inkOf(s.c).startsWith('rgb') ? inkOf(s.c) : s.c);
-      for (let i = 1; i < simp.length; i++) { pos.push(simp[i - 1][0] / PXM, y, simp[i - 1][1] / PXM, simp[i][0] / PXM, y, simp[i][1] / PXM); cols.push(col.r, col.g, col.b, col.r, col.g, col.b); }
-    }
-    if (pos.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-      gSketch.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: act ? 0.85 : 0.35 })));
-    }
+
     for (const cs of closedShapes(sh)) {
       if (used.has(cs.src)) continue;
       const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g.rotateX(-Math.PI / 2);
@@ -2237,13 +2236,14 @@ function build3D() {
     }
   }
   placeSun();
+  if (v3d) sheets3Update();
   render3D();
 }
 function setLo(on) {
   // While you orbit, pan or pull a block, draw at a lower resolution; sharpen again when you let go.
-  if (!T || T.lo === on) return; T.lo = on; T.r.setPixelRatio(on ? 1 : Math.min(devicePixelRatio || 1, 1.5)); render3D();
+  if (!T || T.lo === on) return; T.lo = on; T.r.setPixelRatio(on ? 1 : PR3()); render3D(); if (!on && v3d && S3) { S3.camKey = ''; }
 }
-function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); render3D(); } }
+function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); if (!v3d) camFromPlan(); render3D(); } }
 // The sun sits south-west and high over the model; its shadows are worked out again only when the model changes.
 function placeSun() {
   const { sun, r } = T, b = contentBox(), cx = b ? (b[0] + b[2]) / 2 / PXM : 0, cz = b ? (b[1] + b[3]) / 2 / PXM : 0;
@@ -2284,12 +2284,12 @@ const fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;   // 35 mm-film equi
 function placeCamera() {
   const { THREE, persp, ortho, cam, r, sun } = T, w = innerWidth, h = innerHeight;
   if (cam.elev) { cam.th = ELEV[cam.elev].th + (P.north || 0) * Math.PI / 180; cam.ph = cam.elev === 'T' ? 0.0005 : cam.elev === 'B' ? Math.PI - 0.0005 : Math.PI / 2; }
-  persp.fov = fovOf(cam.lens || 33);
+  persp.fov = fovOf(lensEff(cam)); const dE = dEff(cam);
   const dir = new THREE.Vector3(Math.sin(cam.ph) * Math.sin(cam.th), Math.cos(cam.ph), Math.sin(cam.ph) * Math.cos(cam.th));
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
   const up = new THREE.Vector3(-Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), -Math.cos(cam.th) * Math.cos(cam.ph));
   persp.up.copy(up); ortho.up.copy(up);
-  persp.aspect = w / h; persp.near = Math.max(0.05, cam.d / 300); persp.far = cam.d * 60 + 500; persp.position.copy(tgt).addScaledVector(dir, cam.d);
+  persp.aspect = w / h; persp.near = Math.max(0.05, dE / 300); persp.far = dE * 60 + 500; persp.position.copy(tgt).addScaledVector(dir, dE);
   if (cam.two && !cam.axo && !cam.elev) {
     // Two-point perspective: the camera looks level so verticals stay vertical; the picture is shifted (like a shift lens) to keep the target in the middle.
     persp.up.set(0, 1, 0);
@@ -2306,7 +2306,13 @@ function placeCamera() {
   return cam.axo || cam.elev ? ortho : persp;
 }
 let r3 = 0;
-function render3D() { if (!T || !v3d) return; if (!r3) r3 = requestAnimationFrame(() => { r3 = 0; const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); placePill(); renderCam(); }); }
+function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => {
+  r3 = 0;
+  // In plan the scene sits under the drawing and shows only the blocks; in 3D the sheets, shapes and handles too.
+  if (S3) S3.g.visible = v3d; T.gCand.visible = v3d; T.gSketch.visible = v3d; if (!v3d) T.gGizmo.visible = false;
+  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); placePill(); renderCam();
+  if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
+}); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
 function project3(v) { const p = v.clone().project(camNow()); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight, p.z]; }
 function pick(x, y) {
@@ -2322,6 +2328,7 @@ function d3Down(e) {
   e.preventDefault();
   if (faceEd && e.button <= 0 && gizmoHit(e.clientX, e.clientY)) { fgripDown(e); return; }
   if (faceEd && faceDown(e)) return;
+  if (!faceEd && !tilt && sheetDown(e)) return;
   T.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, type: e.pointerType });
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   if (!g3) g3 = { t0: performance.now(), max: 0, moved: 0, cam0: Object.assign({}, T.cam) };
@@ -2362,6 +2369,7 @@ function d3Up(e) {
     if (quick && g3.max === 2) undo();
     else if (quick && g3.max === 3) redo();
     else if (quick && g3.max === 1) tap3(q.x, q.y);
+    else if (g3.moved > 10 && T.cam.ph < 0.1 && !T.cam.elev && !T.cam.axo) { T.pointers.delete(e.pointerId); g3 = null; setLo(false); backToPlan(); return; }
   }
   T.pointers.delete(e.pointerId); if (!T.pointers.size) { g3 = null; setLo(false); }
 }
@@ -2577,6 +2585,8 @@ function elevFrame(k) {
 // Two-point limits: from high above down to eye level (1.6 m), never below the ground.
 function phTwo(ph) { const c = T.cam, lo = 0.42, eye = Math.acos(clamp((1.6 - c.ty) / Math.max(c.d, 0.1), -1, 1)); return clamp(ph, lo, Math.max(lo + 0.01, Math.min(eye, 2.2))); }
 function goElev(k) {
+  if (k === 'T') { backToPlan(); return; }
+  if (!v3d) enterUnified(false);
   const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
   const th = ELEV[k].th + (P.north || 0) * Math.PI / 180, ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
   c.elev = null;
@@ -2733,6 +2743,7 @@ function showHl(v) {
 let cubeG = null;
 function cubeDown(e) {
   e.preventDefault(); e.stopPropagation();
+  if (!v3d) { clearSel(); enterUnified(false); }
   try { VC.cv.setPointerCapture(e.pointerId); } catch (_) {}
   const h = cubeHit(e.clientX, e.clientY);
   cubeG = { id: e.pointerId, x0: e.clientX, y0: e.clientY, th0: T.cam.th, ph0: T.cam.ph, moved: false, hit: h, ring: h && h.ring };
@@ -2762,7 +2773,7 @@ function cubeUp(e) {
 addEventListener('pointerup', cubeUp); addEventListener('pointercancel', cubeUp);
 function renderCam(force) {
   const el = $('#vcube'); if (!el) return;
-  if (!v3d || !T) { el.classList.remove('open'); return; }
+  if (!T || !P) { el.classList.remove('open'); return; }
   el.classList.add('open');
   if (!VC) initCube();
   drawCube();
@@ -3117,6 +3128,205 @@ function drawFaceOverlay(THREE, g, dark) {
   if (d && d.b) { if (d.tool === 'rect') line([d.a, [d.b[0], d.a[1]], d.b, [d.a[0], d.b[1]]], true, 0.035, ink); else line([d.a, d.b], false, 0.035, ink); }
 }
 
+/* ---------- One view: plan is the 3D camera looking straight down ----------
+   Trace sheets in 3D are drawn by the plan's own renderer onto planes at their levels, so a sketch looks the
+   same in both. Near the camera a sheet is redrawn at screen sharpness; the rest of it at a lower resolution. */
+const PLAN_LENS = 687;                       // about 2°: from straight above, a long lens is as flat as the plan
+const PR3 = () => Math.min(devicePixelRatio || 1, 2);
+const arrIds = new WeakMap(); let arrN = 0;
+const arrKey = a => { let k = arrIds.get(a); if (!k) { k = ++arrN; arrIds.set(a, k); } return k + ':' + a.length; };
+// A fingerprint of a sheet's strokes: which strokes, in what order, and their colour, width, opacity and points.
+function strokesKey(a) { let h = 2166136261; const mix = v => { h ^= v; h = Math.imul(h, 16777619) >>> 0; }; for (const s of a) { let k = arrIds.get(s); if (!k) { k = ++arrN; arrIds.set(s, k); } mix(k); mix(s.p.length); mix(Math.round(s.w * 100)); mix(Math.round((s.o || 1) * 100)); mix((s.c || '').length + (parseInt(String(s.c).replace(/[^0-9a-f]/gi, '').slice(0, 6), 16) || 0)); } return a.length + ':' + h; }
+// Near straight down the lens lengthens by itself, so the top view is flat like the plan and turning into 3D never jumps.
+function lensEff(c) { const u = c.lens || 33, e = clamp(c.ph / 0.5, 0, 1), s = e * e * (3 - 2 * e); return Math.exp(Math.log(PLAN_LENS) + (Math.log(u) - Math.log(PLAN_LENS)) * s); }
+function dEff(c) { return c.d * Math.tan(fovOf(c.lens || 33) * Math.PI / 360) / Math.tan(fovOf(lensEff(c)) * Math.PI / 360); }
+// Match the camera to the plan view: same centre, same scale, north up.
+function camFromPlan() {
+  if (!T) return; const c = T.cam;
+  c.elev = null; c.axo = false; c.th = 0; c.ph = 0.0005; c.ty = 0;
+  c.tx = (W / 2 - V.x) / V.z / PXM; c.tz = (Hh / 2 - V.y) / V.z / PXM;
+  c.d = (Hh / 2) / V.z / PXM / Math.tan(fovOf(c.lens || 33) * Math.PI / 360);
+}
+function planFromCam() {
+  const c = T.cam, half = c.d * Math.tan(fovOf(c.lens || 33) * Math.PI / 360);
+  V.z = clamp((Hh / 2) / (half * PXM), 0.15, 8); V.x = W / 2 - c.tx * PXM * V.z; V.y = Hh / 2 - c.tz * PXM * V.z;
+}
+// Plan to 3D: the view tilts up out of the plan. 3D to plan: it settles back down, north up, then the plan takes over.
+// The scene under the plan: loaded with the project, so blocks show in plan and the cube is always there.
+function planScene() {
+  loadThree().then(() => { if (!T) init3D(); document.body.classList.add('under'); if (!v3d) { camFromPlan(); build3D(); need(); } renderCam(true); }).catch(() => {});
+}
+function enterUnified(anim) {
+  if (!T) return; camFromPlan();
+  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); if (blocks().some(hasOps)) ensureManifold();
+  build3D(); renderAreas();
+  if (anim) glide({ ph: 0.95, th: -0.55 }, () => { renderTop(); });
+}
+let goingPlan = false;
+function backToPlan() {
+  if (!T || !v3d || goingPlan) return;
+  if (faceEd) commitFace();
+  const c = T.cam; if (c.elev) c.elev = null; c.axo = false; goingPlan = true;
+  glide({ th: 0, ph: 0.0005, ty: 0 }, () => { goingPlan = false; planFromCam(); exit3D(); camFromPlan(); render3D(); });
+}
+/* Sheet planes. */
+let S3 = null;
+function sheets3Init() {
+  const THREE = T.THREE, g = new THREE.Group(); T.scene.add(g);
+  S3 = { g, sheets: new Map(), live: null, camKey: '', timer: 0 };
+}
+function planeHit(sx, sy, y) {
+  const THREE = T.THREE, rc = T.raycaster; rc.setFromCamera(new THREE.Vector2(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1), camNow());
+  const o = rc.ray.origin, d = rc.ray.direction; if (Math.abs(d.y) < 1e-6) return null;
+  const t = (y - o.y) / d.y; if (t <= 0) return null;
+  return [(o.x + d.x * t) * PXM, (o.z + d.z * t) * PXM, t];
+}
+// Screen pixels per plan unit at a point on a level.
+function scaleAt(px, py, y) {
+  const THREE = T.THREE, cam = camNow(), P0 = new THREE.Vector3(px / PXM, y, py / PXM).project(cam), Px = new THREE.Vector3((px + 1) / PXM, y, py / PXM).project(cam), Py = new THREE.Vector3(px / PXM, y, (py + 1) / PXM).project(cam);
+  const sx = v => [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+  const a = sx(P0), b = sx(Px), c = sx(Py); return Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1]));
+}
+// The part of a level in view, as sharp as it needs to be: the near area at screen sharpness.
+function nearRegion(y) {
+  const pts = []; let kmax = 0;
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    const h = planeHit(innerWidth * i / 8, innerHeight * j / 8, y); if (!h) continue;
+    const k = scaleAt(h[0], h[1], y); pts.push([h[0], h[1], k]); kmax = Math.max(kmax, k);
+  }
+  if (!pts.length) return null;
+  const keep = pts.filter(p => p[2] >= kmax / 5); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  keep.forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+  const pad = 80 / kmax; return { r: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], k: kmax };
+}
+function sheetBox(sh) { let b = null; for (const s of sh.strokes) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); } return b; }
+const MAXTEX = () => Math.min(4096, (T.r.capabilities && T.r.capabilities.maxTextureSize) || 4096);
+// Draw one sheet into a canvas with the plan's own code: transparent paper, its grid if it's the active one, its strokes.
+function paintSheet(cv, reg, k, dpr, sh, opt) {
+  const w = Math.max(2, Math.ceil((reg[2] - reg[0]) * k)), h = Math.max(2, Math.ceil((reg[3] - reg[1]) * k));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+  const v = { z: k, x: -reg[0] * k, y: -reg[1] * k };
+  if (opt.hole) {
+    const hx0 = (opt.hole[0] - reg[0]) * k, hy0 = (opt.hole[1] - reg[1]) * k, hx1 = (opt.hole[2] - reg[0]) * k, hy1 = (opt.hole[3] - reg[1]) * k;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(hx0, hy0, hx1 - hx0, hy1 - hy0); ctx.clip('evenodd');
+  }
+  if (opt.grid) drawGrid(ctx, w / dpr, h / dpr, { z: v.z / dpr, x: v.x / dpr, y: v.y / dpr }, dpr);
+  const a = sh.id === P.active ? 1 : 0.32, skip = sel && sel.sheet === sh.id ? sel.ids : null;
+  const vx0 = reg[0], vy0 = reg[1], vx1 = reg[2], vy1 = reg[3];
+  ctx.setTransform(k, 0, 0, k, v.x, v.y);
+  for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(ctx, s, a); }
+  if (opt.hole) ctx.restore();
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function texPlane(THREE, layer) {
+  const cv = document.createElement('canvas'), tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = T.r.capabilities.getMaxAnisotropy ? T.r.capabilities.getMaxAnisotropy() : 1;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.renderOrder = layer; m.visible = false;
+  return { m, cv, tex };
+}
+function placeTex(p, reg, y) {
+  const wm = (reg[2] - reg[0]) / PXM, hm = (reg[3] - reg[1]) / PXM;
+  p.m.scale.set(wm, hm, 1); p.m.position.set((reg[0] + reg[2]) / 2 / PXM, y, (reg[1] + reg[3]) / 2 / PXM);
+  p.tex.needsUpdate = true; p.m.visible = true;
+}
+// Redraw the sheets for the camera as it stands; called when the view settles and when the drawing changes.
+function sheets3Update(force) {
+  if (!T || !v3d || !P) return;
+  if (!S3) sheets3Init();
+  const THREE = T.THREE, dpr = PR3(), seen = new Set();
+  const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',').length + ':' + sel.ids.size : '';
+  for (const sh of P.sheets) {
+    if (!sh.visible) continue; seen.add(sh.id);
+    let e = S3.sheets.get(sh.id);
+    if (!e) { e = { near: texPlane(THREE, 2), far: texPlane(THREE, 1), key: '' }; S3.g.add(e.far.m, e.near.m); S3.sheets.set(sh.id, e); }
+    const y = sh.height, nr = nearRegion(y); if (!nr) { e.near.m.visible = e.far.m.visible = false; continue; }
+    const act = sh.id === P.active, box = sheetBox(sh);
+    let reg = nr.r; if (!act && box) reg = [Math.max(reg[0], box[0]), Math.max(reg[1], box[1]), Math.min(reg[2], box[2]), Math.min(reg[3], box[3])];
+    let k = nr.k * dpr; const mt = MAXTEX(), rw = reg[2] - reg[0], rh = reg[3] - reg[1];
+    if (rw <= 0 || rh <= 0) { e.near.m.visible = false; } else {
+      k = Math.min(k, mt / rw, mt / rh, Math.sqrt(14e6 / (rw * rh)));
+      const key = [strokesKey(sh.strokes), act, sh.height, dark, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100)].join('|');
+      if (force || key !== e.key) { e.key = key; paintSheet(e.near.cv, reg, k, dpr, sh, { grid: act }); placeTex(e.near, reg, y + 0.012); }
+    }
+    // The rest of the sheet, outside the sharp area, at a lower resolution.
+    if (box && (box[0] < reg[0] || box[1] < reg[1] || box[2] > reg[2] || box[3] > reg[3])) {
+      const fw = box[2] - box[0], fh = box[3] - box[1], fk = Math.min(2048 / fw, 2048 / fh, k);
+      const fkey = [strokesKey(sh.strokes), act, sh.height, dark, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000)].join('|');
+      if (force || fkey !== e.fkey) { e.fkey = fkey; paintSheet(e.far.cv, box, fk, 1, sh, { hole: reg }); placeTex(e.far, box, y + 0.008); }
+    } else e.far.m.visible = false;
+  }
+  for (const [id, e] of S3.sheets) if (!seen.has(id)) { e.near.m.visible = e.far.m.visible = false; }
+  live3(); render3D();
+}
+// The live layer in 3D: the stroke being drawn, the knife's loop, the eraser, and a selection being moved.
+function liveBox() {
+  let b = null; const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
+  if (live && live.kind === 'ink' && live.stroke.p.length) { const w = live.stroke.w * 2; live.stroke.p.forEach(q => add(q[0] - w, q[1] - w, q[0] + w, q[1] + w)); }
+  if (live && live.kind === 'cut') live.pts.forEach(q => add(q[0], q[1], q[0], q[1]));
+  if (live && live.kind === 'erase' && live.at) add(live.at[0] - live.r, live.at[1] - live.r, live.at[0] + live.r, live.at[1] + live.r);
+  if (sel) { const sb = selBox(); if (sb) add(sb[0] + sel.dx, sb[1] + sel.dy, sb[2] + sel.dx, sb[3] + sel.dy); }
+  return b;
+}
+function live3() {
+  if (!T || !v3d || !P) return; if (!S3) sheets3Init();
+  const THREE = T.THREE; if (!S3.live) { S3.live = texPlane(THREE, 3); S3.g.add(S3.live.m); }
+  const L = S3.live, b = liveBox(), sh = activeSheet();
+  if (!b || !sh) { L.m.visible = false; drawLiveTo(L.cv.getContext('2d'), 1, { x: 0, y: 0, z: 1 }, 1, 1); render3D(); return; }
+  const y = sh.height, cxw = (b[0] + b[2]) / 2, cyw = (b[1] + b[3]) / 2, k0 = scaleAt(cxw, cyw, y) || 1, dpr = PR3();
+  const pad = 60 / k0, reg = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], rw = reg[2] - reg[0], rh = reg[3] - reg[1];
+  const k = Math.min(k0 * dpr, 2048 / rw, 2048 / rh);
+  const w = Math.max(2, Math.ceil(rw * k)), h = Math.max(2, Math.ceil(rh * k)); if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h; }
+  const ctx = L.cv.getContext('2d'), v = { z: k / dpr, x: -reg[0] * k / dpr, y: -reg[1] * k / dpr };
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+  // A selection is lifted off its sheet: draw it here, where it moves.
+  if (sel && sel.sheet === sh.id) { ctx.setTransform(k, 0, 0, k, -reg[0] * k + sel.dx * k, -reg[1] * k + sel.dy * k); for (const s of sh.strokes) if (sel.ids.has(s.id)) drawStroke(ctx, s, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  drawLiveTo(ctx, dpr, v, w / dpr, h / dpr, true);
+  placeTex(L, reg, y + 0.02); render3D();
+}
+/* The Pencil on the active sheet in 3D: the plan's pens, eraser and knife, fed with points on the sheet. */
+let sh3 = null;
+function v3Synth(e) {
+  const y = activeSheet().height, h = planeHit(e.clientX, e.clientY, y); if (!h) return null;
+  const mk = ev => { const q = planeHit(ev.clientX, ev.clientY, y) || h; return { clientX: q[0] * V.z + V.x, clientY: q[1] * V.z + V.y, pointerId: e.pointerId, pointerType: e.pointerType, pressure: ev.pressure, tiltX: ev.tiltX, tiltY: ev.tiltY, buttons: ev.buttons, button: ev.button }; };
+  const out = mk(e), co = e.getCoalescedEvents ? e.getCoalescedEvents() : [], pr = e.getPredictedEvents ? e.getPredictedEvents() : [];
+  out.getCoalescedEvents = () => co.length ? co.map(mk) : [out]; out.getPredictedEvents = () => pr.map(mk); out.preventDefault = () => {};
+  return out;
+}
+function sheetDown(e) {
+  const sh = activeSheet(); if (!sh || !sh.visible) return false;
+  const pen = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.altKey), y = sh.height, h = planeHit(e.clientX, e.clientY, y); if (!h) return false;
+  // A finger on a selection moves it; otherwise fingers turn the view.
+  if (!pen) { if (e.pointerType !== 'touch' || !sel || T.pointers.size) return false; const b = selBox(); if (!b) return false; const m = 14 / (scaleAt(h[0], h[1], y) || 1); if (h[0] < b[0] + sel.dx - m || h[0] > b[2] + sel.dx + m || h[1] < b[1] + sel.dy - m || h[1] > b[3] + sel.dy + m) return false; }
+  const k = scaleAt(h[0], h[1], y) || 1;
+  sh3 = { id: e.pointerId, pen, v0: Object.assign({}, V) };
+  Object.assign(V, { z: k, x: e.clientX - h[0] * k, y: e.clientY - h[1] * k });
+  try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
+  if (pen) { startPen(v3Synth(e), false); }
+  else { touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); startGesture(e); }
+  return true;
+}
+function sheetEnd(e, cancel) {
+  const g = sh3; sh3 = null;
+  if (g.pen) { if (cancel) cancelPen(); else if (penDown && penDown.id === e.pointerId) endPen(v3Synth(e) || e); }
+  else { endGesture(e); touches.delete(e.pointerId); if (!touches.size) gest = null; }
+  Object.assign(V, g.v0);
+  need();
+}
+addEventListener('pointermove', e => {
+  if (!sh3 || e.pointerId !== sh3.id) return; e.stopImmediatePropagation();
+  if (sh3.pen) { const s = v3Synth(e); if (s && penDown && penDown.id === e.pointerId) movePen(s); }
+  else { const t = touches.get(e.pointerId); if (t) { t.x = e.clientX; t.y = e.clientY; moveGesture(); } }
+}, true);
+addEventListener('pointerup', e => { if (sh3 && e.pointerId === sh3.id) { e.stopImmediatePropagation(); sheetEnd(e, false); } }, true);
+addEventListener('pointercancel', e => { if (sh3 && e.pointerId === sh3.id) { e.stopImmediatePropagation(); sheetEnd(e, true); } }, true);
+// Two fingers pushed up the plan tilt it into 3D, as in Maps; let go near flat and it settles back.
+let tilt = null;
+function tiltStart(y) { if (!T) { loadThree().then(() => { if (!T) init3D(); camFromPlan(); build3D(); }); return false; } enterUnified(false); tilt = { y0: y }; return true; }
+function tiltMove(y) { if (!tilt) return; T.cam.ph = clamp((tilt.y0 - y) * 0.0042, 0.0005, 1.35); render3D(); }
+function tiltEnd() { if (!tilt) return; tilt = null; if (T.cam.ph < 0.14) backToPlan(); else { setLo(false); sheets3Update(); } }
+
 /* Floor stack panel: the block's floor groups, top floor first. */
 function editStack(fn) {
   const before = blocks().slice(), b = before.find(k => k.id === blkSel); if (!b) return;
@@ -3181,9 +3391,8 @@ function byUseTable(list, fmt) {
 /* Switching views */
 async function enter3D() {
   closePops(); clearSel();
-  try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; }
-  if (!T) init3D(); else frameAll(); ensureRoom();
-  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); if (blocks().some(hasOps)) ensureManifold(); build3D(); renderAreas(); toast('Tap a closed shape to select it');
+  if (!T) { try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; } init3D(); }
+  enterUnified(true);
 }
 function exit3D() { if (faceEd) { saveFaceStep(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
 addEventListener('resize', () => resize3D());
@@ -3195,7 +3404,7 @@ function drawFootprints(ctx, v, dpr) {
     const sh = sheetOf(b); if (sh && !sh.visible && sh.id !== P.active) continue;
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
     ctx.beginPath(); b.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
-    ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.06)'; ctx.fill();
+    ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.06)'; if (!T) ctx.fill();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length * v.z + v.x, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length * v.z + v.y;
     ctx.font = '600 11px Inter, -apple-system, sans-serif'; ctx.textAlign = 'center';
