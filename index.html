@@ -1805,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.7 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.8 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -3089,6 +3089,8 @@ function previewDepth(d) {
 // Each push or pull goes into the history as soon as you let go, so undo works straight away.
 function saveFaceStep() {
   if (!faceEd || !faceEd.before) return;
+  { const b = blocks().find(k => k.id === faceEd.id), so = b && solidOf(b);
+    if (so && so.volume() < 0.01) { P.blocks = blocks().filter(k => k.id !== faceEd.id); recordBlocks(faceEd.before); const nm = b.name || 'Block'; faceEd = null; blkSel = null; $('#fdim').classList.remove('open'); refreshPill(); build3D(); renderAreas(); dirty(true); toast(nm + ' pushed right through, so it is gone. Undo brings it back'); return; } }
   const same = JSON.stringify(faceEd.before.find(k => k.id === faceEd.id)) === JSON.stringify(blocks().find(k => k.id === faceEd.id));
   if (!same) { recordBlocks(faceEd.before); H[H.length - 1].face = faceEd.sid; faceEd.hAt = H.length; }
   faceEd.before = null; dirty(true);
@@ -3182,8 +3184,12 @@ function drawFaceOverlay(THREE, g, dark) {
     fill(faceEd.loops, faceEd.sel === -1 ? 0.45 : 0.18, 0.015);
     faceEd.loops.forEach(l => line(l, true, 0.02, SEL_TINT));
     if (faceEd.sel >= 0 && faceEd.regions[faceEd.sel]) fill(faceEd.regions[faceEd.sel], 0.55, 0.025);
+  } else if (faceEd.sel !== -2) {
+    // The face being pushed or pulled travels with the handle, in orange, wherever it is.
+    const prof = faceProfile(), at = faceEd.d + (faceEd.d > 0 ? 0.015 : -0.015);
+    fill(prof, 0.5, at); prof.forEach(l => line(l, true, at, SEL_TINT));
   }
-  faceEd.regions.forEach((r, k) => { if (r.band === undefined || k === faceEd.sel) r.forEach(l => line(l, true, 0.03, r.band === undefined ? ink : SEL_TINT, 0.9)); });
+  faceEd.regions.forEach((r, k) => { if (faceEd.d && k === faceEd.sel) return; if (r.band === undefined || k === faceEd.sel) r.forEach(l => line(l, true, 0.03, r.band === undefined ? ink : SEL_TINT, 0.9)); });
   faceEd.lines.forEach(([a, b]) => line([a, b], false, 0.03, ink));
   const d = faceEd.draft;
   if (d && d.b) { if (d.tool === 'rect') line([d.a, [d.b[0], d.a[1]], d.b, [d.a[0], d.b[1]]], true, 0.035, ink); else line([d.a, d.b], false, 0.035, ink); }
