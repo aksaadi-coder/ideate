@@ -1803,7 +1803,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.1 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2289,7 +2289,7 @@ function placeCamera() {
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
   const up = new THREE.Vector3(-Math.sin(cam.th) * Math.cos(cam.ph), Math.sin(cam.ph), -Math.cos(cam.th) * Math.cos(cam.ph));
   persp.up.copy(up); ortho.up.copy(up);
-  persp.aspect = w / h; persp.near = Math.max(0.05, dE / 300); persp.far = dE * 60 + 500; persp.position.copy(tgt).addScaledVector(dir, dE);
+  persp.aspect = w / h; persp.near = Math.max(0.05, dE / 300, dE - 6000); persp.far = Math.min(dE * 60 + 500, dE + 6000); persp.position.copy(tgt).addScaledVector(dir, dE);
   if (cam.two && !cam.axo && !cam.elev) {
     // Two-point perspective: the camera looks level so verticals stay vertical; the picture is shifted (like a shift lens) to keep the target in the middle.
     persp.up.set(0, 1, 0);
@@ -3131,7 +3131,7 @@ function drawFaceOverlay(THREE, g, dark) {
 /* ---------- One view: plan is the 3D camera looking straight down ----------
    Trace sheets in 3D are drawn by the plan's own renderer onto planes at their levels, so a sketch looks the
    same in both. Near the camera a sheet is redrawn at screen sharpness; the rest of it at a lower resolution. */
-const PLAN_LENS = 687;                       // about 2°: from straight above, a long lens is as flat as the plan
+const PLAN_LENS = 20000;                     // a fraction of a degree: from straight above the view is as flat as the plan, to well under a pixel
 const PR3 = () => Math.min(devicePixelRatio || 1, 2);
 const arrIds = new WeakMap(); let arrN = 0;
 const arrKey = a => { let k = arrIds.get(a); if (!k) { k = ++arrN; arrIds.set(a, k); } return k + ':' + a.length; };
