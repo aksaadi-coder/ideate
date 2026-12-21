@@ -523,7 +523,7 @@ function frame() {
   raf = 0;
   if (v3d && T) { if (needMain) { needMain = false; if (S3) S3.dirty = true; sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
   // In plan, the blocks under the drawing follow edits to their lines too.
-  if (T && needMain && P) { const k = P.sheets.map(x => strokesKey(x.strokes)).join('/'); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, 250); } }
+  if (T && needMain && P) { prepSheets(); const k = P.sheets.map(x => strokesKey(x.strokes)).join('/'); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, 250); } }
   if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
   if (needLive) { needLive = false; drawLive(); }
 }
@@ -1805,7 +1805,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.3 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.7.4 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2153,7 +2153,7 @@ function init3D() {
   const THREE = window.THREE;
   const c = document.createElement('canvas'); c.id = 'three'; c.setAttribute('aria-label', '3D view');
   document.body.insertBefore(c, $('#tl'));
-  const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true });
+  const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: false });
   r.setPixelRatio(PR3());
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
@@ -2238,7 +2238,7 @@ function build3D() {
       gCand.add(m);
     }
   }
-  placeSun();
+  placeSun(); T.built = true;
   if (v3d) sheets3Update();
   render3D();
 }
@@ -3196,10 +3196,11 @@ function planFromCam() {
 function planScene() {
   loadThree().then(() => { if (!T) init3D(); document.body.classList.add('under'); if (!v3d) { camFromPlan(); build3D(); need(); } renderCam(true); }).catch(() => {});
 }
-function enterUnified(anim) {
+function enterUnified(anim, quick) {
   if (!T) return; camFromPlan();
-  v3d = true; document.body.classList.add('v3d'); resize3D(); renderTop(); if (blocks().some(hasOps)) ensureManifold();
-  build3D(); renderAreas();
+  v3d = true; document.body.classList.add('v3d'); if (!quick) resize3D(); renderTop(); if (blocks().some(hasOps)) ensureManifold();
+  if (quick && T.built) { sheets3Update(); render3D(); } else build3D();
+  renderAreas();
   if (anim) glide({ ph: 0.95, th: -0.55 }, () => { renderTop(); });
 }
 let goingPlan = false, planSketchKey = '', planBuild = 0;
@@ -3237,7 +3238,8 @@ function nearRegion(y) {
   if (!pts.length) return null;
   const keep = pts.filter(p => p[2] >= kmax / 5); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   keep.forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
-  const pad = 80 / kmax; return { r: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], k: kmax };
+  // A margin round the view, so a tilt or a pan shows drawing and grid that is already there.
+  const pad = 80 / kmax + 0.2 * Math.max(x1 - x0, y1 - y0); return { r: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], k: kmax };
 }
 function sheetBox(sh) { let b = null; for (const s of sh.strokes) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); } return b; }
 const MAXTEX = () => Math.min(4096, (T.r.capabilities && T.r.capabilities.maxTextureSize) || 4096);
@@ -3272,8 +3274,8 @@ function placeTex(p, reg, y) {
   p.tex.needsUpdate = true; p.m.visible = true;
 }
 // Redraw the sheets for the camera as it stands; called when the view settles and when the drawing changes.
-function sheets3Update(force) {
-  if (!T || !v3d || !P) return;
+function sheets3Update(force, prep) {
+  if (!T || !P || (!v3d && !prep)) return;
   if (!S3) sheets3Init();
   const THREE = T.THREE, dpr = PR3(), seen = new Set();
   const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',').length + ':' + sel.ids.size : '';
@@ -3298,8 +3300,16 @@ function sheets3Update(force) {
     } else e.far.m.visible = false;
   }
   for (const [id, e] of S3.sheets) if (!seen.has(id)) { e.near.m.visible = e.far.m.visible = false; }
+  if (prep) return;
   live3(); render3D();
 }
+// In plan, once things settle, draw the sheets for the view straight above, ready for the next tilt.
+let prepT = 0;
+function prepSheets() { clearTimeout(prepT); prepT = setTimeout(() => { if (T && !v3d && !tilt && P) {
+  camFromPlan(); const cam = placeCamera(); sheets3Update(false, true);
+  // Send the new pictures to the graphics card now (drawn once with the sheets showing, then again without, in the same moment), so the tilt doesn't stall on them.
+  if (S3) { S3.g.visible = true; T.r.render(T.scene, cam); S3.g.visible = false; T.r.render(T.scene, cam); }
+} }, 450); }
 // The live layer in 3D: the stroke being drawn, the knife's loop, the eraser, and a selection being moved.
 function liveBox() {
   let b = null; const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
@@ -3363,9 +3373,9 @@ addEventListener('pointerup', e => { if (sh3 && e.pointerId === sh3.id) { e.stop
 addEventListener('pointercancel', e => { if (sh3 && e.pointerId === sh3.id) { e.stopImmediatePropagation(); sheetEnd(e, true); } }, true);
 // Two fingers pushed up the plan tilt it into 3D, as in Maps; let go near flat and it settles back.
 let tilt = null;
-function tiltStart(y) { if (!T) { loadThree().then(() => { if (!T) init3D(); camFromPlan(); build3D(); }); return false; } enterUnified(false); tilt = { y0: y }; return true; }
+function tiltStart(y) { if (!T) { loadThree().then(() => { if (!T) init3D(); camFromPlan(); build3D(); }); return false; } clearTimeout(prepT); tilt = { y0: y }; setLo(true); enterUnified(false, true); return true; }
 function tiltMove(y) { if (!tilt) return; T.cam.ph = clamp((tilt.y0 - y) * 0.0042, 0.0005, 1.35); render3D(); }
-function tiltEnd() { if (!tilt) return; tilt = null; if (T.cam.ph < 0.14) backToPlan(); else { setLo(false); sheets3Update(); } }
+function tiltEnd() { if (!tilt) return; tilt = null; if (T.cam.ph < 0.14) backToPlan(); else { setLo(false); if (S3) S3.camKey = ''; render3D(); } }
 
 /* Floor stack panel: the block's floor groups, top floor first. */
 function editStack(fn) {
