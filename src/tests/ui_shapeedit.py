@@ -77,7 +77,9 @@ async def main():
             sizes = sorted([round(abs(r['pts'][1][0] - r['pts'][0][0]) / PX, 6) for r in rs])
             check('Apply: the original stays and a 9 × 6 m copy is added', sizes == [8, 9], sizes)
             # Wall on the outer one: two lines at ± 0.15, the outer original gone
-            await pick(1.9, 4.5)
+            # A tap between the two picks the ring (both lines); a tap right on the outer line picks it alone.
+            await pick(1.75, 4.5); st = await pg.evaluate("__P()"); check('a tap between the two rectangles picks both lines (the ring)', st['sel'] == 2, st['sel'])
+            await pg.wait_for_timeout(500); await pick(1.5, 4.5); st = await pg.evaluate("__P()"); check('a tap on the outer line picks it alone', st['sel'] == 1, st['sel'])
             await pg.click('[data-act=selOffset]'); await pg.wait_for_timeout(200); await pg.click('#editBar [data-eb=wall]'); await pg.wait_for_timeout(100)
             await pg.click('#editBar [data-eb=val]'); await pg.wait_for_timeout(200); await pg.keyboard.type('0.3'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
             await pg.click('#editBar [data-eb=apply]'); await pg.wait_for_timeout(300)

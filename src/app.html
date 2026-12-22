@@ -1052,7 +1052,7 @@ function startPen(e, touchDraw) {
   if (shEd) { shapeEditDown(e); return; }
   if (tool === 'shape') { if (sel) clearSel(); shapeDown(e, w); return; }
   if (tool === 'cutter') {
-    if (inSel(...sp)) { penDown.move = { w0: w, s0: [sel.dx, sel.dy] }; return; }
+    if (inSel(...sp)) { penDown.move = { w0: w, s0: [sel.dx, sel.dy], t: performance.now() }; return; }
     clearSel();
     live = { kind: 'cut', pts: [w] }; need('live'); return;
   }
@@ -1127,7 +1127,13 @@ function endPen() {
   const pd = penDown; penDown = null;
   if (!pd) return;
   if (shEd) { shapeEditUp(); return; }
-  if (pd.move) { commitMove(); return; }
+  if (pd.move) {
+    // A tap (no drag) on the selection picks again what is under it: the line or shape there, or, quickly after the
+    // first tap, the whole shape (a double tap).
+    const still = D(sel.dx - pd.move.s0[0], sel.dy - pd.move.s0[1]) < 12 / V.z;
+    if (still && performance.now() - pd.move.t < 350) { sel.dx = pd.move.s0[0]; sel.dy = pd.move.s0[1]; clearSel(); tapSelect(pd.move.w0); need(); return; }
+    commitMove(); return;
+  }
   if (!live) return;
   const sh = activeSheet();
   if (live.kind === 'erase') { live = null; if (sh.strokes.length !== pd.before.length || sh.strokes.some((s, i) => s !== pd.before[i])) record(sh, pd.before); need(); return; }
@@ -1221,9 +1227,19 @@ function finishCut(pts) {
 function tapSelect(w) {
   const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active && o.visible));
   for (const sh of order) {
-    const hit = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => Math.abs(polyArea(a.pts)) - Math.abs(polyArea(b.pts)))[0];
+    // A tap right on a line picks that line alone (one side of a ring, say, to offset it).
+    { const reach = 5 / V.z; let best = null, bd = reach;
+      for (const st of sh.strokes) { const p = st.p; for (let i = 1; i < p.length; i++) { const d = segDist(w, p[i - 1], p[i]); if (d < bd) { bd = d; best = st; } } }
+      if (best) { if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
+        clearSel(); faceSel = null; blkSel = null; lastSelTap = null;
+        sel = { sheet: sh.id, ids: new Set([best.id]), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre();
+        if (T) build3D(); selToast(); renderSelbar(); renderRail(); renderPanel(); need(); return; } }
+    // The region under the tap (a ring between two circles is its own region); a second tap on it picks the whole shape.
+    let hit = shapeRegions(sh).filter(c => !c.wholeOnly && inPoly(w, c.pts) && !(c.holes || []).some(h => inPoly(w, h))).sort((a, b) => regionArea(a) - regionArea(b))[0];
     if (!hit) continue;
-    const ids = outlineStrokes({ sheet: sh.id, pts: hit.pts }), bl = new Set(blocks().filter(b => b.sheet === sh.id && b.src === hit.src && !b.free).map(b => b.id));
+    const now = performance.now(), again = hit.whole && lastSelTap && lastSelTap.src === hit.src && now - lastSelTap.t < 450; lastSelTap = { src: hit.src, t: now };
+    if (again) hit = Object.assign({}, hit.whole, { holes: hit.holes });   // the whole: its outline and everything drawn inside it
+    const ids = outlineStrokes({ sheet: sh.id, pts: hit.pts, holes: hit.holes }), bl = new Set(blocks().filter(b => b.sheet === sh.id && (b.src === hit.src || (again && blockArea(b) <= regionArea(hit) * 1.01 && inPoly(bboxMid(b.pts), hit.pts))) && !b.free).map(b => b.id));
     if (!ids.size && !bl.size) continue;
     if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
     clearSel(); faceSel = null; blkSel = null;
@@ -1861,7 +1877,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.3 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.4 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2134,6 +2150,7 @@ const isStacked = b => !!(b.stack && b.stack.length);
 // The next floor level above a height, counted from the ground.
 function nextLevel(h) { const g = P.gf, t = P.tf; if (h < g - 0.01) return g; const k = Math.floor((h - g) / t + 1e-6); return Math.round((g + (k + 1) * t) * 100) / 100; }
 function polyAreaM2(pts) { return polyArea(pts) / (PXM * PXM); }
+const blockArea = b => regionArea(b);   // its outline less any holes
 function loadThree() {
   if (window.THREE) return Promise.resolve();
   if (threeLoading) return threeLoading;
@@ -2226,6 +2243,25 @@ function closedShapes(sh) {
   });
   faceCache.set(sh.strokes, { tag, res }); return res;
 }
+/* Shapes inside shapes: a closed shape with others drawn inside it gives a region with holes (a ring between two circles,
+   a courtyard), picked with one tap; a double tap picks the whole shape, holes and all. */
+const regionCache = new WeakMap();
+function shapeRegions(sh) {
+  const faces = closedShapes(sh), hit = regionCache.get(faces); if (hit) return hit;
+  const A = faces.map(f => polyArea(f.pts)), inside = (g, f) => g !== f && A[faces.indexOf(g)] < A[faces.indexOf(f)] && g.pts.every(q => inPoly(q, f.pts));
+  // A shape drawn in Precise is given back exactly (a circle with all its points), so areas and blocks are true.
+  const out = [], ex = p => exactFootprint(sh.id, p) || p;
+  for (const f0 of faces) {
+    const f = { src: f0.src, pts: ex(f0.pts) };
+    const kids = faces.filter(g => inside(g, f0)), direct = kids.filter(g => !kids.some(k => k !== g && inside(g, k)));
+    if (!direct.length) { out.push({ src: f.src, pts: f.pts, holes: [] }); continue; }
+    out.push({ src: f.src + '|' + direct.map(g => g.src).sort().join('|'), pts: f.pts, holes: direct.map(g => ex(g.pts)), whole: { src: f.src, pts: f.pts, holes: [] } });
+    out.push({ src: f.src, pts: f.pts, holes: [], wholeOnly: true });
+  }
+  regionCache.set(faces, out); return out;
+}
+const bboxMid = pts => { const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
+const regionArea = r => (Math.abs(polyArea(r.pts)) - (r.holes || []).reduce((t, h) => t + Math.abs(polyArea(h)), 0)) / (PXM * PXM);
 function init3D() {
   const THREE = window.THREE;
   const c = document.createElement('canvas'); c.id = 'three'; c.setAttribute('aria-label', '3D view');
@@ -2248,7 +2284,8 @@ function init3D() {
   frameAll(); document.body.classList.add('under');
 }
 const toV = (THREE, x, y, h) => new THREE.Vector3(x / PXM, h, y / PXM);
-function shapeOf(THREE, pts) { const sh = new THREE.Shape(); pts.forEach((q, i) => i ? sh.lineTo(q[0] / PXM, -q[1] / PXM) : sh.moveTo(q[0] / PXM, -q[1] / PXM)); sh.closePath(); return sh; }
+function shapeOf(THREE, pts, holes) { const sh = new THREE.Shape(); pts.forEach((q, i) => i ? sh.lineTo(q[0] / PXM, -q[1] / PXM) : sh.moveTo(q[0] / PXM, -q[1] / PXM)); sh.closePath();
+  (holes || []).forEach(h => { const pa = new THREE.Path(); h.forEach((q, i) => i ? pa.lineTo(q[0] / PXM, -q[1] / PXM) : pa.moveTo(q[0] / PXM, -q[1] / PXM)); pa.closePath(); sh.holes.push(pa); }); return sh; }
 function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.geometry && o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } }
 function build3D() {
   if (!T) return;
@@ -2264,7 +2301,7 @@ function build3D() {
     const base = baseOf(b), sel = blkSel === b.id || !!(selB && selB.has(b.id));
     const sol = hasOps(b) ? solidOf(b) : null; if (hasOps(b) && !MF) ensureManifold();
     const sctx = sol && solidCache.get(b.id) ? solidCache.get(b.id).ctx : null;
-    let geo; if (sol) geo = solidGeometry(THREE, sol, sctx); else { geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts), { depth: Math.max(0.05, b.h), bevelEnabled: false }); geo.rotateX(-Math.PI / 2); }
+    let geo; if (sol) geo = solidGeometry(THREE, sol, sctx); else { geo = new THREE.ExtrudeGeometry(shapeOf(THREE, b.pts, b.holes), { depth: Math.max(0.05, b.h), bevelEnabled: false }); geo.rotateX(-Math.PI / 2); }
     const yb = sol ? 0 : base;
     const m = new THREE.Mesh(geo, T.lineStyle ? new THREE.MeshBasicMaterial({ color: sel ? pc.sel : (dark ? 0x2A2A2C : 0xFFFFFF), polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }) : new THREE.MeshLambertMaterial({ color: sel ? pc.sel : pc.face }));
     m.position.y = yb; m.castShadow = !T.lineStyle; m.receiveShadow = !T.lineStyle; m.userData = { kind: 'block', id: b.id };
@@ -2283,7 +2320,7 @@ function build3D() {
       be.position.y = base + y0; gBlocks.add(be);
     } else if (sel && !sol && !(faceEd && faceEd.id === b.id)) {
       // Selected: the top surface takes the selection tint and a firm outline.
-      const tg = new THREE.ShapeGeometry(shapeOf(THREE, b.pts)); tg.rotateX(-Math.PI / 2);
+      const tg = new THREE.ShapeGeometry(shapeOf(THREE, b.pts, b.holes)); tg.rotateX(-Math.PI / 2);
       const top = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       top.position.y = base + b.h + 0.01; gBlocks.add(top);
       gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(b.pts.map(q => toV(THREE, q[0], q[1], base + b.h + 0.02))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })));
@@ -2311,13 +2348,14 @@ function build3D() {
     if (!sh.visible) continue;
     const act = sh.id === P.active, y = sh.height + 0.02, pos = [], cols = [];
 
-    for (const cs of closedShapes(sh)) {
-      if (used.has(cs.src)) continue;
-      const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g.rotateX(-Math.PI / 2);
-      const on = faceSel && faceSel.src === cs.src && faceSel.sheet === sh.id;
+    for (const cs of shapeRegions(sh)) {
+      if (cs.wholeOnly || used.has(cs.src) || (cs.whole && used.has(cs.whole.src))) continue;
+      const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts, cs.holes)); g.rotateX(-Math.PI / 2);
+      const on = faceSel && faceSel.sheet === sh.id && (faceSel.src === cs.src || (cs.whole && faceSel.src === cs.whole.src));
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: on ? SEL_TINT : pc.cand, transparent: true, opacity: on ? 0.5 : act ? 0.09 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
-      if (on) { const ol = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(cs.pts.map(q => toV(THREE, q[0], q[1], sh.height + 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F })); gCand.add(ol); }
-      m.position.y = sh.height + 0.01; m.userData = { kind: 'cand', sheet: sh.id, src: cs.src, pts: cs.pts };
+      if (on) [cs.pts].concat(faceSel.src === cs.src ? cs.holes : []).forEach(l => gCand.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(l.map(q => toV(THREE, q[0], q[1], sh.height + 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }))));
+      if (on && faceSel.src !== cs.src) { const g2 = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g2.rotateX(-Math.PI / 2); m.geometry.dispose(); m.geometry = g2; }   // the whole shape picked: shown filled
+      m.position.y = sh.height + 0.01; m.userData = { kind: 'cand', sheet: sh.id, src: cs.src, pts: cs.pts, holes: cs.holes, whole: cs.whole };
       gCand.add(m);
     }
   }
@@ -2412,7 +2450,9 @@ function pick(x, y) {
   const { THREE, raycaster } = T;
   raycaster.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
   const hits = raycaster.intersectObjects([...T.gBlocks.children.filter(o => o.userData.kind === 'block'), ...T.gCand.children], false);
-  return hits.length ? Object.assign({ point: hits[0].point, raw: hits[0] }, hits[0].object.userData) : null;
+  // Outlines drawn round a picked shape carry no meaning of their own: take the first thing that does.
+  const h = hits.find(k => k.object.userData.kind);
+  return h ? Object.assign({ point: h.point, raw: h }, h.object.userData) : null;
 }
 
 /* Gestures in 3D: one finger or the Pencil turns the model, two fingers move and zoom, a tap picks. */
@@ -2489,7 +2529,12 @@ function tap3(x, y) {
     }
     floorSel = null; blkSel = hit.id; refreshPill(); build3D(); renderAreas(); return;
   }
-  if (hit && hit.kind === 'cand') { blkSel = null; faceSel = { sheet: hit.sheet, src: hit.src, pts: hit.pts }; build3D(); renderAreas(); toast('Drag the arrows up to pull it up'); return; }
+  if (hit && hit.kind === 'cand') {
+    // A second tap on the same region within a moment picks the whole shape, holes and all.
+    const now = performance.now(), again = lastCandTap && lastCandTap.src === hit.src && now - lastCandTap.t < 450 && hit.whole;
+    lastCandTap = { src: hit.src, t: now }; blkSel = null;
+    faceSel = again ? { sheet: hit.sheet, src: hit.whole.src, pts: hit.whole.pts, holes: [] } : { sheet: hit.sheet, src: hit.src, pts: hit.pts, holes: hit.holes || [] };
+    build3D(); renderAreas(); toast(again ? 'The whole shape' : hit.whole ? 'Double-tap for the whole shape' : 'Drag the arrows up to pull it up'); return; }
   if (floorSel) { floorSel = null; refreshPill(); build3D(); return; }
   if (blkSel || faceSel) { blkSel = null; faceSel = null; stkOpen = false; renderStack(); build3D(); renderAreas(); return; }
   setChrome(!chrome);
@@ -2601,19 +2646,20 @@ function followSketch() {
     const sh = P.sheets.find(x => x.id === b.sheet); if (!sh) return b;
     // A block with pushes and pulls keeps its outline: refitting it would leave the edits off its walls.
     if ((b.ops && b.ops.length) || b.free) return b;
-    const shapes = closedShapes(sh), same = shapes.find(c => c.src === b.src);
+    const shapes = shapeRegions(sh), same = shapes.find(c => c.src === b.src);
     // Blocks made before corners were fitted get their outline redone from the same lines, once.
     if (same) { if (b.fit || (b.ops && b.ops.length)) return b; changed = true; return Object.assign({}, b, { pts: fitFootprint(same.pts, b.sheet), clean: true, fit: true }); }
     const A = Math.abs(polyArea(b.pts)), cb = b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length, t[1] + q[1] / b.pts.length], [0, 0]);
     let best = null, bs = Infinity;
     for (const c of shapes) {
+      if ((c.holes || []).length !== (b.holes || []).length) continue;   // a ring stays a ring, a whole shape whole
       const a = Math.abs(polyArea(c.pts)), cc = c.pts.reduce((t, q) => [t[0] + q[0] / c.pts.length, t[1] + q[1] / c.pts.length], [0, 0]);
       const dA = Math.abs(a - A) / Math.max(a, A), dC = D(cc[0] - cb[0], cc[1] - cb[1]) / Math.sqrt(A);
       if (dA < 0.15 && dC < 0.12 && dA + dC < bs) { bs = dA + dC; best = c; }
     }
     if (!best) return b;
     changed = true;
-    return Object.assign({}, b, { src: best.src, pts: fitFootprint(best.pts, b.sheet), clean: true, fit: true });
+    const nb = Object.assign({}, b, { src: best.src, pts: fitFootprint(best.pts, b.sheet), clean: true, fit: true }); if (best.holes && best.holes.length) nb.holes = best.holes.map(h => fitFootprint(h, b.sheet)); else delete nb.holes; return nb;
   });
   if (changed) { renderAreas(); dirty(true); }
 }
@@ -2621,6 +2667,7 @@ function followSketch() {
 function blockFromFace(h) {
   const f = faceSel; if (!f) return null;
   const b = { id: uid(), sheet: f.sheet, src: f.src, pts: fitFootprint(f.pts, f.sheet), clean: true, fit: true, h, name: 'Block ' + (blocks().length + 1) };
+  if (f.holes && f.holes.length) b.holes = f.holes.map(hh => fitFootprint(hh, f.sheet));
   P.blocks = blocks().concat([b]); faceSel = null; blkSel = b.id; return b;
 }
 function recordBlocks(before) { H.push({ blk: true, before, after: blocks().slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
@@ -2664,7 +2711,7 @@ function placePill() {
     const g = gizmoRect(), fr = screenRect(prof.flat().map(q => planeToWorld(pl, q[0], q[1], faceEd.d || 0)));
     placeClear(el, top, [unionRect([g, fr]), g]);
     return;
-  } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, h: 0, face: true } : null);
+  } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
@@ -2679,7 +2726,7 @@ function renderPill(b) {
   if (!b.face && floorSel && floorSel.id === b.id) { renderFloorPill(b); return; }
   el.innerHTML = `<button class="grip" id="hpGrip" aria-label="Drag up or down to change the height"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
   <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${b.h.toFixed(1)}" aria-label="Height in metres"><span>m</span></label>
-  <span class="fl" id="hpFl">${b.face ? fmtArea(polyAreaM2(cleanFootprint(b.pts))) : n + ' floor' + (n === 1 ? '' : 's')}</span>
+  <span class="fl" id="hpFl">${b.face ? fmtArea(b.holes && b.holes.length ? regionArea(b) : polyAreaM2(cleanFootprint(b.pts))) : n + ' floor' + (n === 1 ? '' : 's')}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
   ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Sheet: ${esc((sheetOf(b) || {}).name || '')}. Move to another sheet">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
   $('#hpIn').addEventListener('change', e => {
@@ -2757,7 +2804,7 @@ function trimEmptyFloors(b) {
   if (n < 1 || n >= fl.length) return b;
   const nb = withFloors(b, n), drop = b.h - nb.h;
   const out = Object.assign({}, nb, { ops: (nb.ops || []).map(o => o.top && o.d < 0 ? Object.assign({}, o, { d: Math.round((o.d + drop) * 1e6) / 1e6 }) : o).filter(o => !o.top || Math.abs(o.d) >= 0.01) });
-  const s2 = solidOf(out), v1 = so.volume(), v2 = s2 ? s2.volume() : polyAreaM2(out.pts) * out.h;
+  const s2 = solidOf(out), v1 = so.volume(), v2 = s2 ? s2.volume() : blockArea(out) * out.h;
   return Math.abs(v2 - v1) <= 1e-4 * Math.max(1, v1) ? out : b;
 }
 function setFloors(id, n, rec) {
@@ -3063,12 +3110,12 @@ const solidCache = new Map();
 // screen mesh (which only keeps about six digits). Faces picked on screen and stored edits are snapped to it,
 // so every cut and extension lines up exactly with the walls, floors and earlier edits.
 function geomCtx(b, hmax) {
-  const base = baseOf(b), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]), normals = [[0, 0, 1], [0, 0, -1]], pts = [];
+  const base = baseOf(b), rings = [b.pts].concat(b.holes || []).map(l => l.map(q => [q[0] / PXM, q[1] / PXM])), normals = [[0, 0, 1], [0, 0, -1]], pts = [];
   const zs = new Set([base, base + b.h, base + hmax]); levelsOf(b, hmax + 0.1).forEach(y => zs.add(base + y));
   (b.ops || []).forEach(o => { if (o.h0) zs.add(base + o.h0); });
-  ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l > 1e-9) normals.push([dy / l, -dx / l, 0], [-dy / l, dx / l, 0]); });
+  rings.forEach(ring => ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l > 1e-9) normals.push([dy / l, -dx / l, 0], [-dy / l, dx / l, 0]); }));
   const ctx = { normals, pts, zs: [...zs] };
-  ring.forEach(a => ctx.zs.forEach(z => pts.push([a[0], a[1], z])));
+  rings.forEach(ring => ring.forEach(a => ctx.zs.forEach(z => pts.push([a[0], a[1], z]))));
   return ctx;
 }
 function ctxAddOp(ctx, so) {
@@ -3100,7 +3147,7 @@ function insideSolid(s, p) {
 }
 function solidOf(b) {
   if (!MF || !hasOps(b)) return null;
-  const key = JSON.stringify([b.pts, b.h, baseOf(b), b.ops]);
+  const key = JSON.stringify([b.pts, b.holes, b.h, baseOf(b), b.ops]);
   const hit = solidCache.get(b.id); if (hit && hit.key === key) return hit.solid;
   const { Manifold, CrossSection } = MF, base = baseOf(b);
   // Edits are applied in the order they were made. Side edits belong to the height the block had when they were made:
@@ -3110,7 +3157,7 @@ function solidOf(b) {
   const later = []; { let m = b.h; for (let i = b.ops.length - 1; i >= 0; i--) { if (!b.ops[i].top) m = Math.max(m, b.ops[i].h0 || b.h); later[i] = m; } }
   const hmax = Math.max(0.05, b.h, ...b.ops.map(o => o.h0 || b.h));
   const ctx = geomCtx(b, hmax);
-  let s = CrossSection.ofPolygons([b.pts.map(q => [q[0] / PXM, q[1] / PXM])], 'NonZero').extrude(Math.max(0.05, b.h)).translate([0, 0, base]);
+  let s = CrossSection.ofPolygons([b.pts].concat(b.holes || []).map(l => l.map(q => [q[0] / PXM, q[1] / PXM])), 'EvenOdd').extrude(Math.max(0.05, b.h)).translate([0, 0, base]);
   const apply = (so, clipZ) => {
     if (!so.d || Math.abs(so.d) < 0.01) return;
     // A push in starts a hundredth of a millimetre in front of the face, a pull out the same inside it: the face is
@@ -3294,7 +3341,7 @@ function solidGeometry(THREE, s, ctx) {
 // Floor areas from slices through the solid, so carving and adding count.
 function floorAreas(b) {
   const fl = expandStack(stackOf(b)), s = solidOf(b);
-  if (!s) { const a = polyAreaM2(b.pts); return fl.map(() => a); }
+  if (!s) { const a = blockArea(b); return fl.map(() => a); }
   const base = baseOf(b); let y = 0;
   return fl.map(f => { const cs = s.slice(base + y + 0.05); const a = cs.area(); cs.delete(); y += f.h; return a; });
 }
@@ -3858,7 +3905,7 @@ function renderAreas() {
   if (!list.length) { el.classList.remove('open'); return; }
   el.classList.add('open'); el.classList.toggle('closed', !areasOpen);
   let tot = 0;
-  const rows = list.map(b => { const a = polyAreaM2(b.pts), n = floorsOf(b), g = hasOps(b) && MF ? gfaOf(b) : a * n; tot += g; return { b, a, n, g }; });
+  const rows = list.map(b => { const a = blockArea(b), n = floorsOf(b), g = hasOps(b) && MF ? gfaOf(b) : a * n; tot += g; return { b, a, n, g }; });
   const fmt = v => Math.round(v).toLocaleString();
   if (!areasOpen) { el.innerHTML = `<button class="shead" data-act="areasToggle" aria-label="Show areas"><span class="lbl">Areas</span><span class="sub">${fmt(tot)} m² GFA</span>${LINE.up}</button>`; return; }
   el.innerHTML = `<button class="shead" data-act="areasToggle" aria-label="Collapse areas"><span class="lbl">Areas</span><span class="sub" style="display:flex;align-items:center;gap:6px">GFA${LINE.down}</span></button>
@@ -3920,6 +3967,7 @@ function inPoly(q, poly) { let ins = false; for (let i = 0, j = poly.length - 1;
 function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && b.pts.every(q => inPoly(q, loop))).map(b => b.id)); }
 // The lines that draw a block's outline: most of their length lies along it.
 function outlineStrokes(b) {
+  if (b.holes && b.holes.length) { const ids = outlineStrokes({ sheet: b.sheet, pts: b.pts }); b.holes.forEach(h => outlineStrokes({ sheet: b.sheet, pts: h }).forEach(i => ids.add(i))); return ids; }
   const sh = P.sheets.find(s => s.id === b.sheet); if (!sh) return new Set();
   const tol = 0.35 * PXM, near = q => b.pts.some((a, i) => { const c = b.pts[(i + 1) % b.pts.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < tol; });
   return new Set(sh.strokes.filter(s => s.p.length > 1 && s.p.filter(near).length >= s.p.length * 0.6).map(s => s.id));
@@ -3928,7 +3976,7 @@ function outlineStrokes(b) {
 function mapBlock(b, m) {
   const r = Math.atan2(m.b, m.a), c = Math.cos(r), s = Math.sin(r), rot = v => [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
   const mm = q => { const p = mapPt(m, [q[0] * PXM, q[1] * PXM]); return [p[0] / PXM, p[1] / PXM]; };
-  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) });
+  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
   if (b.ops) nb.ops = b.ops.map(o => { const xy = mm(o.o); return Object.assign({}, o, { o: [xy[0], xy[1], o.o[2]], U: rot(o.U), V: rot(o.V), N: rot(o.N) }); });
   return nb;
 }
@@ -3946,7 +3994,7 @@ function selAxes() {
 // Start moving one block on its own, from its menu.
 // Start moving a picked closed shape: the lines that draw it.
 function moveShape(f) {
-  const ids = outlineStrokes({ sheet: f.sheet, pts: f.pts }); if (!ids.size) { toast('No lines found along this shape'); return; }
+  const ids = outlineStrokes({ sheet: f.sheet, pts: f.pts }); (f.holes || []).forEach(h => outlineStrokes({ sheet: f.sheet, pts: h }).forEach(id => ids.add(id))); if (!ids.size) { toast('No lines found along this shape'); return; }
   clearSel(); faceSel = null; blkSel = null;
   sel = { sheet: f.sheet, ids, blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true };
   sel.pv = selCentre(); refreshPill(); renderSelbar(); renderRail(); need(); if (T) build3D();
@@ -4585,6 +4633,7 @@ function filletCorner(g, i, R, chamfer) {
 // The corners of a shape that can be rounded: index and point.
 function cornersOf(g) { const p = toPath(g); if (!p) return []; const n = p.pts.length, out = []; for (let i = 0; i < n; i++) { if (!p.closed && (i === 0 || i === n - 1)) continue; if ((p.b[(i - 1 + n) % n] || 0) === 0 && (p.b[i] || 0) === 0) out.push([i, p.pts[i]]); } return out; }
 
+let lastCandTap = null, lastSelTap = null;
 let shEd = null;   // { kind: 'offset' | 'fillet', sheet, ids, d, side, mode ('in'|'out'|'wall'|'side'), r, chamfer }
 const edShape = id => { const sh = P.sheets.find(x => x.id === shEd.sheet); return sh && sh.strokes.find(s => s.id === id); };
 function startShapeEdit(kind) {

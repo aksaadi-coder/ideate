@@ -46,7 +46,7 @@ window.__suite = async function (only, foot) {
   // Checks on the solid.
   function measure() {
     const b = blk(); if (!b) return { gone: true };
-    const s = solidOf(b), A = polyAreaM2(b.pts);
+    const s = solidOf(b), A = blockArea(b);
     if (!s) return { vol: A * b.h, tris: 12, planes: 6, fa: floorAreas(b), bad: [] };
     const hcx = solidCache.get(b.id), shown = solidTris(s, hcx && hcx.ctx), np = shown.np, vp = shown.vp, tv = shown.tv, nT = shown.nT, bad = [];   // what is drawn, films replaced by real faces
     const f = FOOT[cur], { u, v } = frame(f), axes = [u, V3.mul(u, -1), v, V3.mul(v, -1), [0, 0, 1], [0, 0, -1]];
@@ -334,6 +334,18 @@ window.__suite = async function (only, foot) {
         const m = measure(); if (!sq) m.bad = (m.bad || []).concat(['outline not square']);
         check(b.name + ' (' + b.pts.length + ' corners, ' + (b.ops || []).length + ' edits)', m, {});
       }
+    },
+    courtyard(f) {
+      // 0.9.4: a block drawn as the ring between two shapes (a 4 x 2 m courtyard in the 12 x 8 m block). Its solid keeps
+      // the hole through every edit, and the hole stays open.
+      const c = Math.cos(f.rot), s = Math.sin(f.rot), R = (x, y) => [(x * c - y * s) * PX, (x * s + y * c) * PX], hole = [[4, 3], [8, 3], [8, 5], [4, 5]].map(q => R(...q)), area = 12 * 8 - 8;
+      const ring = () => { makeBlock(f, 2); P.blocks = [Object.assign({}, blk(), { holes: [hole] })]; build3D(); };
+      ring(); { const w = wallPoint(f, 'N', 6, FH + 2); tap(w.p, w.n); push(0.01); }
+      check('courtyard block, two floors', measure(), { vol: area * 2 * FH, fa: [area, area] });
+      ring(); { const w = wallPoint(f, 'N', 6, FH + 2); tap(w.p, w.n, true); push(2); }
+      check('courtyard block, north wall pulled out 2 m', measure(), { vol: (area + 24) * 2 * FH, fa: [area + 24, area + 24] });
+      ring(); { const w = wallPoint(f, 'S', 6, FH + 2); tap(w.p, w.n); push(-1); }
+      check('courtyard block, top floor south wall back 1 m', measure(), { vol: area * 2 * FH - 12 * FH, fa: [area, area - 12] });
     },
     square_outlines(f) {
       // Outlines are squared: a right angle drawn a little off becomes exact; a wall drawn at a real angle keeps it.
