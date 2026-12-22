@@ -49,6 +49,9 @@ window.__suite = async function (only, foot) {
     if (!s) return { vol: A * b.h, tris: 12, planes: 6, fa: floorAreas(b), bad: [] };
     const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, nT = tv.length / 3, bad = [];
     const f = FOOT[cur], { u, v } = frame(f), axes = [u, V3.mul(u, -1), v, V3.mul(v, -1), [0, 0, 1], [0, 0, -1]];
+    // A hand-drawn outline can have walls not quite square to the first: each wall's own direction counts as in line too.
+    b.pts.forEach((q, i) => { const r = b.pts[(i + 1) % b.pts.length], dx = (r[0] - q[0]) / PX, dy = (r[1] - q[1]) / PX, L = Math.hypot(dx, dy); if (L < 1e-9) return;
+      for (const n of [[dy / L, -dx / L, 0], [-dy / L, dx / L, 0]]) if (!axes.some(x => V3.dot(x, n) > 1 - 1e-12)) axes.push(n); });
     const P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]], planes = new Map();
     let tilted = 0;
     // Judged on what is drawn: films the drawing leaves out (see solidTris) are skipped.
@@ -82,7 +85,18 @@ window.__suite = async function (only, foot) {
     { const hc = solidCache.get(b.id), eg = solidEdges(THREE, s, hc && hc.ctx), ep = eg.attributes.position.array; let stray = 0;
       for (let i = 0; i < ep.length; i += 6) { const d = V3.norm([ep[i + 3] - ep[i], ep[i + 5] - ep[i + 2], ep[i + 4] - ep[i + 1]]), L = Math.hypot(ep[i + 3] - ep[i], ep[i + 4] - ep[i + 1], ep[i + 5] - ep[i + 2]);
         if (L > 0.01 && !axes.some(x => Math.abs(V3.dot(x, d)) > 0.9999)) stray++; }
-      eg.dispose(); if (stray) bad.push(stray + ' stray lines'); }
+      // A seam: a line drawn inside one flat face, such as the line left where a pull began on a wall it carries on.
+      // Points along each drawn line are looked at: where only one flat face touches the point, the line is a seam.
+      const triP = []; for (let t = 0; t < nT; t++) { if (shown.drop[t]) continue; const A = P3(tv[t * 3]), B = P3(tv[t * 3 + 1]), C = P3(tv[t * 3 + 2]), cr = V3.cross(V3.sub(B, A), V3.sub(C, A)), ar = Math.hypot(...cr) / 2; if (ar < 1e-6) continue; triP.push([A, B, C, V3.norm(cr)]); }
+      const onTri = (q, [A, B, C, n]) => { if (Math.abs(V3.dot(n, V3.sub(q, A))) > 1e-4) return false; const e0 = V3.sub(B, A), e1 = V3.sub(C, A), e2 = V3.sub(q, A), d00 = V3.dot(e0, e0), d01 = V3.dot(e0, e1), d11 = V3.dot(e1, e1), d20 = V3.dot(e2, e0), d21 = V3.dot(e2, e1), den = d00 * d11 - d01 * d01; if (Math.abs(den) < 1e-18) return false; const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den; return v > -1e-6 && w > -1e-6 && v + w < 1 + 1e-6; };
+      let seam = 0; for (let i = 0; i < ep.length; i += 6) { const p0 = [ep[i], ep[i + 2], ep[i + 1]], p1 = [ep[i + 3], ep[i + 5], ep[i + 4]]; if (Math.hypot(...V3.sub(p1, p0)) < 0.01) continue;
+        const dd = V3.norm(V3.sub(p1, p0));
+        for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) { const q = V3.add(p0, V3.mul(V3.sub(p1, p0), f));
+          // A seam if just to either side of the line, in the plane of a face it lies on, that same flat face goes on.
+          const inFace = (x, n, A) => triP.some(tr => V3.dot(tr[3], n) > 0.9998 && Math.abs(V3.dot(n, V3.sub(tr[0], A))) < 1e-4 && onTri(x, tr));
+          const hit = triP.find(tr => onTri(q, tr) && (() => { const w = V3.norm(V3.cross(tr[3], dd)); return inFace(V3.add(q, V3.mul(w, 1e-3)), tr[3], tr[0]) && inFace(V3.sub(q, V3.mul(w, 1e-3)), tr[3], tr[0]); })());
+          if (hit) { seam++; if (window.__verbose) bad.push('seam at ' + q.map(x => x.toFixed(3))); break; } } }
+      eg.dispose(); if (stray) bad.push(stray + ' stray lines'); if (seam && !window.__noseam) bad.push(seam + ' seams across flat faces'); }
     const g = s.genus(); if (g < 0) bad.push('genus ' + g); // a ring of rooms (genus 1 or more) is a real shape
     // Separate pieces
     const parts = s.decompose(); if (parts.length !== 1) bad.push(parts.length + ' separate pieces (' + parts.map(p => p.volume().toExponential(2)).join(', ') + ' m³)'); parts.forEach(p => p.delete());
@@ -262,6 +276,39 @@ window.__suite = async function (only, foot) {
       makeBlock(f, 2); const A = f.w * f.dpt, { u, v } = frame(f), p = h => V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, h]);
       tap(p(9), [0, 0, 1], true); previewDepth(-FH); faceEd = null;   // the edit as 0.8.3 left it: not trimmed
       setFloors(blk().id, 3, true); check('an old emptied top floor: 3 floors all built', measure(), { vol: A * 3 * FH, fa: [A, A, A] });
+    },
+    cantilever_after_trim(f) {
+      // AK, 22 Dec (second picture): top floor pushed back through, floors added back to 3, then the new top floor
+      // pulled out east 6 m. The walls the pull continues must stay one clean face each, with no seam where it began.
+      makeBlock(f, 2); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, FH + 2); tap(w.p, w.n); push(-f.dpt);
+      setFloors(blk().id, 3, true);
+      const e = wallPoint(f, 'E', 4, 2 * FH + 2); tap(e.p, e.n); push(6);
+      check('top floor pulled out 6 m: no seam on the walls it continues', measure(), { vol: A * 3 * FH + 6 * f.dpt * FH, planes: 8, fa: [A, A, A + 6 * f.dpt] });
+    },
+    cantilever_ak(f) {
+      // As near AK's own steps as the suite can get: a narrow, slightly hand-drawn block of 2 floors; floor 2 pushed
+      // back past the far wall in 0.8.3 (so left untrimmed); floors set to 3 in 0.8.4; the new top floor pulled out
+      // north 9.4 m by dragging.
+      const ring = [[0, 0], [5.02, 0], [5.0, 7.31], [-0.01, 7.3]];
+      makeBlock(f, 2, ring); const g = Object.assign({}, f, { w: 5, dpt: 7.305 });
+      const w = wallPoint(g, 'S', 2.5, FH + 2); tap(w.p, w.n); faceEd.before = blocks().slice(); previewDepth(-9.7); faceEd = null;
+      setFloors(blk().id, 3, true);
+      check('narrow block: 3 floors all built after the old push', measure(), { vol: polyAreaM2(blk().pts) * 3 * FH });
+      const n = wallPoint(g, 'N', 2.5, 2 * FH + 2); tap(n.p, n.n); faceEd.before = blocks().slice();
+      for (const d of [1.3, 4.6, 7.9, 9.4]) previewDepth(d); saveFaceStep(); commitFace();
+      check('narrow block: top floor pulled north 9.4 m, walls stay whole', measure(), { planes: 8 });
+    },
+    pull_skewed(f) {
+      // A hand-drawn block whose corners are not quite square: its top floor pulled out north. The east and west walls
+      // carry on, one face each: no seam where the pull began (AK's circled line).
+      makeBlock(f, 3, [[0, 0], [5.02, 0], [5.0, 7.31], [-0.01, 7.3]]); const g = Object.assign({}, f, { w: 5, dpt: 7.305 });
+      const n = wallPoint(g, 'N', 2.5, 2 * FH + 2); tap(n.p, n.n); push(9.4);
+      check('top floor of a hand-drawn block pulled out: no seam', measure(), { planes: 8 });
+    },
+    cantilever(f) {
+      // The same pull on a block that was never trimmed.
+      makeBlock(f, 3); const A = f.w * f.dpt, e = wallPoint(f, 'E', 4, 2 * FH + 2); tap(e.p, e.n); push(6);
+      check('top floor pulled out 6 m', measure(), { vol: A * 3 * FH + 6 * f.dpt * FH, planes: 8, fa: [A, A, A + 6 * f.dpt] });
     },
     roof_part_floor(f) {
       // Not a whole floor: the roof pushed down 2 m stays an edit, and the block keeps its two floors.

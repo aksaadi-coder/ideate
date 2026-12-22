@@ -29,6 +29,8 @@ async def main():
             await pg.goto(f'http://localhost:{PORT}/suite.html'); await pg.wait_for_timeout(1500)
             await pg.evaluate("ensureManifold()"); await pg.wait_for_timeout(1500)
             if os.environ.get('VERBOSE'): await pg.evaluate("window.__verbose = true")
+            if os.environ.get('EDGES'): await pg.evaluate("window.__edges = true")
+            if os.environ.get('NOSEAM'): await pg.evaluate("window.__noseam = true")
             if os.environ.get('FUZZ'): await pg.evaluate(f"window.__fuzzRuns = {int(os.environ['FUZZ'])}")
             if os.environ.get('REPLAY'): await pg.evaluate(f"window.__replay = {open(os.environ['REPLAY']).read()}")
             res = await pg.evaluate(f"__suite({json.dumps(ONLY) if ONLY else 'null'})")

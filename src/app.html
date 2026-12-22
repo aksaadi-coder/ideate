@@ -1868,7 +1868,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.4 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.5 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -3050,6 +3050,38 @@ function solidOf(b) {
   const hmax = Math.max(0.05, b.h, ...b.ops.map(o => o.h0 || b.h));
   const ctx = geomCtx(b, hmax);
   let s = CrossSection.ofPolygons([b.pts.map(q => [q[0] / PXM, q[1] / PXM])], 'NonZero').extrude(Math.max(0.05, b.h)).translate([0, 0, base]);
+  /* A whole wall of the outline, or a whole floor of it, pushed or pulled: its ends run along the two walls beside it
+     instead of straight out from it. Pulled out, the walls beside it simply carry on, one flat face each, with no seam
+     where the pull began, even when the corners are not quite square; pushed in, it slides between them and leaves no
+     sliver against a wall that leans a little. Other edits are swept straight along their face as before. */
+  const ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]);
+  const wallSweep = (so, out) => {
+    const { U, V, N } = so; if (Math.abs(N[2]) > 1e-9 || so.poly.length !== 1 || so.poly[0].length !== 4) return null;
+    const l = so.poly[0], us = [...new Set(l.map(q => Math.round(q[0] * 1e5)))], vs = [...new Set(l.map(q => Math.round(q[1] * 1e5)))]; if (us.length !== 2 || vs.length !== 2) return null;
+    const u0 = Math.min(...l.map(q => q[0])), u1 = Math.max(...l.map(q => q[0])), v0 = Math.min(...l.map(q => q[1])), v1 = Math.max(...l.map(q => q[1]));
+    const n = ring.length, pl = q => (q[0] - so.o[0]) * N[0] + (q[1] - so.o[1]) * N[1], uu = q => (q[0] - so.o[0]) * U[0] + (q[1] - so.o[1]) * U[1];
+    let ei = -1; for (let i = 0; i < n; i++) { const a = ring[i], c = ring[(i + 1) % n]; if (Math.abs(pl(a)) < 1e-6 && Math.abs(pl(c)) < 1e-6 && Math.abs(Math.min(uu(a), uu(c)) - u0) < 1e-4 && Math.abs(Math.max(uu(a), uu(c)) - u1) < 1e-4) { ei = i; break; } }
+    if (ei < 0) return null;
+    const ends = [[ring[ei], ring[(ei + n - 1) % n]], [ring[(ei + 1) % n], ring[(ei + 2) % n]]].sort((x, y) => uu(x[0]) - uu(y[0]));   // [corner, the wall's other end], lower u first
+    const sgn = out ? 1 : -1, far = Math.abs(so.d), near = 1e-5, quad = [];   // the new face exactly where asked, the start just past the old one
+    for (const [k, [c, o]] of ends.entries()) {
+      const dx = (out ? c[0] - o[0] : o[0] - c[0]), dy = (out ? c[1] - o[1] : o[1] - c[1]), L = Math.hypot(dx, dy), d = [dx / L, dy / L], cosN = sgn * (d[0] * N[0] + d[1] * N[1]);
+      if (!(cosN > 0.2)) return null;   // a wall beside it at a sharp slant: sweep straight out instead
+      const p0 = [c[0] - sgn * N[0] * near, c[1] - sgn * N[1] * near], p1 = [c[0] + d[0] * far / cosN, c[1] + d[1] * far / cosN]; quad[k] = [p0, p1];
+    }
+    let poly = [quad[0][0], quad[1][0], quad[1][1], quad[0][1]];
+    let z0 = so.o[2] + v0, z1 = so.o[2] + v1;
+    if (!out) {
+      // A cut that meets a wall beside it, the roof or a floor exactly is taken three hundredths of a millimetre past
+      // it where only air lies beyond, so no paper-thin film is left there.
+      const e = 3e-5, zm = (z0 + z1) / 2, mid = (a, c) => [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], cen = mid(mid(poly[0], poly[1]), mid(poly[2], poly[3]));
+      poly = poly.slice(); for (const [i, j] of [[0, 3], [1, 2]]) { const m = mid(poly[i], poly[j]), w0 = [m[0] - cen[0], m[1] - cen[1]], t = [poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]], tl = Math.hypot(...t), w = [t[1] / tl, -t[0] / tl], ws = w[0] * w0[0] + w[1] * w0[1] > 0 ? w : [-w[0], -w[1]];
+        if (!insideSolid(s, [m[0] + ws[0] * 0.01, m[1] + ws[1] * 0.01, zm])) { poly[i] = [poly[i][0] + ws[0] * e, poly[i][1] + ws[1] * e]; poly[j] = [poly[j][0] + ws[0] * e, poly[j][1] + ws[1] * e]; } }
+      const cm = mid(mid(poly[0], poly[1]), mid(poly[2], poly[3]));
+      if (!insideSolid(s, [cm[0], cm[1], z1 + 0.01])) z1 += e; if (!insideSolid(s, [cm[0], cm[1], z0 - 0.01])) z0 -= e;
+    }
+    const cs2 = CrossSection.ofPolygons([poly], 'NonZero'), pr = cs2.extrude(z1 - z0).translate([0, 0, z0]); cs2.delete(); return pr;
+  };
   const apply = (so, clipZ) => {
     if (!so.d || Math.abs(so.d) < 0.01) return;
     // A push in starts a hundredth of a millimetre in front of the face, a pull out the same inside it: the face is
@@ -3085,7 +3117,7 @@ function solidOf(b) {
       }
     }
     if (strips.length) { const st = CrossSection.ofPolygons(strips, 'NonZero'), c2 = cs.add(st); cs.delete(); st.delete(); cs = c2; }
-    let pr = cs.extrude(len).transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]); cs.delete();
+    let pr = wallSweep(so, out) || cs.extrude(len).transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]); cs.delete();
     if (clipZ !== undefined) {
       const bx = pr.boundingBox(); if (bx.max[2] > clipZ + 1e-9) {
         if (bx.min[2] >= clipZ - 1e-9) { pr.delete(); return; }
@@ -3165,13 +3197,39 @@ function solidEdges(THREE, s, ctx) {
   // Specks left where joins fold together (no area) are skipped.
   for (let t = 0; t < nT; t++) { if (area[t] < 1e-7) continue; for (let k = 0; k < 3; k++) { const a = tv[t * 3 + k], b = tv[t * 3 + (k + 1) % 3], ka = key(a), kb = key(b); if (ka === kb) continue; const e = ka < kb ? ka + '|' + kb : kb + '|' + ka; let r = em.get(e); if (!r) em.set(e, r = { a, b, t: [] }); r.t.push(t); } }
   const pos = [];
+  /* An edge with a triangle on one side only is where two pieces of one flat face were triangulated differently
+     (a corner of one piece sits partway along the other's edge), as where a pull carries a wall on. It is cut at every
+     corner that lies along it, and each part is drawn only where, just across it, there is no visible triangle of the
+     same flat face: a real corner is drawn, a join within a flat face is not. */
+  let corners = null;
+  const coplanarAt = (q, t0) => { const n = nrm[t0], p0 = P3(tv[t0 * 3]);
+    for (let u = 0; u < nT; u++) { if (u === t0 || thin[u] || drop[u] || area[u] < 1e-7 || V3.dot(nrm[u], n) < 0.9998) continue;
+      const A = P3(tv[u * 3]), B = P3(tv[u * 3 + 1]), C = P3(tv[u * 3 + 2]); if (Math.abs(V3.dot(n, V3.sub(A, p0))) > 1e-5 || Math.abs(V3.dot(n, V3.sub(q, A))) > 1e-5) continue;
+      const e0 = V3.sub(B, A), e1 = V3.sub(C, A), e2 = V3.sub(q, A), d00 = V3.dot(e0, e0), d01 = V3.dot(e0, e1), d11 = V3.dot(e1, e1), d20 = V3.dot(e2, e0), d21 = V3.dot(e2, e1), den = d00 * d11 - d01 * d01;
+      if (Math.abs(den) < 1e-18) continue; const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den; if (v > -1e-7 && w > -1e-7 && v + w < 1 + 1e-7) return true; }
+    return false; };
+  const openEdge = (a, b, t) => {
+    if (t === undefined) { pos.push(a[0], a[2], a[1], b[0], b[2], b[1]); return; }
+    const ab = V3.sub(b, a), L = Math.hypot(...ab), d = V3.mul(ab, 1 / L);
+    if (!corners) { corners = []; const seen = new Set(); for (let i = 0; i < tv.length; i++) { const k = tv[i]; if (!seen.has(k)) { seen.add(k); corners.push(P3(k)); } } }
+    const ts = [0, L]; for (const c of corners) { const r = V3.sub(c, a), tt = V3.dot(r, d); if (tt > 1e-6 && tt < L - 1e-6 && Math.hypot(...V3.sub(r, V3.mul(d, tt))) < 1e-6) ts.push(tt); }
+    ts.sort((x, y) => x - y);
+    // Across the edge, away from the triangle that has it.
+    const tri = [0, 1, 2].map(k => P3(tv[t * 3 + k])), cen = V3.mul(V3.add(V3.add(tri[0], tri[1]), tri[2]), 1 / 3), rc = V3.sub(cen, a), w0 = V3.sub(rc, V3.mul(d, V3.dot(rc, d))), away = V3.mul(V3.norm(w0), -1);
+    for (let i = 0; i + 1 < ts.length; i++) { if (ts[i + 1] - ts[i] < 1e-6) continue;
+      const m = V3.add(a, V3.mul(d, (ts[i] + ts[i + 1]) / 2));
+      if (coplanarAt(V3.add(m, V3.mul(away, 1e-4)), t)) continue;
+      const p = V3.add(a, V3.mul(d, ts[i])), q = V3.add(a, V3.mul(d, ts[i + 1])); pos.push(p[0], p[2], p[1], q[0], q[2], q[1]); }
+  };
   for (const r of em.values()) {
     // A line where the surface turns: the triangles along the edge face different ways (or the edge is open).
     // Hair-thin slivers and left-out films are invisible, so they do not count: the line is drawn only where visible
     // triangles turn.
     const vis = r.t.filter(t => !thin[t] && !drop[t]); if (!vis.length) continue;
     const sharp = r.t.length < 2 || (vis.length >= 2 && vis.some(t => V3.dot(nrm[t], nrm[vis[0]]) < 0.9998));
-    if (!sharp) continue; const a = P3(r.a), b = P3(r.b); pos.push(a[0], a[2], a[1], b[0], b[2], b[1]);
+    if (!sharp) continue; const a = P3(r.a), b = P3(r.b);
+    if (r.t.length < 2) { openEdge(a, b, vis[0]); continue; }
+    pos.push(a[0], a[2], a[1], b[0], b[2], b[1]);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
 }
