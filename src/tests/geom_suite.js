@@ -13,7 +13,8 @@ window.__suite = async function (only, foot) {
   const sheet = () => P.sheets.find(s => s.id === P.active) || P.sheets[0];
   function makeBlock(f, floors, ring) {
     const c = Math.cos(f.rot), s = Math.sin(f.rot), R = (x, y) => [(x * c - y * s) * PX, (x * s + y * c) * PX];
-    const pts = (ring || [[0, 0], [f.w, 0], [f.w, f.dpt], [0, f.dpt]]).map(q => R(q[0], q[1]));
+    // A ring given by a test is a drawn outline: the app squares those (fitFootprint), so the test does too.
+    let pts = (ring || [[0, 0], [f.w, 0], [f.w, f.dpt], [0, f.dpt]]).map(q => R(q[0], q[1])); if (ring) pts = squareRing(pts, true);   // squared, but left on the test's own turn
     P.blocks = [{ id: 'tb' + Math.random().toString(36).slice(2, 7), sheet: sheet().id, src: 'test', pts, clean: true, fit: true, h: 0.1, name: 'Test block' }];
     const b = P.blocks[0]; P.blocks = [withFloors(b, floors)]; H.length = 0; F.length = 0; faceEd = null; build3D();
     return P.blocks[0];
@@ -319,6 +320,35 @@ window.__suite = async function (only, foot) {
       const pj = window.__akfile; if (!pj || cur !== 'square') return;
       P.blocks = pj.blocks.map(b => Object.assign({}, b, { sheet: sheet().id })); H.length = 0; build3D();
       check("AK's Concept study as saved", measure(), {});
+    },
+    ak_u(f) {
+      // AK, 22 Dec (fifth picture): the U-shaped block of his second Concept study, drawn by hand with its end wall
+      // 1.45° off square. The end of the top floor pushed back 1.7 m, then the whole south side of the top floor pushed
+      // back 0.7 m, left a thin fin and a notch at the corner. Loaded as the app loads it (outline squared, edits carried
+      // with their walls), it must be clean and square: every wall at 90°.
+      const pj = window.__akfileU; if (!pj || cur !== 'square') return;
+      const bs = pj.blocks.map(b => squareBlock(Object.assign({}, b, { sheet: sheet().id })));
+      for (const b of bs) {
+        P.blocks = [b]; H.length = 0; faceEd = null; build3D();
+        const sq = b.pts.every((q, i) => { const r = b.pts[(i + 1) % b.pts.length], t = b.pts[(i + 2) % b.pts.length], d1 = [r[0] - q[0], r[1] - q[1]], d2 = [t[0] - r[0], t[1] - r[1]]; return Math.abs(d1[0] * d2[0] + d1[1] * d2[1]) / (Math.hypot(...d1) * Math.hypot(...d2)) < 1e-9; });
+        const m = measure(); if (!sq) m.bad = (m.bad || []).concat(['outline not square']);
+        check(b.name + ' (' + b.pts.length + ' corners, ' + (b.ops || []).length + ' edits)', m, {});
+      }
+    },
+    square_outlines(f) {
+      // Outlines are squared: a right angle drawn a little off becomes exact; a wall drawn at a real angle keeps it.
+      if (cur !== 'square') return; const px = q => q.map(p => [p[0] * PX, p[1] * PX]);
+      const sq = pts => pts.every((q, i) => { const r = pts[(i + 1) % pts.length], t = pts[(i + 2) % pts.length], d1 = [r[0] - q[0], r[1] - q[1]], d2 = [t[0] - r[0], t[1] - r[1]], c = (d1[0] * d2[0] + d1[1] * d2[1]) / (Math.hypot(...d1) * Math.hypot(...d2)); return Math.abs(c) < 1e-9 || Math.abs(Math.abs(c) - 1) < 1e-9; });
+      const u = squareRing(px([[-17.54, 19.46], [-17.62, 22.41], [-23.59, 22.41], [-23.59, 11.45], [-17.67, 11.45], [-17.67, 14.40], [-20.58, 14.40], [-20.58, 19.49]]));
+      check('a hand-drawn U is made square', { bad: sq(u) ? [] : ['not square: ' + JSON.stringify(u)] }, {});
+      const tri = px([[0, 0], [10, 0], [10, 6], [4, 6]]), t2 = squareRing(tri), a = t2[3], b = t2[0];
+      check('a wall drawn at a real angle keeps it', { bad: Math.abs(Math.atan2(a[1] - b[1], a[0] - b[0]) - Math.atan2(6, 4)) < 1e-6 ? [] : ['angle changed'] }, {});
+      // AK's edits redone on the squared U: end of the top floor back 1.7 m, then the south side back 0.7 m. Clean.
+      makeBlock(f, 1, [[-17.54, 19.46], [-17.62, 22.41], [-23.59, 22.41], [-23.59, 11.45], [-17.67, 11.45], [-17.67, 14.40], [-20.58, 14.40], [-20.58, 19.49]]);
+      P.blocks = [withStack(blk(), [{ name: 'Ground', h: 2, n: 1, use: '' }, { name: 'Upper', h: 1.5, n: 1, use: '', rep: true }])]; build3D();
+      const e = blk().pts.map(q => [q[0] / PX, q[1] / PX]), mid = (p, q, z) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z];
+      tap(mid(e[0], e[1], 2.75), [1, 0, 0]); push(-1.7); tap([-21.5, e[1][1], 2.75], [0, 1, 0]); push(-0.7);
+      check('the U: end of the top floor back, then the south side back', measure(), {});
     },
     ak_pull_hole(f) {
       // AK, 22 Dec (fourth picture): in his Concept study, the ground floor's east wall pulled out under the floor-2
