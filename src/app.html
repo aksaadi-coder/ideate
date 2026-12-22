@@ -47,6 +47,8 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 .xfLab{position:fixed;transform:translate(-50%,-50%);font:600 12px/1 -apple-system,'SF Pro Text','Inter',system-ui,sans-serif;color:#1D1D1F;pointer-events:none;z-index:3;text-shadow:0 0 2px #F4F2ED,0 0 2px #F4F2ED,0 0 3px #F4F2ED;display:none}
 .dark .xfLab{color:#ECEAE5;text-shadow:0 0 2px #1C1C1E,0 0 2px #1C1C1E,0 0 3px #1C1C1E}.xfLab.on{color:#F26B1D}
 .xfIn{position:fixed;width:40px;height:40px;opacity:0;pointer-events:none;outline:none!important}
+.shapeChip{position:fixed;z-index:6;display:none;height:30px;padding:0 12px;border-radius:10px;border:0;background:var(--ink);color:var(--onInk);font:600 13px/30px Inter,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.shapeBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:28px;display:none;align-items:center;gap:8px;padding:8px;border-radius:18px}
 #numpad .npd{background:var(--field);border-radius:14px;padding:8px 12px;min-height:46px;display:flex;flex-direction:column;justify-content:center}
 #numpad .npx{font:600 22px/1.2 Inter,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;align-self:flex-start;border-radius:6px;padding:0 3px;margin-left:-3px;white-space:nowrap;overflow:hidden;max-width:100%}
 #numpad .npx.sel{background:rgba(242,107,29,.28)}
@@ -375,6 +377,7 @@ const PENS = {
   pencil: { title: 'Pencil', sub: 'Soft graphite', range: [0.2, 3], colour: true, def: { c: '#3A3A3D', s: 0.7, o: 0.9, pr: true, sm: 0.15, presets: [0.5, 0.7, 1.4] }, prLabel: 'Pressure changes width' },
   marker: { title: 'Marker', sub: 'Felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: false, sm: 0.4, presets: [2, 3, 6] } },
   tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
+  shape: { title: 'Precise', sub: 'Exact lines and shapes', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: false, presets: [0.18, 0.35, 0.7] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
   cutter: { title: 'Cutter', sub: 'Select or slice', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
   text: { title: 'Text', sub: 'Coming soon', na: true },
@@ -415,7 +418,7 @@ const saveSettings = () => store.set('settings', S);
 const INK_TOOLS = ['fineliner', 'pencil', 'marker', 'tone'];
 let lastPen = (() => { const v = store.get('lastPen', 'fineliner'); return INK_TOOLS.includes(v) ? v : 'fineliner'; })();
 let P = null;              // open project
-let tool = 'fineliner';
+let tool = S.mode === 'precise' ? 'shape' : 'fineliner';
 let panel = null;          // rail panel open
 let sheetsOpen = false;   // folded until you open it
 let chrome = true;
@@ -603,7 +606,7 @@ function drawGrid(ctx, w, h, v, dpr) {
 
 /* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
-function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
+function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
 function drawLiveTo(lx, DPR, V, W, Hh) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.clearRect(0, 0, W, Hh);
   if (!P) return;
@@ -1053,6 +1056,7 @@ function startPen(e, touchDraw) {
     live = { kind: 'erase', at: w, r: Math.max(p.s * 2.835 / 2, 3) };
     eraseAt(w); need(); return;
   }
+  if (tool === 'shape') { if (sel) clearSel(); shapeDown(e, w); return; }
   if (tool === 'cutter') {
     if (inSel(...sp)) { penDown.move = { w0: w, s0: [sel.dx, sel.dy] }; return; }
     clearSel();
@@ -1131,6 +1135,7 @@ function movePen(e) {
   const list = evs.length ? evs : [e];
   if (penDown.move) { const w = toWorld(e.clientX, e.clientY); sel.dx = penDown.move.s0[0] + w[0] - penDown.move.w0[0]; sel.dy = penDown.move.s0[1] + w[1] - penDown.move.w0[1]; need(); return; }
   if (!live) return;
+  if (live.kind === 'shape') { shapeMove(e); return; }
   if (live.kind === 'erase') { for (const c of list) { const w = toWorld(c.clientX, c.clientY); live.at = w; eraseAt(w); } need(); return; }
   if (live.kind === 'cut') { for (const c of list) live.pts.push(toWorld(c.clientX, c.clientY)); need('live'); return; }
   if (penDown.straight) { straightStroke(penDown, toWorld(e.clientX, e.clientY)); need('live'); return; }
@@ -1162,6 +1167,7 @@ function endPen() {
   const sh = activeSheet();
   if (live.kind === 'erase') { live = null; if (sh.strokes.length !== pd.before.length || sh.strokes.some((s, i) => s !== pd.before[i])) record(sh, pd.before); need(); return; }
   if (live.kind === 'cut') { const pts = live.pts; live = null; finishCut(pts); need(); return; }
+  if (live.kind === 'shape') { shapeUp(); need('live'); return; }
   if (!pd.snapped && guide === 'protractor' && !pd.lock && pd.screen.length > 3) {
     const r = protRadial(pd.screen); if (r) applyFit(r, false);
   }
@@ -1204,7 +1210,7 @@ function eraseAt(w) {
     if (cur.length) pieces.push(cur);
     if (pieces.length === 1 && pieces[0].length >= densify(p, Math.max(2, r / 2)).length) { out.push(s); continue; }
     changed = true;
-    for (const pc of pieces) if (pc.length > 1) out.push(Object.assign({}, s, { id: uid(), p: pc.map(q => [q[0], q[1], q[2] == null ? 0.5 : q[2]]) }));
+    for (const pc of pieces) if (pc.length > 1) out.push(Object.assign({}, s, { id: uid(), g: undefined, p: pc.map(q => [q[0], q[1], q[2] == null ? 0.5 : q[2]]) }));
   }
   if (changed) { sh.strokes = out; need(); }
 }
@@ -1244,7 +1250,7 @@ function finishCut(pts) {
     pieces.push(cur);
     if (pieces.length === 1) { out.push(s); continue; }
     cut++;
-    for (const pc of pieces) if (pc.length > 1) out.push(Object.assign({}, s, { id: uid(), p: pc }));
+    for (const pc of pieces) if (pc.length > 1) out.push(Object.assign({}, s, { id: uid(), g: undefined, p: pc }));
   }
   if (cut) { sh.strokes = out; record(sh, before); toast(cut === 1 ? 'Cut 1 stroke' : 'Cut ' + cut + ' strokes'); }
   else toast('Draw a loop to select, or a line across strokes to cut them');
@@ -1420,7 +1426,7 @@ function commitMove() {
   const m = selMat(), sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
   // Lines: moved, or copied with the originals left where they were.
   const moved = [];
-  sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => { const w = mapPt(m, q); return [w[0], w[1], q[2]]; }) }); ids.add(n.id); moved.push(n); return copy ? [s, n] : [n]; });
+  sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => { const w = mapPt(m, q); return [w[0], w[1], q[2]]; }), g: s.g && mapGeo(s.g, q => mapPt(m, q)) }); ids.add(n.id); moved.push(n); return copy ? [s, n] : [n]; });
   // Blocks: moved or copied with every push and pull. Moved with their lines, they stay tied to them; on their own, they are let go.
   if (nb) {
     const withLines = sel.ids.size > 0, nbIds = new Set(), out = [];
@@ -1692,7 +1698,8 @@ function renderRail() {
   const editing = selEditing(), p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
   const sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : p.s / def.range[1] * 18, 3, 20);
   $('#rail').innerHTML = `
-  <button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>
+  <div class="mode" role="group" aria-label="Way of drawing"><button data-act="drawMode" data-v="sketch" class="${S.mode !== 'precise' ? 'on' : ''}" aria-pressed="${S.mode !== 'precise'}" aria-label="Sketch: freehand pens">${shapeIcon('sketch', 30, 18)}</button><button data-act="drawMode" data-v="precise" class="${S.mode === 'precise' ? 'on' : ''}" aria-pressed="${S.mode === 'precise'}" aria-label="Precise: exact lines and shapes">${shapeIcon('precise', 30, 18)}</button></div>
+  ${S.mode === 'precise' ? `<button class="tool${tool === 'shape' ? ' on' : ''}" data-act="shapeBtn" aria-label="${SHAPES.find(x => x[0] === S.shape)[1]}${tool === 'shape' ? ', tap for all shapes' : ''}" style="color:var(--ink)">${shapeIcon(S.shape, 40, 27)}<span class="more"></span></button>` : `<button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>`}
   <button class="tool q${tool === 'eraser' ? ' on' : ''}" data-act="quick" data-v="eraser" aria-label="Eraser" aria-pressed="${tool === 'eraser'}">${glyph('eraser', 50, 25)}</button>
   <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Cutter" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
   ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
@@ -1712,9 +1719,15 @@ function renderPanel() {
   if (!panel) { rp.innerHTML = ''; return; }
   const editing = selEditing() && ['colour', 'size', 'opacity'].includes(panel);
   const p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
+  if (panel === 'shapes') {
+    rp.style.width = '320px';
+    rp.innerHTML = `<span class="lbl">Shapes</span><div class="tgrid">${SHAPES.map(([k, n]) => `<button class="tcell${k === S.shape ? ' on' : ''}" data-act="shape" data-v="${k}" style="color:var(--ink)">${shapeIcon(k, 48, 32)}<b>${n}</b></button>`).join('')}</div>
+    ${S.shape === 'polygon' ? `<div class="row"><span class="lbl" style="font-weight:500">Sides</span><span class="preset">${[3, 4, 5, 6, 8, 12].map(n => `<button data-act="sides" data-v="${n}" class="${n === S.sides ? 'on' : ''}">${n}</button>`).join('')}</span></div>` : ''}
+    <div class="sub">Precise shapes snap to ends, midpoints, corners and centres, keep square, and follow the grid. Tap the size under a shape you have just drawn to type it. Polyline: tap each corner; tap the first to close, or Finish.</div>`;
+  }
   if (panel === 'tools') {
     rp.style.width = '320px';
-    rp.innerHTML = `<span class="lbl">Pens</span><div class="tgrid">${Object.keys(PENS).filter(k => k !== 'eraser' && k !== 'cutter').map(k => `<button class="tcell${k === tool ? ' on' : ''}${PENS[k].na ? ' na' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
+    rp.innerHTML = `<span class="lbl">Pens</span><div class="tgrid">${Object.keys(PENS).filter(k => k !== 'eraser' && k !== 'cutter' && k !== 'shape').map(k => `<button class="tcell${k === tool ? ' on' : ''}${PENS[k].na ? ' na' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
     <div class="sub">Hold the Pencil still at the end of a stroke to snap it into a clean line, arc, circle or rectangle. With the cutter, a clockwise loop selects only what's inside it; an anticlockwise loop selects anything it touches.</div>`;
   }
   if (panel === 'colour') {
@@ -1886,7 +1899,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.9 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.0 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -1981,8 +1994,12 @@ document.addEventListener('click', async e => {
     case 'chrome': setChrome(true); break;
     case 'top': topAction(b.dataset.k); break;
     case 'panel': { const n = panel === v ? null : v; closePops('panel'); panel = n; renderRail(); renderPanel(); break; }
+    case 'drawMode': { if (v === 'precise') { if (tool === 'cutter') clearSel(); S.mode = 'precise'; tool = 'shape'; } else { leavePrecise(); if (tool === 'cutter') clearSel(); S.mode = 'sketch'; tool = lastPen; } saveSettings(); panel = null; renderRail(); renderPanel(); toast(S.mode === 'precise' ? 'Precise: exact lines and shapes' : 'Sketch: freehand pens'); break; }
+    case 'shapeBtn': if (tool === 'shape') { const n = panel === 'shapes' ? null : 'shapes'; closePops('panel'); panel = n; renderRail(); renderPanel(); } else { if (tool === 'cutter') clearSel(); tool = 'shape'; panel = null; renderRail(); renderPanel(); } break;
+    case 'shape': leavePrecise(); S.shape = v; saveSettings(); tool = 'shape'; renderRail(); renderPanel(); break;
+    case 'sides': S.sides = +v; saveSettings(); renderPanel(); break;
     case 'penBtn': if (INK_TOOLS.includes(tool)) { const n = panel === 'tools' ? null : 'tools'; closePops('panel'); panel = n; renderRail(); renderPanel(); } else { if (tool === 'cutter') clearSel(); tool = lastPen; panel = null; renderRail(); renderPanel(); } break;
-    case 'quick': if (tool === v) { if (v === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); } break; } if (tool === 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
+    case 'quick': if (tool === 'shape') leavePrecise(); if (tool === v) { if (v === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); } break; } if (tool === 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
     case 'tool': if (INK_TOOLS.includes(v)) { lastPen = v; store.set('lastPen', v); } if (v === 'eraser' && tool === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break; } if (PENS[v].na) { toast(PENS[v].title + ' arrives in a later stage'); break; } if (tool === 'cutter' && v !== 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
     case 'colour': useColour(v); break;
     case 'pr': setPen(tool, { pr: !pen().pr }); break;
@@ -2024,7 +2041,7 @@ document.addEventListener('click', async e => {
     case 'selDel': { const nb = sel.blocks ? sel.blocks.size : 0; if (!sel.ids.size && !nb) break; commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice();
       sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); if (nb) P.blocks = blocks().filter(b => !sel.blocks.has(b.id)); sel = null;
       H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); F = []; dirty(); renderTL(); need(); renderRail(); if (nb) { renderAreas(); if (T) build3D(); } break; }
-    case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids;
+    case 'selDup': { commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), off = 24, ids = new Set(); for (const s of before) if (sel.ids.has(s.id)) { const n = Object.assign({}, s, { id: uid(), p: s.p.map(q => [q[0] + off, q[1] + off, q[2]]), g: s.g && mapGeo(s.g, q => [q[0] + off, q[1] + off]) }); sh.strokes.push(n); ids.add(n.id); } sel.ids = ids;
       const nb = sel.blocks ? sel.blocks.size : 0;
       if (nb) { const m = { a: 1, b: 0, c: 0, d: 1, e: off, f: off }, add = []; for (const b of bBefore) if (sel.blocks.has(b.id)) { const n = mapBlock(b, m); n.id = uid(); n.name = 'Block ' + (bBefore.length + add.length + 1); if (!ids.size) n.free = true; add.push(n); } P.blocks = bBefore.concat(add); sel.blocks = new Set(add.map(b => b.id)); }
       if (sel.pv) sel.pv = [sel.pv[0] + off, sel.pv[1] + off];
@@ -4294,6 +4311,204 @@ addEventListener('keydown', e => {
   e.preventDefault(); e.stopImmediatePropagation();
 }, true);
 
+/* ---------- Precise drawing ----------
+   Two ways of drawing, switched at the top of the rail. Sketch: the pens, freehand. Precise: exact lines, rectangles,
+   circles, arcs, polylines and polygons. A precise shape keeps its exact geometry (g) beside the points it is drawn
+   with (p), so later tools (offset, fillet, dimensions) can work on it; freehand strokes never get those tools.
+   Precise shapes snap to the ends, midpoints, corners and centres of other lines, keep square, and snap to the grid.
+   While drawing, a size label follows the Pencil; afterwards, tap the size to type it on the number pad. */
+const SHAPES = [['line', 'Line'], ['poly', 'Polyline'], ['rect', 'Rectangle'], ['circle', 'Circle'], ['arc', 'Arc'], ['polygon', 'Polygon']];
+if (!SHAPES.some(s => s[0] === S.shape)) S.shape = 'rect';
+if (!(S.sides >= 3 && S.sides <= 24)) S.sides = 6;
+const precise = () => tool === 'shape';
+let draft = null;        // a polyline or arc being drawn over several strokes of the Pencil
+let lastShape = null;    // { sheet, id } the shape just drawn: its size can be typed
+function shapeIcon(k, w = 30, h = 20) {
+  const st = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  const d = { line: `<path d="M4 16L26 4" ${st}/>`, poly: `<path d="M3 16L10 5L18 13L27 4" ${st}/>`, rect: `<rect x="4" y="4" width="22" height="12" rx="0.5" ${st}/>`,
+    circle: `<circle cx="15" cy="10" r="7.5" ${st}/>`, arc: `<path d="M4 15A12 12 0 0 1 26 15" ${st}/>`,
+    polygon: `<path d="M15 2.5L22 6.5V13.5L15 17.5L8 13.5V6.5Z" ${st}/>`, sketch: `<path d="M3 12C6 5 9 5 12 10S18 15 21 9S25 6 27 8" ${st}/>`,
+    precise: `<rect x="6" y="5" width="18" height="10" ${st}/><rect x="4.5" y="3.5" width="3" height="3" fill="currentColor"/><rect x="22.5" y="13.5" width="3" height="3" fill="currentColor"/>` }[k];
+  return `<svg width="${w}" height="${h}" viewBox="0 0 30 20" aria-hidden="true">${d}</svg>`;
+}
+// The points a precise shape is drawn with, from its exact geometry (world px).
+function geoPoints(g) {
+  if (g.type === 'line') return g.pts.slice();
+  if (g.type === 'poly') return g.closed ? g.pts.concat([g.pts[0]]) : g.pts.slice();
+  if (g.type === 'rect') { const [a, b] = g.pts; return [a, [b[0], a[1]], b, [a[0], b[1]], a]; }
+  if (g.type === 'circle') { const n = 96; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n * Math.PI * 2; return [g.c[0] + Math.cos(t) * g.r, g.c[1] + Math.sin(t) * g.r]; }); }
+  if (g.type === 'polygon') return Array.from({ length: g.n + 1 }, (_, i) => { const t = g.a0 + i / g.n * Math.PI * 2; return [g.c[0] + Math.cos(t) * g.r, g.c[1] + Math.sin(t) * g.r]; });
+  if (g.type === 'arc') { const a = arcOf(g); if (!a) return [g.pts[0], g.pts[1]]; const n = Math.max(8, Math.ceil(Math.abs(a.sweep) / (Math.PI / 48))); return Array.from({ length: n + 1 }, (_, i) => { const t = a.a0 + a.sweep * i / n; return [a.c[0] + Math.cos(t) * a.r, a.c[1] + Math.sin(t) * a.r]; }); }
+  return [];
+}
+// The circle through an arc's start, end and the point it passes through: centre, radius, start angle and sweep.
+function arcOf(g) {
+  const [a, b] = g.pts, m = g.m, d = 2 * (a[0] * (b[1] - m[1]) + b[0] * (m[1] - a[1]) + m[0] * (a[1] - b[1])); if (Math.abs(d) < 1e-9) return null;
+  const sq = q => q[0] * q[0] + q[1] * q[1], ux = (sq(a) * (b[1] - m[1]) + sq(b) * (m[1] - a[1]) + sq(m) * (a[1] - b[1])) / d, uy = (sq(a) * (m[0] - b[0]) + sq(b) * (a[0] - m[0]) + sq(m) * (b[0] - a[0])) / d;
+  const c = [ux, uy], r = Math.hypot(a[0] - ux, a[1] - uy), A = Math.atan2(a[1] - uy, a[0] - ux), B = Math.atan2(b[1] - uy, b[0] - ux), M = Math.atan2(m[1] - uy, m[0] - ux);
+  const norm = t => ((t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI), ccw = norm(M - A) < norm(B - A);
+  return { c, r, a0: A, sweep: ccw ? norm(B - A) : -norm(A - B) };
+}
+// Points a precise shape offers to snap to, with what they are.
+function geoSnaps(g) {
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], out = [];
+  const edges = q => { for (let i = 0; i + 1 < q.length; i++) { out.push([q[i], 'end']); out.push([mid(q[i], q[i + 1]), 'mid']); } out.push([q[q.length - 1], 'end']); };
+  if (g.type === 'circle') { out.push([g.c, 'centre']); [0, 1, 2, 3].forEach(k => out.push([[g.c[0] + Math.cos(k * Math.PI / 2) * g.r, g.c[1] + Math.sin(k * Math.PI / 2) * g.r], 'quadrant'])); }
+  else if (g.type === 'arc') { out.push([g.pts[0], 'end'], [g.pts[1], 'end'], [g.m, 'mid']); const a = arcOf(g); if (a) out.push([a.c, 'centre']); }
+  else { edges(geoPoints(g)); if (g.type === 'polygon') out.push([g.c, 'centre']); if (g.type === 'rect') out.push([mid(g.pts[0], g.pts[1]), 'centre']); }
+  return out;
+}
+// Snap a point: to another shape's ends, midpoints and centres; else, from a previous point, to square and 15° steps;
+// else to the grid when it is on. Returns the point and what it snapped to.
+function preciseSnap(w, from, opt) {
+  const tol = 14 / V.z; let best = null, bd = tol;
+  const sh = activeSheet(), cands = [];
+  for (const s of sh.strokes) {
+    if (s.g) { const b = geom(s).bbox; if (w[0] < b[0] - tol || w[0] > b[2] + tol || w[1] < b[1] - tol || w[1] > b[3] + tol) { if (s.g.type !== 'circle' && s.g.type !== 'arc') continue; } geoSnaps(s.g).forEach(c => cands.push(c)); }
+    else if (s.k === 'line' && s.p.length > 1) { cands.push([s.p[0], 'end'], [s.p[s.p.length - 1], 'end']); }
+  }
+  if (draft && draft.pts) draft.pts.forEach((q, i) => cands.push([q, i === 0 ? 'start' : 'end']));
+  for (const [q, k] of cands) { const d = D(q[0] - w[0], q[1] - w[1]); if (d < bd && !(opt && opt.skip && D(q[0] - opt.skip[0], q[1] - opt.skip[1]) < 1e-6)) { bd = d; best = { p: [q[0], q[1]], k }; } }
+  if (best) return best;
+  if (from && !(opt && opt.free)) {
+    const dx = w[0] - from[0], dy = w[1] - from[1], len = D(dx, dy), ang = Math.atan2(dy, dx), st = Math.PI / 12, k = Math.round(ang / st), near = k * st, sq = k % 6 === 0;
+    if (len > 0 && Math.abs(ang - near) < (sq ? 6 : 3) * Math.PI / 180) {
+      let L = len; if (snapsToGrid() && gridStep()) { const g = gridStep(); if (sq) L = Math.abs(Math.round(len / g) * g - len) * V.z < 8 ? Math.round(len / g) * g : len; }
+      return { p: [from[0] + Math.cos(near) * L, from[1] + Math.sin(near) * L], k: sq ? 'square' : (k * 15 % 360 + 360) % 360 + '°' };
+    }
+  }
+  if (snapsToGrid() && gridStep()) { const q = [nearGrid(w[0]), nearGrid(w[1])]; if (q[0] !== w[0] || q[1] !== w[1]) return { p: q, k: 'grid' }; }
+  return { p: w, k: null };
+}
+// The size of a shape, as shown and as typed.
+function shapeSize(g) {
+  const m = v => (v / PXM).toFixed(2).replace(/\.?0+$/, '') + ' m', mm = v => (v / PXM).toFixed(1);
+  if (g.type === 'line') return 'L ' + m(D(g.pts[1][0] - g.pts[0][0], g.pts[1][1] - g.pts[0][1]));
+  if (g.type === 'rect') return mm(Math.abs(g.pts[1][0] - g.pts[0][0])) + ' × ' + mm(Math.abs(g.pts[1][1] - g.pts[0][1])) + ' m';
+  if (g.type === 'circle') return 'R ' + m(g.r);
+  if (g.type === 'polygon') return g.n + ' sides · R ' + m(g.r);
+  if (g.type === 'arc') { const a = arcOf(g); return a ? 'R ' + m(a.r) : 'L ' + m(D(g.pts[1][0] - g.pts[0][0], g.pts[1][1] - g.pts[0][1])); }
+  if (g.type === 'poly') { const q = g.pts, n = q.length; return n > 1 ? 'L ' + m(D(q[n - 1][0] - q[n - 2][0], q[n - 1][1] - q[n - 2][1])) : ''; }
+  return '';
+}
+// A shape moved or turned: its points mapped; a rectangle that no longer lines up with the grid becomes a closed polyline.
+function mapGeo(g, f) {
+  const P2 = q => { const r = f([q[0], q[1]]); return [r[0], r[1]]; };
+  if (g.type === 'rect') { const q = geoPoints(g).slice(0, 4).map(P2); const ok = Math.abs(q[0][1] - q[1][1]) < 1e-6 && Math.abs(q[1][0] - q[2][0]) < 1e-6; return ok ? { type: 'rect', pts: [q[0], q[2]] } : { type: 'poly', pts: q, closed: true }; }
+  if (g.type === 'circle') return Object.assign({}, g, { c: P2(g.c) });
+  if (g.type === 'polygon') { const c = P2(g.c), v = P2([g.c[0] + Math.cos(g.a0) * g.r, g.c[1] + Math.sin(g.a0) * g.r]); return Object.assign({}, g, { c, a0: Math.atan2(v[1] - c[1], v[0] - c[0]) }); }
+  if (g.type === 'arc') return Object.assign({}, g, { pts: g.pts.map(P2), m: P2(g.m) });
+  return Object.assign({}, g, { pts: g.pts.map(P2) });
+}
+function preciseStroke(g, id) {
+  const p = pen('shape');
+  return { id: id || uid(), t: 'fineliner', c: p.c, w: p.s * 2.835, o: p.o, pr: false, k: 'line', crisp: true, fit: true, g, p: geoPoints(g).map(q => [q[0], q[1], 0.55]) };
+}
+// The shape the Pencil is drawing now, from where it went down (a) to where it is (b).
+function shapeFrom(type, a, b) {
+  if (type === 'line') return { type, pts: [a, b] };
+  if (type === 'rect') return { type, pts: [a, b] };
+  if (type === 'circle') return { type, c: a, r: D(b[0] - a[0], b[1] - a[1]) };
+  if (type === 'polygon') return { type, c: a, r: D(b[0] - a[0], b[1] - a[1]), n: S.sides, a0: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+  return null;
+}
+function shapeDown(e, w) {
+  const t = S.shape;
+  if (t === 'arc' && draft && draft.type === 'arc' && draft.b) { const sn = preciseSnap(w, null); live = { kind: 'shape', g: { type: 'arc', pts: [draft.a, draft.b], m: sn.p }, snap: sn, at: [e.clientX, e.clientY] }; need('live'); return; }
+  if (t === 'poly') {
+    if (!draft || draft.type !== 'poly') draft = { type: 'poly', pts: [preciseSnap(w, null).p] };
+    const from = draft.pts[draft.pts.length - 1], sn = preciseSnap(w, from);
+    live = { kind: 'shape', g: { type: 'poly', pts: draft.pts.concat([sn.p]) }, snap: sn, at: [e.clientX, e.clientY] }; renderShapeBar(); need('live'); return;
+  }
+  const sn = preciseSnap(w, null);
+  penDown.a = sn.p; live = { kind: 'shape', g: null, snap: sn, at: [e.clientX, e.clientY] }; need('live');
+}
+function shapeMove(e) {
+  const w = toWorld(e.clientX, e.clientY), t = S.shape; live.at = [e.clientX, e.clientY];
+  if (live.g && live.g.type === 'arc' && draft && draft.b) { const sn = preciseSnap(w, null); live.snap = sn; live.g = { type: 'arc', pts: [draft.a, draft.b], m: sn.p }; need('live'); return; }
+  if (t === 'poly') { const from = draft.pts[draft.pts.length - 1], sn = preciseSnap(w, from); live.snap = sn; live.g = { type: 'poly', pts: draft.pts.concat([sn.p]) }; need('live'); return; }
+  const a = penDown.a, sn = preciseSnap(w, t === 'line' || t === 'arc' ? a : null, { skip: a }); let b = sn.p;
+  if (t === 'rect' && !sn.k) {   // a square when it is nearly one
+    const dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.abs(Math.abs(dx) - Math.abs(dy)) < Math.max(Math.abs(dx), Math.abs(dy)) * 0.03) { const s = Math.max(Math.abs(dx), Math.abs(dy)); b = [a[0] + Math.sign(dx || 1) * s, a[1] + Math.sign(dy || 1) * s]; sn.k = 'square'; }
+  }
+  live.snap = sn; live.g = t === 'arc' ? { type: 'line', pts: [a, b] } : shapeFrom(t, a, b); need('live');
+}
+function shapeUp() {
+  const t = S.shape, g = live && live.g; live = null;
+  if (t === 'poly') {
+    const q = g ? g.pts : draft.pts, last = q[q.length - 1], prev = draft.pts[draft.pts.length - 1], tol = 14 / V.z;
+    if (draft.pts.length >= 3 && D(last[0] - draft.pts[0][0], last[1] - draft.pts[0][1]) < 1e-6) { commitShape({ type: 'poly', pts: draft.pts, closed: true }); draft = null; renderShapeBar(); return; }
+    if (D(last[0] - prev[0], last[1] - prev[1]) < tol) { if (draft.pts.length >= 2 && draft.tapped) { finishPoly(); return; } draft.tapped = true; need('live'); return; }
+    draft.tapped = false; draft.pts.push(last); renderShapeBar(); need('live'); return;
+  }
+  if (t === 'arc' && draft && draft.b) { if (g) commitShape(g); draft = null; return; }
+  if (!g) { need('live'); return; }
+  const big = q => D(q[0], q[1]) * V.z > 6;
+  if (t === 'arc') { const [a, b] = g.pts; if (!big([b[0] - a[0], b[1] - a[1]])) return; draft = { type: 'arc', a, b }; toast('Now show where the arc passes'); need('live'); return; }
+  if (g.type === 'line' && !big([g.pts[1][0] - g.pts[0][0], g.pts[1][1] - g.pts[0][1]])) return;
+  if (g.type === 'rect' && (Math.abs(g.pts[1][0] - g.pts[0][0]) * V.z < 6 || Math.abs(g.pts[1][1] - g.pts[0][1]) * V.z < 6)) return;
+  if ((g.type === 'circle' || g.type === 'polygon') && g.r * V.z < 6) return;
+  commitShape(g);
+}
+function finishPoly() { if (draft && draft.type === 'poly' && draft.pts.length >= 2) commitShape({ type: 'poly', pts: draft.pts, closed: false }); draft = null; renderShapeBar(); need('live'); }
+function commitShape(g) {
+  const sh = activeSheet(), before = sh.strokes.slice(), s = preciseStroke(g);
+  sh.strokes = sh.strokes.concat([s]); record(sh, before); lastShape = { sheet: sh.id, id: s.id }; need();
+}
+// The drawing in progress, its snap mark and its size, on the live layer.
+function drawShapeLive(lx, DPR, V) {
+  const ink = dark ? '#ECEAE5' : '#1D1D1F', OR = '#F26B1D', sc = q => [q[0] * V.z + V.x, q[1] * V.z + V.y];
+  lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
+  const path = (q, col, dash) => { if (q.length < 2) return; lx.strokeStyle = col; lx.lineWidth = 1.6; lx.setLineDash(dash || []); lx.beginPath(); q.forEach((p, i) => { const s = sc(p); i ? lx.lineTo(s[0], s[1]) : lx.moveTo(s[0], s[1]); }); lx.stroke(); lx.setLineDash([]); };
+  if (draft && draft.type === 'poly' && (!live || live.kind !== 'shape')) { path(draft.pts, OR); draft.pts.forEach(q => { const s = sc(q); lx.fillStyle = OR; lx.fillRect(s[0] - 3, s[1] - 3, 6, 6); }); }
+  if (draft && draft.type === 'arc' && (!live || live.kind !== 'shape')) path([draft.a, draft.b], OR, [5, 5]);
+  if (!live || live.kind !== 'shape') return;
+  const g = live.g; if (g) path(geoPoints(g), OR);
+  if (g && g.type === 'circle') { const s = sc(g.c); lx.fillStyle = OR; lx.fillRect(s[0] - 3, s[1] - 3, 6, 6); }
+  const sn = live.snap; if (sn && sn.k && !/°$/.test(sn.k) && sn.k !== 'square') { const s = sc(sn.p); lx.strokeStyle = OR; lx.lineWidth = 2; lx.strokeRect(s[0] - 6, s[1] - 6, 12, 12); }
+  const txt = g ? shapeSize(g) + (sn && sn.k ? '  ·  ' + sn.k : '') : (sn && sn.k ? sn.k : ''); if (!txt || !live.at) return;
+  lx.font = '600 12px Inter, -apple-system, sans-serif'; const tw = lx.measureText(txt).width, x = live.at[0] + 18, y = live.at[1] - 40;
+  lx.fillStyle = ink; lx.beginPath(); lx.roundRect(x, y, tw + 16, 24, 8); lx.fill(); lx.fillStyle = dark ? '#1C1C1E' : '#FFFFFF'; lx.fillText(txt, x + 8, y + 16);
+}
+// The size chip on the shape just drawn: tap it to type the size. It also finishes a polyline in progress.
+function placeShapeChip() {
+  let el = $('#shapeChip'); const s = lastShape && P && P.sheets.find(x => x.id === lastShape.sheet)?.strokes.find(x => x.id === lastShape.id);
+  const show = precise() && !v3d && s && s.g && !(live && live.kind === 'shape') && !draft && ['line', 'rect', 'circle', 'polygon'].includes(s.g.type);
+  if (!el) { if (!show) return; el = document.createElement('button'); el.id = 'shapeChip'; el.className = 'shapeChip'; el.addEventListener('click', e => { e.stopPropagation(); typeShape(); }); document.body.appendChild(el); }
+  if (!show) { el.style.display = 'none'; return; }
+  const q = geoPoints(s.g), xs = q.map(p => p[0] * V.z + V.x), ys = q.map(p => p[1] * V.z + V.y);
+  el.textContent = shapeSize(s.g); el.style.display = 'block';
+  el.style.left = clamp((Math.min(...xs) + Math.max(...xs)) / 2 - el.offsetWidth / 2, 80, innerWidth - el.offsetWidth - 80) + 'px';
+  el.style.top = clamp(Math.max(...ys) + 12, 80, innerHeight - 120) + 'px';
+}
+// Typing a size: the shape keeps its first corner (a line its start and direction; a circle or polygon its centre).
+function typeShape() {
+  const sh = lastShape && P.sheets.find(x => x.id === lastShape.sheet), s = sh && sh.strokes.find(x => x.id === lastShape.id); if (!s || !s.g) return;
+  const g = s.g, ask = (title, v, apply) => {
+    let inp = $('#shIn'); if (!inp) { inp = document.createElement('input'); inp.type = 'number'; inp.id = 'shIn'; inp.className = 'xfIn'; document.body.appendChild(inp); }
+    const fresh = inp.cloneNode(); inp.replaceWith(fresh); inp = fresh;
+    inp.value = (v / PXM).toFixed(2).replace(/\.?0+$/, ''); inp.step = '0.01'; inp.dataset.title = title; inp.setAttribute('aria-label', title + ', in metres'); inp.setAttribute('inputmode', 'decimal');
+    const r = $('#shapeChip').getBoundingClientRect(); Object.assign(inp.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    inp.addEventListener('change', () => { const x = parseFloat(inp.value); if (isFinite(x) && x > 0) apply(x * PXM); });
+    npPrep(inp); npOpen(inp);
+  };
+  const edit = ng => { const before = sh.strokes.slice(); sh.strokes = sh.strokes.map(x => x.id === s.id ? preciseStroke(ng, s.id) : x); record(sh, before); need(); placeShapeChip(); };
+  if (g.type === 'line') { const [a, b] = g.pts, L = D(b[0] - a[0], b[1] - a[1]); ask('Length', L, v => edit({ type: 'line', pts: [a, [a[0] + (b[0] - a[0]) / L * v, a[1] + (b[1] - a[1]) / L * v]] })); }
+  if (g.type === 'rect') { const [a, b] = g.pts, sx = Math.sign(b[0] - a[0]) || 1, sy = Math.sign(b[1] - a[1]) || 1;
+    ask('Width', Math.abs(b[0] - a[0]), v => { edit({ type: 'rect', pts: [a, [a[0] + sx * v, b[1]]] }); setTimeout(() => { const s2 = sh.strokes.find(x => x.id === s.id); ask('Height', Math.abs(s2.g.pts[1][1] - a[1]), h => edit({ type: 'rect', pts: [a, [s2.g.pts[1][0], a[1] + sy * h]] })); }, 60); }); }
+  if (g.type === 'circle') ask('Radius', g.r, v => edit(Object.assign({}, g, { r: v })));
+  if (g.type === 'polygon') ask('Radius', g.r, v => edit(Object.assign({}, g, { r: v })));
+}
+// While a polyline is being drawn: Finish and Close, beside it.
+function renderShapeBar() {
+  let el = $('#shapeBar'); const on = precise() && draft && draft.type === 'poly' && draft.pts.length >= 2;
+  if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'shapeBar'; el.className = 'panel shapeBar'; document.body.appendChild(el);
+    el.addEventListener('click', e => { const b = e.target.closest('[data-sb]'); if (!b) return; e.stopPropagation(); if (b.dataset.sb === 'finish') finishPoly(); else if (b.dataset.sb === 'close') { if (draft.pts.length >= 3) { commitShape({ type: 'poly', pts: draft.pts, closed: true }); draft = null; renderShapeBar(); } } else { draft = null; renderShapeBar(); need('live'); } }); }
+  el.style.display = on ? 'flex' : 'none'; if (!on) return;
+  el.innerHTML = `<span class="sub" style="padding:0 6px">${draft.pts.length} points</span><button class="pill" data-sb="close"${draft.pts.length < 3 ? ' disabled' : ''}>Close</button><button class="pill dark" data-sb="finish">Finish</button><button class="pill" data-sb="cancel" aria-label="Cancel">✕</button>`;
+}
+// Leaving precise drawing finishes a polyline in progress.
+function leavePrecise() { if (draft && draft.type === 'poly') finishPoly(); draft = null; renderShapeBar(); placeShapeChip(); }
 /* ---------- Start ---------- */
 (async function start() {
   resize(); applyTheme(); placeGuides();
