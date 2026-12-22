@@ -9,10 +9,10 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.environ.get('SITE')
 HOOK = """window.__st = () => ({ blocks: blocks().map(b => ({ id: b.id, c: b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length / PXM, t[1] + q[1] / b.pts.length / PXM], [0, 0]), a: polyAreaM2(b.pts), e0: [(b.pts[1][0] - b.pts[0][0]) / PXM, (b.pts[1][1] - b.pts[0][1]) / PXM], free: !!b.free, src: b.src })),
   sel: sel && { n: sel.ids.size, nb: sel.blocks ? sel.blocks.size : 0, xf: !!sel.xf }, h: H.length, strokes: activeSheet().strokes.map(s => s.p.reduce((t, q) => [t[0] + q[0] / s.p.length / PXM, t[1] + q[1] / s.p.length / PXM], [0, 0])) });
 window.__handle = () => { if (!v3d) { const d = planDial(); if (!d) return null; const R = PDIAL_PX, at = (a, f) => [d.s[0] + Math.cos(d.r + a) * R * f, d.s[1] + Math.sin(d.r + a) * R * f];
-    return { centre: d.s, a0: at(0, .6), a3: at(Math.PI / 2, .6), a2: at(Math.PI, .6), a1: at(-Math.PI / 2, .6), ring: at(Math.PI, 1), ringR: R, dir: { a0: dialDir('a0'), a1: dialDir('a1'), a2: dialDir('a2'), a3: dialDir('a3') }, rect: dialRect() }; }
+    return { centre: d.s, a0: at(0, .6), a3: at(Math.PI / 2, .6), a2: at(Math.PI, .6), a1: at(-Math.PI / 2, .6), X: at(0, 1.56), ring: at(Math.PI, 1), ringR: R, dir: { a0: dialDir('a0'), a1: dialDir('a1'), a2: dialDir('a2'), a3: dialDir('a3') }, rect: dialRect() }; }
   const g = T.gXf; if (!g || !g.visible) return null; g.updateMatrixWorld(true); const out = {};
   const P2 = v => { const q = project3(g.localToWorld(v)); return [q[0], q[1]]; }, V = (x, z) => new T.THREE.Vector3(x, 0.005, z);
-  out.centre = P2(V(0, 0)); out.a0 = P2(V(0.6, 0)); out.a2 = P2(V(-0.6, 0)); out.a1 = P2(V(0, -0.6)); out.a3 = P2(V(0, 0.6)); out.ring = P2(V(-1, 0)); out.ringR = Math.hypot(out.ring[0] - out.centre[0], out.ring[1] - out.centre[1]);
+  out.centre = P2(V(0, 0)); out.a0 = P2(V(0.6, 0)); out.a2 = P2(V(-0.6, 0)); out.a1 = P2(V(0, -0.6)); out.a3 = P2(V(0, 0.6)); out.X = P2(V(1.56, 0)); out.ring = P2(V(-1, 0)); out.ringR = Math.hypot(out.ring[0] - out.centre[0], out.ring[1] - out.centre[1]);
   out.dir = { a0: dialDir('a0'), a1: dialDir('a1'), a2: dialDir('a2'), a3: dialDir('a3') }; const r = g.scale.x, k = project3(g.position.clone()), e = project3(g.position.clone().add(new T.THREE.Vector3(r, 0, 0)));
   out.rect = { x0: k[0] - 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]), x1: k[0] + 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]), y0: k[1] - 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]), y1: k[1] + 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]) }; return out; };
 window.__blockRect = () => { const b = blocks()[0], base = baseOf(b), all = []; b.pts.forEach(q => { all.push(project3(toV(T.THREE, q[0], q[1], base))); all.push(project3(toV(T.THREE, q[0], q[1], base + b.h))); }); return { x0: Math.min(...all.map(p => p[0])), y0: Math.min(...all.map(p => p[1])), x1: Math.max(...all.map(p => p[0])), y1: Math.max(...all.map(p => p[1])) }; };
@@ -113,7 +113,11 @@ async def main():
             pts = [(cc[0] + R * math.cos(ang0 + k * 0.07), cc[1] + R * math.sin(ang0 + k * 0.07)) for k in range(0, 14)]
             await m.move(*pts[0]); await m.down()
             for q in pts[1:]: await m.move(*q); await asyncio.sleep(0.01)
+            hm = await pg.evaluate("__handle()")
+            check('while turning, the dial stays where it is', math.hypot(hm['centre'][0] - cc[0], hm['centre'][1] - cc[1]) < 1.5, (hm['centre'], cc))
             await m.up(); await pg.wait_for_timeout(500)
+            hm = await pg.evaluate("__handle()")
+            check('after turning, the dial is still where it was', math.hypot(hm['centre'][0] - cc[0], hm['centre'][1] - cc[1]) < 1.5, (hm['centre'], cc))
             b3 = (await pg.evaluate("__st()"))['blocks'][0]; e1 = b3['e0']; turned = math.degrees(math.atan2(e1[1], e1[0]) - math.atan2(e0[1], e0[0]))
             check('the ring turns it', abs(turned) > 5, turned)
             check('turning keeps its centre and area', math.hypot(b3['c'][0] - b2['c'][0], b3['c'][1] - b2['c'][1]) < 0.05 and abs(b3['a'] - A) < 1e-6, (b3['c'], b2['c']))
@@ -131,6 +135,12 @@ async def main():
             h = await pg.evaluate("__handle()"); await m.click(*h['ring']); await pg.wait_for_timeout(300)
             check('tapping the ring opens the pad for turning', 'Turn' in await pg.inner_text('#npT'))
             await pg.keyboard.type(str(round(-turned))); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
+            hm = await pg.evaluate("__handle()")
+            check('a typed turn leaves the dial where it is', math.hypot(hm['centre'][0] - h['centre'][0], hm['centre'][1] - h['centre'][1]) < 1.5, (hm['centre'], h['centre']))
+            await m.click(*hm['X']); await pg.wait_for_timeout(300)
+            check('tapping the X opens the pad for that way', await pg.is_visible('#numpad') and 'Move' in await pg.inner_text('#npT'))
+            await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+            if await pg.is_visible('#numpad'): await m.click(20, 600); await pg.wait_for_timeout(300)
             e2 = (await pg.evaluate("__st()"))['blocks'][0]['e0']
             check('typing a turn turns it back square', abs(math.degrees(math.atan2(e2[1], e2[0]) - math.atan2(e0[1], e0[0]))) < 1.01, e2)
             # Copy
