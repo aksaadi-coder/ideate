@@ -399,7 +399,7 @@ const store = {
 };
 const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Tone', 'Washes and fills', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', 'Arrive with the dimension tool', 'na'], ['text', 'Text', 'Arrives with the text tool', 'na']];
 const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text' };
-const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, straight: false, gridSnap: true }, store.get('settings', {}));
+const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
 // What the knife's loop keeps. Every new loop starts with everything; the selection bar narrows it.
 const ALL_KINDS = ['lines', 'pencil', 'marker', 'tone', 'shapes'];
@@ -615,13 +615,6 @@ function drawLiveTo(lx, DPR, V, W, Hh) {
     const s = live.stroke;
     const show = live.pred && live.pred.length ? Object.assign({}, s, { p: s.p.concat(live.pred) }) : s;
     drawStroke(lx, show, 1); geomCache.delete(show); geomCache.delete(s);
-  }
-  if (live && live.kind === 'ink' && penDown && penDown.straight && live.len > 0.5) {
-    const p = live.stroke.p, a = p[0], b = p[p.length - 1], m = [(a[0] + b[0]) / 2 * V.z + V.x, (a[1] + b[1]) / 2 * V.z + V.y];
-    lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1;
-    const txt = metres(live.len); lx.font = '600 12px Inter, -apple-system, sans-serif'; const tw = lx.measureText(txt).width;
-    lx.fillStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.beginPath(); lx.roundRect ? lx.roundRect(m[0] - tw / 2 - 8, m[1] - 30, tw + 16, 22, 8) : lx.rect(m[0] - tw / 2 - 8, m[1] - 30, tw + 16, 22); lx.fill();
-    lx.fillStyle = dark ? '#1C1C1E' : '#FFFFFF'; lx.textAlign = 'center'; lx.fillText(txt, m[0], m[1] - 14); lx.textAlign = 'start';
   }
   if (live && live.kind === 'cut' && live.pts.length > 1) {
     lx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1066,18 +1059,10 @@ function startPen(e, touchDraw) {
   penDown.lock = guide ? edgeLock(sp) : null;
   const q = penDown.lock ? project(sp, penDown.lock) : sp, wq = toWorld(...q);
   live = { kind: 'ink', stroke: makeStroke(tool, [[wq[0], wq[1], pressOf(e)]]), pred: [] };
-  if (S.straight && !penDown.lock) {
-    const st = live.stroke, press = Math.max(pressOf(e), 0.55);
-    penDown.straight = true; penDown.snapped = true; penDown.press = press;
-    penDown.start = wq; // always exactly where the Pencil touched
-    penDown.w = st.pr ? widthAt(st, press) : st.w;
-    straightStroke(penDown, penDown.start);
-    need('live'); return;
-  }
   armHold();
   need('live');
 }
-/* Straight lines: start to lift, ends on the grid points if snapping is on, else angles snap to 15°. */
+/* The grid: its step on screen, and snapping to it. */
 function gridStep() {
   let step = P.grid.spacing * PXM; if (!(step > 0)) return 0;
   let g = 0; const min = P.grid.style === 'dots' ? 12 : 8; while (step * V.z < min && g++ < 20) step *= 5;
@@ -1087,28 +1072,6 @@ const snapsToGrid = () => S.gridSnap && P.grid.style !== 'none';
 function snapGrid(w) { const st = gridStep(); return st ? [Math.round(w[0] / st) * st, Math.round(w[1] / st) * st] : w; }
 // Snap one coordinate to the grid only when it is within a few points of a grid line, so the line stays under the Pencil.
 function nearGrid(v) { const st = gridStep(); if (!st) return v; const g = Math.round(v / st) * st; return Math.abs(g - v) * V.z < 6 ? g : v; }
-function straightEnd(a, w) {
-  // On the grid, lines run only along its directions: across or up and down, from grid point to grid point.
-  if (snapsToGrid()) return Math.abs(w[0] - a[0]) >= Math.abs(w[1] - a[1]) ? [nearGrid(w[0]), a[1]] : [a[0], nearGrid(w[1])];
-  const dx = w[0] - a[0], dy = w[1] - a[1], len = D(dx, dy), ang = Math.atan2(dy, dx), st = Math.PI / 12, near = Math.round(ang / st) * st;
-  return Math.abs(ang - near) < 5 * Math.PI / 180 ? [a[0] + Math.cos(near) * len, a[1] + Math.sin(near) * len] : w;
-}
-function straightStroke(pd, end) {
-  const press = pd.press;
-  let a = pd.start, b;
-  if (snapsToGrid() && gridStep()) {
-    // Snap to grid: the line lies on the nearest visible grid line, from grid point to grid point.
-    const st = gridStep(), sn = v => Math.round(v / st) * st, r = pd.start;
-    const dx = end[0] - r[0], dy = end[1] - r[1];
-    if (D(dx, dy) * V.z > 6) pd.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
-    const ax = pd.axis || 'x';
-    a = [sn(r[0]), sn(r[1])];
-    b = ax === 'x' ? [sn(end[0]), a[1]] : [a[0], sn(end[1])];
-  } else b = straightEnd(a, end);
-  const base = live.stroke;
-  live.stroke = Object.assign({}, base, { p: [[a[0], a[1], press], [b[0], b[1], press]], crisp: true, fit: true, k: 'line', pr: false, w: pd.w });
-  live.len = D(b[0] - a[0], b[1] - a[1]);
-}
 function armHold() {
   clearTimeout(holdTimer);
   if (!penDown || penDown.lock || penDown.snapped || !live || live.kind !== 'ink') return;
@@ -1138,7 +1101,6 @@ function movePen(e) {
   if (live.kind === 'shape') { shapeMove(e); return; }
   if (live.kind === 'erase') { for (const c of list) { const w = toWorld(c.clientX, c.clientY); live.at = w; eraseAt(w); } need(); return; }
   if (live.kind === 'cut') { for (const c of list) live.pts.push(toWorld(c.clientX, c.clientY)); need('live'); return; }
-  if (penDown.straight) { straightStroke(penDown, toWorld(e.clientX, e.clientY)); need('live'); return; }
   if (penDown.snapped) return;
   // Smoothing: the ink follows a steadied copy of the Pencil's path; more smoothing, steadier line.
   const sm = penDown.lock ? 0 : (pen(penDown.t).sm || 0), k = Math.max(0.06, 1 - 0.94 * Math.pow(sm, 0.6));
@@ -1171,14 +1133,10 @@ function endPen() {
   if (!pd.snapped && guide === 'protractor' && !pd.lock && pd.screen.length > 3) {
     const r = protRadial(pd.screen); if (r) applyFit(r, false);
   }
-  if (!pd.snapped && !pd.straight && pd.sm && pd.raw) {
+  if (!pd.snapped && pd.sm && pd.raw) {
     // Let the smoothed ink catch up to where the Pencil lifted.
     const arr = live.stroke.p, l = arr[arr.length - 1], r = pd.raw, d = D(r[0] - l[0], r[1] - l[1]);
     if (d > 0.3) { const n = Math.min(8, Math.ceil(d / 2)); let f = [l[0], l[1]]; for (let i = 1; i <= n; i++) { f = [f[0] + (r[0] - f[0]) * (i === n ? 1 : 0.5), f[1] + (r[1] - f[1]) * (i === n ? 1 : 0.5)]; arr.push([f[0], f[1], l[2]]); } }
-  }
-  if (pd.straight) {
-    if (!(live.len > 0.5)) { live = null; need(); return; }
-    live.stroke.p = densify(live.stroke.p, 4).map(q => [q[0], q[1], pd.press]);
   }
   const s = live.stroke; live = null;
   s.p = s.p.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]);
@@ -1655,7 +1613,7 @@ function renderGridPop() {
   <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl" style="font-weight:500">Spacing</span>
   <div class="seg">${presets.map(v => `<button data-act="gSp" data-v="${v}" class="${g.spacing === v ? 'on' : ''}">${v} m</button>`).join('')}</div>
   <label class="row sub" style="font-size:13px">Or type a spacing<span style="display:flex;align-items:center;gap:6px"><input class="num" id="gSpIn" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="${g.spacing}" aria-label="Grid spacing in metres"><span style="color:var(--ink)">m</span></span></label></div>
-  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap straight lines to the grid</span><span class="sub">With Straight on, lines lie on the grid lines, point to point</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap straight lines to the grid"></button></div>
+  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap precise shapes to the grid</span><span class="sub">Corners, ends and centres land on grid points when close to one</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap precise shapes to the grid"></button></div>
   <label style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Opacity</span><span class="sub" id="gOpV">${Math.round(g.opacity * 100)}%</span></span>
   <input type="range" id="gOp" min="10" max="100" step="5" value="${Math.round(g.opacity * 100)}" aria-label="Grid opacity"></label>`;
   $('#gSpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v <= 50) { P.grid.spacing = Math.round(v * 100) / 100; dirty(); need(); renderGridPop(); } });
@@ -1709,7 +1667,7 @@ function renderRail() {
   ${tool === 'cutter' && !editing ? '' : `<button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="Line size ${p.s} millimetres"><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(p.s)}</span></button>`}
   ${def.colour ? `<button class="rb${panel === 'opacity' ? ' on' : ''}" data-act="panel" data-v="opacity" aria-label="Opacity ${Math.round(p.o * 100)} percent"><span style="width:32px;height:32px;border-radius:16px;background:var(--sub);opacity:${Math.max(0.12, p.o)}"></span><span>${Math.round(p.o * 100)}%</span></button>` : ''}
   <div class="div"></div>
-  ${['fineliner', 'pencil', 'marker', 'tone'].includes(tool) && !editing ? `<button class="gb${S.straight ? ' on' : ''}" data-act="straight" aria-pressed="${S.straight}" aria-label="Straight lines ${S.straight ? 'on' : 'off'}" style="flex-direction:column;height:52px;gap:2px"><svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true"><path d="M4 14L26 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4" cy="14" r="2.6" fill="currentColor"/><circle cx="26" cy="4" r="2.6" fill="currentColor"/></svg><span style="font-size:10.5px;font-weight:600;color:${S.straight ? 'var(--ink)' : 'var(--sub)'}">Straight</span></button>` : ''}
+  
   <button class="gb${panel === 'guides' || guide ? ' on' : ''}" data-act="panel" data-v="guides" aria-label="Ruler, protractor and set square">${glyph('guides', 46, 23)}</button>`;
 }
 const fmtSize = s => s < 1 ? s.toFixed(2).replace(/0$/, '') : (Math.round(s * 10) / 10).toString();
@@ -1899,7 +1857,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.0 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.1 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2015,7 +1973,6 @@ document.addEventListener('click', async e => {
     case 'ssFlip': G.setsquare.flip = !G.setsquare.flip; renderGuides(); break;
     case 'gStyle': P.grid.style = v; dirty(); need(); renderGridPop(); break;
     case 'gSp': P.grid.spacing = +v; dirty(); need(); renderGridPop(); break;
-    case 'straight': S.straight = !S.straight; saveSettings(); renderRail(); toast(S.straight ? (snapsToGrid() ? 'Straight lines along the grid' : 'Straight lines, angles snap to 15°') : 'Freehand'); break;
     case 'gridSnap': S.gridSnap = !S.gridSnap; saveSettings(); renderGridPop(); break;
     case 'exView': closePops(); exportPNG(false); break;
     case 'exAll': closePops(); exportPNG(true); break;
