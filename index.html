@@ -1873,7 +1873,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.5 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.6 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2297,7 +2297,7 @@ function build3D() {
     }
     if (showFloors && sol) {
       // Floor lines follow the carved shape: a slice through the solid at each floor.
-      for (const lv of levelsOf(b, b.h)) { const cs = sol.slice(base + lv); for (const l of cs.toPolygons()) { const pts = l.map(q => new THREE.Vector3(q[0], base + lv, q[1])); gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: pc.floor, transparent: true, opacity: 0.55 }))); } cs.delete(); }
+      for (const lv of levelsOf(b, b.h)) { const cs = floorSlice(sol, base + lv); for (const l of cs.toPolygons()) { const pts = l.map(q => new THREE.Vector3(q[0], base + lv, q[1])); gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: pc.floor, transparent: true, opacity: 0.55 }))); } cs.delete(); }
     } else if (showFloors) {
       const n = floorsOf(b), cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
       for (const lv of levelsOf(b, b.h)) {
@@ -3193,6 +3193,12 @@ function solidTris(s, ctx) {
     }
   }
   return { m, np, vp, tv, nT, nrm, area, thin, drop, P3 };
+}
+/* Where a floor line runs: the walls that carry on through that level, taken a millimetre below and above it. A terrace
+   or soffit lying exactly at the level is left out, so two roofs meeting there show as one surface, not with a line
+   along where they join. */
+function floorSlice(sol, z) {
+  const lo = sol.slice(z - 1e-3), hi = sol.slice(z + 1e-3), cs = lo.intersect(hi); lo.delete(); hi.delete(); return cs;
 }
 function solidEdges(THREE, s, ctx) {
   const { tv, nT, nrm, area, thin, drop, P3 } = solidTris(s, ctx);

@@ -91,11 +91,18 @@ window.__suite = async function (only, foot) {
       const onTri = (q, [A, B, C, n]) => { if (Math.abs(V3.dot(n, V3.sub(q, A))) > 1e-4) return false; const e0 = V3.sub(B, A), e1 = V3.sub(C, A), e2 = V3.sub(q, A), d00 = V3.dot(e0, e0), d01 = V3.dot(e0, e1), d11 = V3.dot(e1, e1), d20 = V3.dot(e2, e0), d21 = V3.dot(e2, e1), den = d00 * d11 - d01 * d01; if (Math.abs(den) < 1e-18) return false; const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den; return v > -1e-6 && w > -1e-6 && v + w < 1 + 1e-6; };
       let seam = 0; for (let i = 0; i < ep.length; i += 6) { const p0 = [ep[i], ep[i + 2], ep[i + 1]], p1 = [ep[i + 3], ep[i + 5], ep[i + 4]]; if (Math.hypot(...V3.sub(p1, p0)) < 0.01) continue;
         const dd = V3.norm(V3.sub(p1, p0));
+        if (window.__edges) bad.push('L ' + p0.map(x => x.toFixed(3)) + '>' + p1.map(x => x.toFixed(3)));
         for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) { const q = V3.add(p0, V3.mul(V3.sub(p1, p0), f));
           // A seam if just to either side of the line, in the plane of a face it lies on, that same flat face goes on.
           const inFace = (x, n, A) => triP.some(tr => V3.dot(tr[3], n) > 0.9998 && Math.abs(V3.dot(n, V3.sub(tr[0], A))) < 1e-4 && onTri(x, tr));
           const hit = triP.find(tr => onTri(q, tr) && (() => { const w = V3.norm(V3.cross(tr[3], dd)); return inFace(V3.add(q, V3.mul(w, 1e-3)), tr[3], tr[0]) && inFace(V3.sub(q, V3.mul(w, 1e-3)), tr[3], tr[0]); })());
           if (hit) { seam++; if (window.__verbose) bad.push('seam at ' + q.map(x => x.toFixed(3))); break; } } }
+      // Floor lines: none may run across a flat roof, terrace or soffit lying at its level.
+      { const base = baseOf(b); for (const lv of levelsOf(b, b.h)) { const cs = (typeof floorSlice === "function" ? floorSlice : (sl, zz) => sl.slice(zz))(s, base + lv), z = base + lv;
+        for (const l of cs.toPolygons()) for (let i = 0; i < l.length; i++) { const a = [l[i][0], l[i][1], z], c = [l[(i + 1) % l.length][0], l[(i + 1) % l.length][1], z], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.01) continue;
+          const m = V3.mul(V3.add(a, c), 0.5), w = [-(c[1] - a[1]) / L * 1e-3, (c[0] - a[0]) / L * 1e-3, 0], flat = q => triP.some(tr => Math.abs(tr[3][2]) > 0.9999 && onTri(q, tr));
+          if (flat(V3.add(m, w)) && flat(V3.sub(m, w))) { seam++; if (window.__verbose) bad.push('floor line across a flat roof at ' + m.map(x => x.toFixed(2))); } }
+        cs.delete(); } }
       eg.dispose(); if (stray) bad.push(stray + ' stray lines'); if (seam && !window.__noseam) bad.push(seam + ' seams across flat faces'); }
     const g = s.genus(); if (g < 0) bad.push('genus ' + g); // a ring of rooms (genus 1 or more) is a real shape
     // Separate pieces
@@ -304,6 +311,23 @@ window.__suite = async function (only, foot) {
       makeBlock(f, 3, [[0, 0], [5.02, 0], [5.0, 7.31], [-0.01, 7.3]]); const g = Object.assign({}, f, { w: 5, dpt: 7.305 });
       const n = wallPoint(g, 'N', 2.5, 2 * FH + 2); tap(n.p, n.n); push(9.4);
       check('top floor of a hand-drawn block pulled out: no seam', measure(), { planes: 8 });
+    },
+    ak_file(f) {
+      // AK's own model, 22 Dec ("Concept study"): loaded as saved, it must be clean.
+      const pj = window.__akfile; if (!pj || cur !== 'square') return;
+      P.blocks = pj.blocks.map(b => Object.assign({}, b, { sheet: sheet().id })); H.length = 0; build3D();
+      check("AK's Concept study as saved", measure(), {});
+    },
+    terrace_join(f) {
+      // AK, 22 Dec (third picture): a terrace made of two roofs at the same level, the top of a pulled-out floor and the
+      // roof left where the floor above was pushed back. It must read as one flat terrace, with no line where they meet.
+      for (const [order, skew] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const ring = skew ? [[0, 0], [12.02, 0], [12.0, 8.01], [-0.01, 8.0]] : null; makeBlock(f, 3, ring); const g = skew ? Object.assign({}, f, { dpt: 8.005 }) : f;
+        const pull = () => { const w = wallPoint(g, 'N', 6, FH + 2); tap(w.p, w.n); push(5); };
+        const back = () => { const w = wallPoint(g, 'N', 6, 2 * FH + 2); tap(w.p, w.n); push(-3); };
+        if (order) { back(); pull(); } else { pull(); back(); }
+        check('terrace of two roofs, ' + (order ? 'pushed back first' : 'pulled out first') + (skew ? ', hand-drawn' : ''), measure(), { planes: 10 });
+      }
     },
     cantilever(f) {
       // The same pull on a block that was never trimmed.

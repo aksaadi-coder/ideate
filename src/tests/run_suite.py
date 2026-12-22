@@ -30,6 +30,8 @@ async def main():
             await pg.evaluate("ensureManifold()"); await pg.wait_for_timeout(1500)
             if os.environ.get('VERBOSE'): await pg.evaluate("window.__verbose = true")
             if os.environ.get('EDGES'): await pg.evaluate("window.__edges = true")
+            akf = os.environ.get('AKFILE') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'ak_concept_study_2026-12-22.json')
+            if os.path.exists(akf): await pg.evaluate(f"window.__akfile = {open(akf).read()}")
             if os.environ.get('NOSEAM'): await pg.evaluate("window.__noseam = true")
             if os.environ.get('FUZZ'): await pg.evaluate(f"window.__fuzzRuns = {int(os.environ['FUZZ'])}")
             if os.environ.get('REPLAY'): await pg.evaluate(f"window.__replay = {open(os.environ['REPLAY']).read()}")
