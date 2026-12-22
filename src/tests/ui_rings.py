@@ -20,6 +20,9 @@ window.__cap = id => { let A = 0, top = -1e9; const tris = []; T.gBlocks.travers
   for (let i = 0; i < a.length; i += 9) { const v = [0, 3, 6].map(k => new T.THREE.Vector3(a[i + k], a[i + k + 1], a[i + k + 2]).applyMatrix4(o.matrixWorld)); tris.push(v); v.forEach(p => top = Math.max(top, p.y)); } });
   for (const v of tris) if (v.every(p => Math.abs(p.y - top) < 1e-4)) { const n = new T.THREE.Vector3().subVectors(v[1], v[0]).cross(new T.THREE.Vector3().subVectors(v[2], v[0])); A += n.length() / 2; } return A; };
 window.__ids = () => blocks().map(b => b.id);
+window.__unmake = () => { P.blocks = []; faceSel = null; build3D(); };
+window.__mvol = id => { let v = 0; T.gBlocks.traverse(o => { if (!o.isMesh || o.userData.kind !== 'block' || o.userData.id !== id) return; o.updateMatrixWorld(true); const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, a = g.attributes.position.array;
+  for (let i = 0; i < a.length; i += 9) { const [p, q, r] = [0, 3, 6].map(k => new T.THREE.Vector3(a[i + k], a[i + k + 1], a[i + k + 2]).applyMatrix4(o.matrixWorld)); v += p.dot(new T.THREE.Vector3().crossVectors(q, r)) / 6; } }); return v; };
 window.__ops = () => { const b = blocks()[0]; return (b.ops || []).length; };
 """
 async def main():
@@ -47,6 +50,9 @@ async def main():
             await m.click(*q); await m.click(*q); await pg.wait_for_timeout(500)
             st = await pg.evaluate("__P()"); check('a double tap picks the whole circle', st['face'] and st['face']['holes'] == 0 and near(st['face']['a'], math.pi * 16, 0.1), st['face'])
             await pg.screenshot(path='/tmp/rg2.png')
+            await pg.evaluate("__make(0.4)"); await pg.wait_for_timeout(500); st = await pg.evaluate("__P()")
+            check('the whole circle pulls up solid (no hole)', len(st['blocks']) == 1 and st['blocks'][0]['holes'] == 0 and near(st['blocks'][0]['a'], math.pi * 16, 0.1), st['blocks'])
+            await pg.screenshot(path='/tmp/rg_whole.png'); await pg.evaluate("P.blocks = []; faceSel = null; build3D()") if False else await pg.evaluate("__unmake()")
             await pg.wait_for_timeout(600); await m.click(*q); await pg.wait_for_timeout(500)
             st = await pg.evaluate("__P()"); check('one tap again: back to the ring', st['face'] and st['face']['holes'] == 1, st['face'])
             await pg.evaluate("__make(0.4)"); await pg.wait_for_timeout(500)
@@ -62,7 +68,8 @@ async def main():
             await pg.screenshot(path='/tmp/rg3.png')
             st = await pg.evaluate("__P()")
             check('two blocks: the ring and the inner tower', len(st['blocks']) == 2 and st['blocks'][1]['holes'] == 0, st['blocks'])
-            cap = await pg.evaluate("__cap(__ids()[0])")
+            cap = await pg.evaluate("__cap(__ids()[0])"); vol = await pg.evaluate("__mvol(__ids()[0])")
+            check('the ring block is closed, its inside walls facing out: volume = ring area x 0.4 m', abs(vol - ring * 0.4) < ring * 0.4 * 0.005, (vol, ring * 0.4))
             check('the ring block is drawn with its hole: roof area = the ring', abs(cap - ring) < ring * 0.004, (cap, ring))
             # 2. In plan, the selection tool: a tap on the middle ring picks its two circles; a double tap the circle and all inside
             await pg.click('[data-act=plan]'); await pg.wait_for_timeout(1500)

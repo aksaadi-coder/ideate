@@ -1882,7 +1882,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.4 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.5 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2289,8 +2289,15 @@ function init3D() {
   frameAll(); document.body.classList.add('under');
 }
 const toV = (THREE, x, y, h) => new THREE.Vector3(x / PXM, h, y / PXM);
-function shapeOf(THREE, pts, holes) { const sh = new THREE.Shape(); pts.forEach((q, i) => i ? sh.lineTo(q[0] / PXM, -q[1] / PXM) : sh.moveTo(q[0] / PXM, -q[1] / PXM)); sh.closePath();
-  (holes || []).forEach(h => { const pa = new THREE.Path(); h.forEach((q, i) => i ? pa.lineTo(q[0] / PXM, -q[1] / PXM) : pa.moveTo(q[0] / PXM, -q[1] / PXM)); pa.closePath(); sh.holes.push(pa); }); return sh; }
+// Three.js only turns the holes round when the outline itself needed turning, so both are set here: the outline
+// anticlockwise, each hole clockwise. A hole wound the same way as its outline loses its walls.
+function shapeOf(THREE, pts, holes) {
+  const V2 = l => l.map(q => new THREE.Vector2(q[0] / PXM, -q[1] / PXM)), cw = THREE.ShapeUtils.isClockWise;
+  const o = V2(pts); if (cw(o)) o.reverse();
+  const sh = new THREE.Shape(o);
+  (holes || []).forEach(h => { const v = V2(h); if (!cw(v)) v.reverse(); sh.holes.push(new THREE.Path(v)); });
+  return sh;
+}
 function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.geometry && o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } }
 function build3D() {
   if (!T) return;
