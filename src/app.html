@@ -1212,19 +1212,21 @@ function eraseAt(w) {
 /* Cutter: loop selects, a line slices */
 function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
 function finishCut(pts) {
-  if (pts.length < 3) return;
+  if (!pts.length) return;
   const sh = activeSheet(), f = pts[0], l = pts[pts.length - 1];
   let len = 0; for (let i = 1; i < pts.length; i++) len += D(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  if (len < 12 / V.z) { tapSelect(f); return; }
+  if (pts.length < 3) return;
   const closed = D(f[0] - l[0], f[1] - l[1]) < Math.max(40 / V.z, len * 0.22) && polyArea(pts) > 400 / (V.z * V.z);
   if (closed) {
     cutKinds = ALL_KINDS.slice();
-    const mode = loopMode(pts); let from = sh, ids = pickInLoop(sh, pts, mode);
-    if (!ids.size) {
-      // Nothing on the active sheet: pick from the visible sheet the loop catches most of, and make it active.
-      for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode); if (got.size > ids.size) { ids = got; from = o; } }
-      if (from !== sh) { P.active = from.id; renderSheets(); need(); }
-    }
-    sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: blocksInLoop(from.id, pts), xf: true }; sel.pv = selCentre();
+    // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
+    const mode = loopMode(pts); let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
+    for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode), gb = blocksInLoop(o.id, pts); if (got.size + gb.size > ids.size + bl.size) { ids = got; bl = gb; from = o; } }
+    // A loop around nothing selects nothing: no empty selection, no dial.
+    if (!ids.size && !bl.size) { toast(cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop'); return; }
+    if (from !== sh) { P.active = from.id; renderSheets(); need(); }
+    sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
     if (T) build3D();
     selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active sheet');
     renderSelbar(); renderRail(); renderPanel();
@@ -1247,6 +1249,22 @@ function finishCut(pts) {
   if (cut) { sh.strokes = out; record(sh, before); toast(cut === 1 ? 'Cut 1 stroke' : 'Cut ' + cut + ' strokes'); }
   else toast('Draw a loop to select, or a line across strokes to cut them');
 }
+/* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
+   it, ready to move or turn with the dial. The active sheet is looked at first, then the other visible sheets. */
+function tapSelect(w) {
+  const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active && o.visible));
+  for (const sh of order) {
+    const hit = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => Math.abs(polyArea(a.pts)) - Math.abs(polyArea(b.pts)))[0];
+    if (!hit) continue;
+    const ids = outlineStrokes({ sheet: sh.id, pts: hit.pts }), bl = new Set(blocks().filter(b => b.sheet === sh.id && b.src === hit.src && !b.free).map(b => b.id));
+    if (!ids.size && !bl.size) continue;
+    if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
+    clearSel(); faceSel = null; blkSel = null;
+    sel = { sheet: sh.id, ids, blocks: bl, dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true, lines: bl.size > 0 }; sel.pv = selCentre();
+    if (T) build3D(); selToast(); renderSelbar(); renderRail(); renderPanel(); need(); return;
+  }
+  toast('Tap inside a closed shape to pick it, or draw a loop');
+}
 function segX(a, b, c, d) {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
   if (Math.abs(den) < 1e-9) return null;
@@ -1263,7 +1281,7 @@ function pickInLoop(sh, loop, mode) {
     if (!kinds.has(kindOf(s))) continue;
     const b = geom(s).bbox;
     if (b[2] < lb[0] || b[0] > lb[2] || b[3] < lb[1] || b[1] > lb[3]) continue;
-    if (mode === 'inside') { const inside = s.p.filter(q => inPoly(q, loop)).length; if (inside / s.p.length > 0.92) ids.add(s.id); continue; }
+    if (mode === 'inside') { const inside = s.p.filter(q => inPoly(q, loop)).length / s.p.length; if (inside > 0.92 || (s.k === 'line' && inside >= 0.6)) ids.add(s.id); continue; }   // straight lines drawn past a corner still count
     if (s.p.some(q => inPoly(q, loop)) || touchesLoop(s, loop)) ids.add(s.id);
   }
   return ids;
@@ -1868,7 +1886,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.8 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.9 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -3926,6 +3944,8 @@ function selCentre() { const b = selBox(); return b ? [(b[0] + b[2]) / 2, (b[1] 
 function selAxes() {
   const b = selBlocks()[0]; if (!b) return [[1, 0], [0, 1]];
   let best = null, bl = 0; b.pts.forEach((a, i) => { const c = b.pts[(i + 1) % b.pts.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > bl) { bl = l; best = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; } });
+  // X points east-ish and Y north-ish (up the screen in plan), whichever way the block's walls were drawn.
+  if (best && (best[0] < -1e-9 || (Math.abs(best[0]) <= 1e-9 && best[1] > 0))) best = [-best[0], -best[1]];
   return best ? [best, [-best[1], best[0]]] : [[1, 0], [0, 1]];
 }
 // Start moving one block on its own, from its menu.
