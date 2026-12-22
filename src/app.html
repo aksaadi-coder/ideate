@@ -1089,9 +1089,11 @@ function armHold() {
     applyFit(r, true);
   }, S.hold * 1000);
 }
+const fitSpan = p => { let L = 0; for (let i = 1; i < p.length; i++) L += D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return L; };
 function applyFit(r, world) {
   const s = live.stroke;
   const pts = (world ? r.pts : r.pts.map(q => toWorld(q[0], q[1])));
+  if (fitSpan(pts) * V.z < 6) return;
   const press = s.p.reduce((a, q) => a + q[2], 0) / s.p.length;
   const dense = densify(pts, 4).map(q => [q[0], q[1], press]);
   const ns = Object.assign({}, s, { p: dense, crisp: r.crisp, fit: true, k: 'line', pr: false, w: s.pr ? widthAt(s, press) : s.w });
@@ -1153,6 +1155,9 @@ function endPen() {
     if (d > 0.3) { const n = Math.min(8, Math.ceil(d / 2)); let f = [l[0], l[1]]; for (let i = 1; i <= n; i++) { f = [f[0] + (r[0] - f[0]) * (i === n ? 1 : 0.5), f[1] + (r[1] - f[1]) * (i === n ? 1 : 0.5)]; arr.push([f[0], f[1], l[2]]); } }
   }
   const s = live.stroke; live = null;
+  // A held stroke snapped into a line or shape too small to see (both ends caught by the same corner, say) is a mark,
+  // not a drawing: it is dropped.
+  if (s.crisp && s.fit && fitSpan(s.p) * V.z < 6) { need(); return; }
   s.p = s.p.map(q => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 10) / 10, Math.round(q[2] * 100) / 100]);
   const before = sh.strokes.slice();
   sh.strokes.push(s); geomCache.delete(s);
@@ -1504,7 +1509,10 @@ function blank(name) {
 }
 function load(p) {
   if (P) saveNow();
-  P = p; P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
+  P = p;
+  // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
+  (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
+  P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) s.strokes = s.strokes || [];
   H = []; F = []; sel = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
@@ -1884,7 +1892,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.6 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.7 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
