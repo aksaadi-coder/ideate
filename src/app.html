@@ -606,7 +606,7 @@ function drawGrid(ctx, w, h, v, dpr) {
 
 /* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
-function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
+function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
 function drawLiveTo(lx, DPR, V, W, Hh) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.clearRect(0, 0, W, Hh);
   if (!P) return;
@@ -1049,6 +1049,7 @@ function startPen(e, touchDraw) {
     live = { kind: 'erase', at: w, r: Math.max(p.s * 2.835 / 2, 3) };
     eraseAt(w); need(); return;
   }
+  if (shEd) { shapeEditDown(e); return; }
   if (tool === 'shape') { if (sel) clearSel(); shapeDown(e, w); return; }
   if (tool === 'cutter') {
     if (inSel(...sp)) { penDown.move = { w0: w, s0: [sel.dx, sel.dy] }; return; }
@@ -1094,6 +1095,7 @@ function applyFit(r, world) {
   toast(r.label); need('live');
 }
 function movePen(e) {
+  if (shEd && shEd.drag) { shapeEditMove(e); return; }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   const list = evs.length ? evs : [e];
   if (penDown.move) { const w = toWorld(e.clientX, e.clientY); sel.dx = penDown.move.s0[0] + w[0] - penDown.move.w0[0]; sel.dy = penDown.move.s0[1] + w[1] - penDown.move.w0[1]; need(); return; }
@@ -1124,6 +1126,7 @@ function endPen() {
   clearTimeout(holdTimer);
   const pd = penDown; penDown = null;
   if (!pd) return;
+  if (shEd) { shapeEditUp(); return; }
   if (pd.move) { commitMove(); return; }
   if (!live) return;
   const sh = activeSheet();
@@ -1300,6 +1303,7 @@ function renderSelbar() {
   <span class="sdiv"></span>
   ${xfRow}
   ${(() => { const sa = selShapesArea(); return sa.n ? `<span class="selArea" aria-label="Area of the closed shape${sa.n > 1 ? 's' : ''}: ${fmtArea(sa.a)}">${sa.n > 1 ? sa.n + ' shapes · ' : ''}${fmtArea(sa.a)}</span><span class="sdiv"></span>` : ''; })()}
+  ${(() => { const sh = P.sheets.find(x => x.id === sel.sheet), pr = sh ? [...sel.ids].map(id => sh.strokes.find(x => x.id === id)).filter(s => s && s.g) : []; return pr.length ? `<button class="pill" style="height:40px" data-act="selOffset">Offset</button>${pr.some(s => cornersOf(s.g).length) ? `<button class="pill" style="height:40px" data-act="selFillet">Fillet</button>` : ''}<span class="sdiv"></span>` : ''; })()}
   ${xf ? '' : `<button class="ib" data-act="selDup" aria-label="Duplicate" title="Duplicate">${LINE.copy}</button>
   ${n ? `<button class="ib" data-act="selSmooth" aria-label="Smooth" title="Smooth">${SEL_IC.smooth}</button>` : ''}
   <button class="ib" data-act="selFlip" aria-label="Flip" title="Flip">${SEL_IC.flip}</button>
@@ -1857,7 +1861,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.1 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.2 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -1952,6 +1956,8 @@ document.addEventListener('click', async e => {
     case 'chrome': setChrome(true); break;
     case 'top': topAction(b.dataset.k); break;
     case 'panel': { const n = panel === v ? null : v; closePops('panel'); panel = n; renderRail(); renderPanel(); break; }
+    case 'selOffset': startShapeEdit('offset'); break;
+    case 'selFillet': startShapeEdit('fillet'); break;
     case 'drawMode': { if (v === 'precise') { if (tool === 'cutter') clearSel(); S.mode = 'precise'; tool = 'shape'; } else { leavePrecise(); if (tool === 'cutter') clearSel(); S.mode = 'sketch'; tool = lastPen; } saveSettings(); panel = null; renderRail(); renderPanel(); toast(S.mode === 'precise' ? 'Precise: exact lines and shapes' : 'Sketch: freehand pens'); break; }
     case 'shapeBtn': if (tool === 'shape') { const n = panel === 'shapes' ? null : 'shapes'; closePops('panel'); panel = n; renderRail(); renderPanel(); } else { if (tool === 'cutter') clearSel(); tool = 'shape'; panel = null; renderRail(); renderPanel(); } break;
     case 'shape': leavePrecise(); S.shape = v; saveSettings(); tool = 'shape'; renderRail(); renderPanel(); break;
@@ -4295,6 +4301,7 @@ function geoPoints(g) {
   if (g.type === 'rect') { const [a, b] = g.pts; return [a, [b[0], a[1]], b, [a[0], b[1]], a]; }
   if (g.type === 'circle') { const n = 96; return Array.from({ length: n + 1 }, (_, i) => { const t = i / n * Math.PI * 2; return [g.c[0] + Math.cos(t) * g.r, g.c[1] + Math.sin(t) * g.r]; }); }
   if (g.type === 'polygon') return Array.from({ length: g.n + 1 }, (_, i) => { const t = g.a0 + i / g.n * Math.PI * 2; return [g.c[0] + Math.cos(t) * g.r, g.c[1] + Math.sin(t) * g.r]; });
+  if (g.type === 'path') return pathPoints(g);
   if (g.type === 'arc') { const a = arcOf(g); if (!a) return [g.pts[0], g.pts[1]]; const n = Math.max(8, Math.ceil(Math.abs(a.sweep) / (Math.PI / 48))); return Array.from({ length: n + 1 }, (_, i) => { const t = a.a0 + a.sweep * i / n; return [a.c[0] + Math.cos(t) * a.r, a.c[1] + Math.sin(t) * a.r]; }); }
   return [];
 }
@@ -4312,6 +4319,7 @@ function geoSnaps(g) {
   const edges = q => { for (let i = 0; i + 1 < q.length; i++) { out.push([q[i], 'end']); out.push([mid(q[i], q[i + 1]), 'mid']); } out.push([q[q.length - 1], 'end']); };
   if (g.type === 'circle') { out.push([g.c, 'centre']); [0, 1, 2, 3].forEach(k => out.push([[g.c[0] + Math.cos(k * Math.PI / 2) * g.r, g.c[1] + Math.sin(k * Math.PI / 2) * g.r], 'quadrant'])); }
   else if (g.type === 'arc') { out.push([g.pts[0], 'end'], [g.pts[1], 'end'], [g.m, 'mid']); const a = arcOf(g); if (a) out.push([a.c, 'centre']); }
+  else if (g.type === 'path') { g.pts.forEach(q => out.push([q, 'end'])); for (let i = 0; i < segCount(g); i++) { const arc = sideArc(g, i); out.push([arc ? arc.m : mid(g.pts[i], g.pts[(i + 1) % g.pts.length]), 'mid']); } }
   else { edges(geoPoints(g)); if (g.type === 'polygon') out.push([g.c, 'centre']); if (g.type === 'rect') out.push([mid(g.pts[0], g.pts[1]), 'centre']); }
   return out;
 }
@@ -4355,7 +4363,7 @@ function mapGeo(g, f) {
   if (g.type === 'circle') return Object.assign({}, g, { c: P2(g.c) });
   if (g.type === 'polygon') { const c = P2(g.c), v = P2([g.c[0] + Math.cos(g.a0) * g.r, g.c[1] + Math.sin(g.a0) * g.r]); return Object.assign({}, g, { c, a0: Math.atan2(v[1] - c[1], v[0] - c[0]) }); }
   if (g.type === 'arc') return Object.assign({}, g, { pts: g.pts.map(P2), m: P2(g.m) });
-  return Object.assign({}, g, { pts: g.pts.map(P2) });
+  return Object.assign({}, g, { pts: g.pts.map(P2) });   // line, poly and path (bulges are kept: moving and turning do not mirror)
 }
 function preciseStroke(g, id) {
   const p = pen('shape');
@@ -4466,6 +4474,193 @@ function renderShapeBar() {
 }
 // Leaving precise drawing finishes a polyline in progress.
 function leavePrecise() { if (draft && draft.type === 'poly') finishPoly(); draft = null; renderShapeBar(); placeShapeChip(); }
+/* ---------- Offset, fillet and chamfer (precise shapes only) ----------
+   Shapes with corners are worked on as paths: corner points, and for each side a bulge (0 for a straight side; for a
+   curved side, how far the arc stands off its chord, as a share of half the chord, towards the left of travel).
+   Offset: In and Out move a closed shape's sides by the distance (a copy, the original stays); an open shape goes to the
+   side you drag to. Wall puts a line either side at half the thickness, in place of the original.
+   Fillet rounds a corner with a radius; Chamfer cuts it with a straight side. Tap a corner, or All corners. */
+function toPath(g) {
+  if (g.type === 'path') return g;
+  if (g.type === 'rect') { const [a, b] = g.pts; return { type: 'path', pts: [a, [b[0], a[1]], b, [a[0], b[1]]], b: [0, 0, 0, 0], closed: true }; }
+  if (g.type === 'polygon') { const pts = geoPoints(g).slice(0, g.n); return { type: 'path', pts, b: pts.map(() => 0), closed: true }; }
+  if (g.type === 'poly' || g.type === 'line') { const pts = g.pts.slice(), n = g.closed ? pts.length : pts.length - 1; return { type: 'path', pts, b: new Array(n).fill(0), closed: !!g.closed }; }
+  return null;
+}
+const segCount = g => g.closed ? g.pts.length : g.pts.length - 1;
+// A path side as an arc: its three points (ends and middle) when it bulges, else null.
+function sideArc(g, i) {
+  const a = g.pts[i], c = g.pts[(i + 1) % g.pts.length], bl = g.b[i] || 0; if (Math.abs(bl) < 1e-9) return null;
+  const L = D(c[0] - a[0], c[1] - a[1]), n = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L], s = bl * L / 2;
+  return { type: 'arc', pts: [a, c], m: [(a[0] + c[0]) / 2 + n[0] * s, (a[1] + c[1]) / 2 + n[1] * s] };
+}
+function pathPoints(g) {
+  const out = [g.pts[0]];
+  for (let i = 0; i < segCount(g); i++) { const arc = sideArc(g, i); if (arc) geoPoints(arc).slice(1).forEach(q => out.push(q)); else out.push(g.pts[(i + 1) % g.pts.length]); }
+  return out;
+}
+// Which way is out for a closed path: +1 when the left of travel is outside.
+function leftIsOut(g) {
+  const q = pathPoints(g); let a = 0; for (let i = 0, j = q.length - 1; i < q.length; j = i++) a += (q[j][0] + q[i][0]) * (q[j][1] - q[i][1]);
+  return a > 0 ? 1 : -1;
+}
+// A path moved d to the left of travel (negative: to the right), sides kept straight or curved, corners mitred.
+function offsetPath(g, d) {
+  const n = g.pts.length, segs = [];
+  for (let i = 0; i < segCount(g); i++) {
+    const a = g.pts[i], c = g.pts[(i + 1) % n], arc = sideArc(g, i);
+    if (!arc) { const L = D(c[0] - a[0], c[1] - a[1]), nl = [-(c[1] - a[1]) / L * d, (c[0] - a[0]) / L * d]; segs.push({ a: [a[0] + nl[0], a[1] + nl[1]], c: [c[0] + nl[0], c[1] + nl[1]], b: 0 }); continue; }
+    const k = arcOf(arc), dir = Math.sign(k.sweep);   // left of travel on a turning-left arc is towards its centre
+    const mv = q => { const ux = (q[0] - k.c[0]) / k.r, uy = (q[1] - k.c[1]) / k.r, s = -dir * d; return [q[0] + ux * s, q[1] + uy * s]; };
+    const r2 = k.r - dir * d; if (r2 <= 1e-6) return null;
+    segs.push({ a: mv(a), c: mv(c), b: g.b[i] * 1, arc: true });
+  }
+  const meet = (s1, s2) => {
+    if (s1.arc || s2.arc) return [(s1.c[0] + s2.a[0]) / 2, (s1.c[1] + s2.a[1]) / 2];
+    const r = [s1.c[0] - s1.a[0], s1.c[1] - s1.a[1]], q = [s2.c[0] - s2.a[0], s2.c[1] - s2.a[1]], den = r[0] * q[1] - r[1] * q[0];
+    if (Math.abs(den) < 1e-9) return s1.c; const t = ((s2.a[0] - s1.a[0]) * q[1] - (s2.a[1] - s1.a[1]) * q[0]) / den; return [s1.a[0] + r[0] * t, s1.a[1] + r[1] * t];
+  };
+  const pts = [], m = segs.length;
+  for (let i = 0; i < n; i++) {
+    const prev = g.closed ? segs[(i - 1 + m) % m] : segs[i - 1], next = segs[i];
+    pts.push(prev && next ? meet(prev, next) : next ? next.a : prev.c);
+  }
+  // A curved side keeps its bulge only if its new chord is the same share of the new radius: recompute from the middle.
+  const out = { type: 'path', pts, b: segs.map(s => s.b), closed: g.closed };
+  segs.forEach((s, i) => { if (!s.arc) return; const arc = sideArc(g, i), k = arcOf(arc), dir = Math.sign(k.sweep), um = [(arc.m[0] - k.c[0]) / k.r, (arc.m[1] - k.c[1]) / k.r], m2 = [arc.m[0] - um[0] * dir * d, arc.m[1] - um[1] * dir * d];
+    const a = pts[i], c = pts[(i + 1) % n], L = D(c[0] - a[0], c[1] - a[1]), nl = [-(c[1] - a[1]) / L, (c[0] - a[0]) / L], mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+    out.b[i] = ((m2[0] - mid[0]) * nl[0] + (m2[1] - mid[1]) * nl[1]) / (L / 2); });
+  return out;
+}
+// A shape offset by d, to the side s (+1 out / left for open shapes, -1 in / right). Exact shapes stay their kind.
+function offsetShape(g, d, s) {
+  if (g.type === 'circle') { const r = g.r + s * d; return r > 1e-6 ? Object.assign({}, g, { r }) : null; }
+  if (g.type === 'rect') { const [a, b] = g.pts, x0 = Math.min(a[0], b[0]) - s * d, x1 = Math.max(a[0], b[0]) + s * d, y0 = Math.min(a[1], b[1]) - s * d, y1 = Math.max(a[1], b[1]) + s * d; return x1 - x0 > 1e-6 && y1 - y0 > 1e-6 ? { type: 'rect', pts: [[x0, y0], [x1, y1]] } : null; }
+  if (g.type === 'polygon') { const r = g.r + s * d / Math.cos(Math.PI / g.n); return r > 1e-6 ? Object.assign({}, g, { r }) : null; }
+  if (g.type === 'arc') { const k = arcOf(g); if (!k) return null; const mv = q => { const ux = (q[0] - k.c[0]) / k.r, uy = (q[1] - k.c[1]) / k.r; return [q[0] + ux * s * d, q[1] + uy * s * d]; }; return k.r + s * d > 1e-6 ? { type: 'arc', pts: g.pts.map(mv), m: mv(g.m) } : null; }
+  const p = toPath(g); if (!p) return null;
+  const left = p.closed ? s * leftIsOut(p) : s, o = offsetPath(p, left * d);
+  if (!o) return null;
+  if (g.type === 'line') return { type: 'line', pts: o.pts };
+  return o;
+}
+// Which side of a shape a point is on: +1 outside (or left of an open shape), -1 inside (or right); and how far.
+function sideOf(g, w) {
+  const q = g.type === 'path' ? pathPoints(g) : geoPoints(g); let bd = Infinity, bs = 1;
+  for (let i = 0; i + 1 < q.length; i++) { const a = q[i], c = q[i + 1], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((w[0] - a[0]) * dx + (w[1] - a[1]) * dy) / L2, 0, 1), px = a[0] + dx * t, py = a[1] + dy * t, d = D(w[0] - px, w[1] - py); if (d < bd) { bd = d; bs = (dx * (w[1] - a[1]) - dy * (w[0] - a[0])) > 0 ? 1 : -1; } }
+  const closed = g.type === 'circle' || g.type === 'rect' || g.type === 'polygon' || ((g.type === 'poly' || g.type === 'path') && g.closed);
+  if (closed) return { d: bd, s: inPoly(w, q) ? -1 : 1 };
+  // Open: left of travel is +1 (the same sense offsetPath uses).
+  return { d: bd, s: -bs };
+}
+// Rounding (or cutting) corner i of a path. Returns the new path, or null when the corner has no room.
+function filletCorner(g, i, R, chamfer) {
+  const n = g.pts.length; if (!g.closed && (i === 0 || i === n - 1)) return null;
+  const ip = (i - 1 + n) % n, ia = i; if ((g.b[ip] || 0) !== 0 || (g.b[ia] || 0) !== 0) return null;
+  const P0 = g.pts[ip], V0 = g.pts[i], N0 = g.pts[(i + 1) % n];
+  const u = [P0[0] - V0[0], P0[1] - V0[1]], w = [N0[0] - V0[0], N0[1] - V0[1]], lu = D(...u), lw = D(...w); if (lu < 1e-9 || lw < 1e-9) return null;
+  const cosA = (u[0] * w[0] + u[1] * w[1]) / (lu * lw), A = Math.acos(clamp(cosA, -1, 1)); if (A < 1e-3 || A > Math.PI - 1e-3) return null;
+  const t = chamfer ? R : R / Math.tan(A / 2); if (t > lu - 1e-6 || t > lw - 1e-6) return null;
+  const T1 = [V0[0] + u[0] / lu * t, V0[1] + u[1] / lu * t], T2 = [V0[0] + w[0] / lw * t, V0[1] + w[1] / lw * t];
+  let bul = 0;
+  if (!chamfer) { const L = D(T2[0] - T1[0], T2[1] - T1[1]), nl = [-(T2[1] - T1[1]) / L, (T2[0] - T1[0]) / L], mid = [(T1[0] + T2[0]) / 2, (T1[1] + T2[1]) / 2], side = Math.sign((V0[0] - mid[0]) * nl[0] + (V0[1] - mid[1]) * nl[1]) || 1, sweep = Math.PI - A; bul = side * Math.tan(sweep / 4); }
+  const pts = g.pts.slice(), b = g.b.slice(); pts.splice(i, 1, T1, T2); b.splice(i, 0, bul);
+  return { type: 'path', pts, b, closed: g.closed };
+}
+// The corners of a shape that can be rounded: index and point.
+function cornersOf(g) { const p = toPath(g); if (!p) return []; const n = p.pts.length, out = []; for (let i = 0; i < n; i++) { if (!p.closed && (i === 0 || i === n - 1)) continue; if ((p.b[(i - 1 + n) % n] || 0) === 0 && (p.b[i] || 0) === 0) out.push([i, p.pts[i]]); } return out; }
+
+let shEd = null;   // { kind: 'offset' | 'fillet', sheet, ids, d, side, mode ('in'|'out'|'wall'|'side'), r, chamfer }
+const edShape = id => { const sh = P.sheets.find(x => x.id === shEd.sheet); return sh && sh.strokes.find(s => s.id === id); };
+function startShapeEdit(kind) {
+  if (!sel) return; const sh = P.sheets.find(x => x.id === sel.sheet), ids = [...sel.ids].filter(id => { const s = sh.strokes.find(x => x.id === id); return s && s.g && (kind === 'offset' || cornersOf(s.g).length); });
+  if (!ids.length) { toast(kind === 'offset' ? 'Offset works on precise lines and shapes' : 'Pick a precise shape with corners to round'); return; }
+  const closed = ids.every(id => { const g = sh.strokes.find(x => x.id === id).g; return g.type === 'rect' || g.type === 'circle' || g.type === 'polygon' || g.closed; });
+  shEd = { kind, sheet: sh.id, ids, d: S.offsetD || 0.3, mode: kind === 'offset' ? (closed ? 'out' : 'side') : null, side: 1, closed, r: S.filletR || 1, chamfer: false };
+  clearSel(); renderEditBar(); need('live');
+  toast(kind === 'offset' ? 'Drag beside the shape, or type the distance' : 'Tap a corner to round it, or All corners');
+}
+function endShapeEdit() { shEd = null; renderEditBar(); need('live'); }
+// The offset shapes as they would be made now.
+function offsetResults() {
+  const out = []; for (const id of shEd.ids) { const s = edShape(id); if (!s) continue; const g = s.g, dd = shEd.d * PXM;
+    if (shEd.mode === 'wall') { const a = offsetShape(g, dd / 2, 1), b = offsetShape(g, dd / 2, -1); if (a) out.push(a); if (b) out.push(b); }
+    else { const o = offsetShape(g, dd, shEd.mode === 'in' ? -1 : shEd.mode === 'out' ? 1 : shEd.side); if (o) out.push(o); } }
+  return out;
+}
+function commitOffset() {
+  const sh = P.sheets.find(x => x.id === shEd.sheet), before = sh.strokes.slice(), res = offsetResults();
+  if (!res.length) { toast('Too far in: nothing left at that distance'); return; }
+  const keep = shEd.mode === 'wall' ? sh.strokes.filter(s => !shEd.ids.includes(s.id)) : sh.strokes;
+  sh.strokes = keep.concat(res.map(g => { const ref = edShape(shEd.ids[0]); const s = preciseStroke(g); if (ref) { s.c = ref.c; s.w = ref.w; s.o = ref.o; } return s; }));
+  record(sh, before); S.offsetD = shEd.d; saveSettings(); toast(shEd.mode === 'wall' ? 'Wall ' + fmtM(shEd.d) : 'Offset ' + fmtM(shEd.d)); endShapeEdit();
+}
+const fmtM = v => (Math.round(v * 100) / 100).toString() + ' m';
+function filletAt(w, all) {
+  const sh = P.sheets.find(x => x.id === shEd.sheet), before = sh.strokes.slice(), R = shEd.r * PXM; let done = 0, tight = 0;
+  sh.strokes = sh.strokes.map(s => {
+    if (!shEd.ids.includes(s.id)) return s; let g = toPath(s.g); if (!g) return s;
+    const cs = cornersOf(g).filter(([, q]) => all || D(q[0] - w[0], q[1] - w[1]) * V.z < 24); if (!cs.length) return s;
+    for (const [i] of cs.sort((a, b) => b[0] - a[0])) { const ng = filletCorner(g, i, R, shEd.chamfer); if (ng) { g = ng; done++; } else tight++; }
+    return done ? Object.assign(preciseStroke(g, s.id), { c: s.c, w: s.w, o: s.o }) : s;
+  });
+  if (done) { record(sh, before); S.filletR = shEd.r; saveSettings(); toast((shEd.chamfer ? 'Chamfered ' : 'Rounded ') + (done === 1 ? '1 corner' : done + ' corners') + (tight ? ' · ' + tight + ' too tight' : '')); need(); need('live'); }
+  else toast(tight ? 'That corner is too tight for ' + fmtM(shEd.r) : 'Tap closer to a corner');
+}
+// Pencil on the drawing while offsetting: the distance and side follow it. While filleting: a tap rounds a corner.
+function shapeEditDown(e) {
+  const w = toWorld(e.clientX, e.clientY);
+  if (shEd.kind === 'fillet') { filletAt(w, false); return; }
+  shEd.drag = true; shapeEditMove(e);
+}
+function shapeEditMove(e) {
+  if (!shEd || !shEd.drag) return; const w = toWorld(e.clientX, e.clientY); let best = null;
+  for (const id of shEd.ids) { const s = edShape(id); if (!s) continue; const r = sideOf(s.g, w); if (!best || r.d < best.d) best = r; }
+  if (!best) return; const step = 0.05, v = Math.max(step, Math.round(best.d / PXM / step) * step);
+  shEd.d = shEd.mode === 'wall' ? v * 2 : v; if (shEd.mode === 'side') shEd.side = best.s; else if (shEd.mode !== 'wall') shEd.mode = best.s > 0 ? 'out' : 'in';
+  shEd.at = [e.clientX, e.clientY]; renderEditBar(); need('live');
+}
+function shapeEditUp() { if (shEd) { shEd.drag = false; shEd.at = null; need('live'); } }
+function drawShapeEditLive(lx, DPR, V) {
+  const OR = '#F26B1D', sc = q => [q[0] * V.z + V.x, q[1] * V.z + V.y];
+  lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1;
+  const path = (q, col, wdt) => { if (q.length < 2) return; lx.strokeStyle = col; lx.lineWidth = wdt; lx.beginPath(); q.forEach((p, i) => { const s = sc(p); i ? lx.lineTo(s[0], s[1]) : lx.moveTo(s[0], s[1]); }); lx.stroke(); };
+  for (const id of shEd.ids) { const s = edShape(id); if (s) path(s.g.type === 'path' ? pathPoints(s.g) : geoPoints(s.g), OR, 2.5); }
+  if (shEd.kind === 'offset') { lx.setLineDash([6, 4]); for (const g of offsetResults()) path(g.type === 'path' ? pathPoints(g) : geoPoints(g), OR, 1.6); lx.setLineDash([]); }
+  if (shEd.kind === 'fillet') for (const id of shEd.ids) { const s = edShape(id); if (!s) continue; for (const [, q] of cornersOf(s.g)) { const p = sc(q); lx.fillStyle = dark ? '#1C1C1E' : '#fff'; lx.strokeStyle = OR; lx.lineWidth = 2; lx.beginPath(); lx.arc(p[0], p[1], 7, 0, 7); lx.fill(); lx.stroke(); } }
+  if (shEd.at) { const txt = (shEd.mode === 'wall' ? 'Wall ' : 'Offset ') + fmtM(shEd.d); lx.font = '600 12px Inter, -apple-system, sans-serif'; const tw = lx.measureText(txt).width, x = shEd.at[0] + 18, y = shEd.at[1] - 40; lx.fillStyle = OR; lx.beginPath(); lx.roundRect(x, y, tw + 16, 24, 8); lx.fill(); lx.fillStyle = '#fff'; lx.fillText(txt, x + 8, y + 16); }
+}
+// The bar while offsetting or rounding: the value (tap to type), the options, Done.
+function renderEditBar() {
+  let el = $('#editBar'); if (!shEd) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'editBar'; el.className = 'panel shapeBar'; document.body.appendChild(el); el.addEventListener('click', editBarClick); }
+  el.style.display = 'flex';
+  const on = (k, t) => `<button class="pill${shEd.mode === k ? ' dark' : ''}" data-eb="${k}">${t}</button>`;
+  el.innerHTML = shEd.kind === 'offset'
+    ? `<span class="sub" style="padding:0 6px;font-weight:600;color:var(--ink)">Offset</span>${shEd.closed ? on('in', 'In') + on('out', 'Out') : on('side', 'Either side')}${on('wall', 'Wall')}
+       <button class="pill" data-eb="val" style="min-width:86px;justify-content:center">${shEd.mode === 'wall' ? 'Wall ' : ''}${fmtM(shEd.d)}</button><span class="sdiv"></span>
+       <button class="pill" data-eb="cancel">Cancel</button><button class="pill dark" data-eb="apply">Apply</button>`
+    : `<span class="sub" style="padding:0 6px;font-weight:600;color:var(--ink)">Corners</span><button class="pill${!shEd.chamfer ? ' dark' : ''}" data-eb="fil">Fillet</button><button class="pill${shEd.chamfer ? ' dark' : ''}" data-eb="cha">Chamfer</button>
+       <button class="pill" data-eb="val" style="min-width:86px;justify-content:center">${shEd.chamfer ? '' : 'R '}${fmtM(shEd.r)}</button><button class="pill" data-eb="all">All corners</button><span class="sdiv"></span>
+       <button class="pill dark" data-eb="done">Done</button>`;
+}
+function editBarClick(e) {
+  const b = e.target.closest('[data-eb]'); if (!b || !shEd) return; e.stopPropagation(); const k = b.dataset.eb;
+  if (k === 'in' || k === 'out' || k === 'side' || k === 'wall') { shEd.mode = k; renderEditBar(); need('live'); return; }
+  if (k === 'cancel' || k === 'done') { endShapeEdit(); return; }
+  if (k === 'apply') { commitOffset(); return; }
+  if (k === 'fil' || k === 'cha') { shEd.chamfer = k === 'cha'; renderEditBar(); return; }
+  if (k === 'all') { filletAt([0, 0], true); return; }
+  if (k === 'val') {
+    let inp = $('#ebIn'); if (!inp) { inp = document.createElement('input'); inp.type = 'number'; inp.id = 'ebIn'; inp.className = 'xfIn'; document.body.appendChild(inp); }
+    const fresh = inp.cloneNode(); inp.replaceWith(fresh); inp = fresh;
+    const isR = shEd.kind === 'fillet', title = isR ? (shEd.chamfer ? 'Chamfer' : 'Radius') : shEd.mode === 'wall' ? 'Wall thickness' : 'Offset';
+    inp.value = String(isR ? shEd.r : shEd.d); inp.step = '0.01'; inp.dataset.title = title; inp.setAttribute('aria-label', title + ', in metres'); inp.setAttribute('inputmode', 'decimal');
+    const r = b.getBoundingClientRect(); Object.assign(inp.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isFinite(v) && v > 0) { if (isR) shEd.r = v; else shEd.d = v; renderEditBar(); need('live'); } });
+    npPrep(inp); npOpen(inp);
+  }
+}
 /* ---------- Start ---------- */
 (async function start() {
   resize(); applyTheme(); placeGuides();
