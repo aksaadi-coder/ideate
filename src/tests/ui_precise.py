@@ -10,6 +10,10 @@ HOOK = """window.__P = () => ({ tool, mode: S.mode, shape: S.shape, V: [V.x, V.y
   cands: (() => { const used = new Set(blocks().map(b => b.src)); return closedShapes(activeSheet()).filter(c => !used.has(c.src)).length; })() });
 window.__clear = () => { activeSheet().strokes = []; P.blocks = []; H.length = 0; lastShape = null; draft = null; need(); };
 window.__grid = on => { S.gridSnap = on; };
+window.__dbg = () => { const s = activeSheet().strokes.slice(-1)[0]; return { g: s.g, tool, cs: closedShapes(activeSheet()).map(c => [Math.round(c.pts[0][0]/PXM*10)/10, Math.round(c.pts[0][1]/PXM*10)/10, c.pts.length]) }; };
+window.__dbg2 = (x, y) => { const sh = activeSheet(), w = [x * PXM, y * PXM], c = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0]; const bb = q => { const xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  const st = sh.strokes.filter(s => s.g && s.g.type === 'circle').map(s => ({ bb: bb(geoPoints(s.g)), a: polyArea(geoPoints(s.g)) })); return { c: c && { bb: bb(c.pts), a: polyArea(c.pts), n: c.pts.length }, st }; };
+window.__blockAt = (x, y) => { const sh = activeSheet(), w = [x * PXM, y * PXM], c = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0]; if (!c) return null; faceSel = { sheet: sh.id, src: c.src, pts: c.pts }; const b = blockFromFace(3); return { n: b.pts.length, a: polyAreaM2(b.pts) }; };
 window.__h = () => { const d = planDial(); return d && { X: [d.s[0] + Math.cos(d.r) * PDIAL_PX * 1.56, d.s[1] + Math.sin(d.r) * PDIAL_PX * 1.56] }; };
 """
 async def main():
@@ -34,7 +38,8 @@ async def main():
                 await m.up(); await pg.wait_for_timeout(250)
             async def tap(a): await m.move(*a); await m.down(); await m.up(); await pg.wait_for_timeout(250)
             async def shape(k):
-                if not await pg.is_visible(f'[data-act=shape][data-v={k}]'): await pg.click('[data-act=shapeBtn]'); await pg.wait_for_timeout(200)
+                for _ in range(2):
+                    if not await pg.is_visible(f'[data-act=shape][data-v={k}]'): await pg.click('[data-act=shapeBtn]'); await pg.wait_for_timeout(200)
                 await pg.click(f'[data-act=shape][data-v={k}]'); await pg.wait_for_timeout(150)
                 if await pg.is_visible('#rp.open'): await pg.click('[data-act=shapeBtn]'); await pg.wait_for_timeout(150)
             # The switch
@@ -104,11 +109,21 @@ async def main():
             st = await pg.evaluate("__P()"); rr = [x for x in st['strokes'] if x['g'] and x['g']['type'] == 'rect']
             check('moving a precise rectangle keeps it exact, moved 3 m', bool(h) and rr and abs(rr[0]['g']['pts'][0][0] / PX - 5) < 1e-6, rr and rr[0]['g'])
             if await pg.is_visible('[data-act=selDone]'): await pg.click('[data-act=selDone]'); await pg.wait_for_timeout(200)
+            # A small precise circle pulled up stays round (0.9.3: it used to come out square)
+            await shape("circle"); await drag(W(12, 16), W(12.4, 16))
+            bk = await pg.evaluate("__blockAt(12, 16)")
+            check('a 0.4 m precise circle becomes a round block', bk and bk['n'] >= 48 and abs(bk["a"] - math.pi * 0.16) < 0.01, bk)
             # Back to Sketch: the pens, and freehand lines have no exact shape
             await pg.click('[data-act=drawMode][data-v=sketch]'); await pg.wait_for_timeout(200)
             st = await pg.evaluate("__P()"); check('Sketch brings back the pens', st['tool'] in ('fineliner', 'pencil', 'marker', 'tone') and await pg.is_visible('[data-act=penBtn]'), st['tool'])
             n0 = len(st['strokes']); await drag(W(3, 16), W(9, 17.5), n=20)
             st = await pg.evaluate("__P()"); check('a freehand stroke stays freehand (no exact shape)', len(st['strokes']) == n0 + 1 and not st['strokes'][-1]['g'], st['strokes'][-1])
+            pts = [W(16 + 0.4 * math.cos(t * math.pi / 18), 16 + 0.4 * math.sin(t * math.pi / 18)) for t in range(0, 37)]
+            await m.move(*pts[0]); await m.down()
+            for q in pts[1:]: await m.move(*q)
+            await m.up(); await pg.wait_for_timeout(300)
+            bk = await pg.evaluate("__blockAt(16, 16)")
+            check('a small freehand circle becomes a roundish block, not a square', bk and bk['n'] >= 8, bk)
             check('no errors', not errs, errs)
             await b.close()
     finally:
