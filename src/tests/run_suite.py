@@ -42,8 +42,12 @@ async def main():
                 os.makedirs(shots, exist_ok=True)
                 for name in (ONLY or []):
                     await pg.evaluate(f"__suite({json.dumps([name])}, 'square')")
-                    for k, th in enumerate([0.55, 0.55 + 3.1416]):
-                        await pg.evaluate(f"__view({th})"); await pg.wait_for_timeout(900)
+                    sv = os.environ.get('SHOTVIEW')   # th,ph,d,tx,ty,tz for one extra view of your own
+                    views = [0.55, 0.55 + 3.1416] + ([sv] if sv else [])
+                    for k, th in enumerate(views):
+                        if isinstance(th, str): a, b, c, x, y, z = [float(q) for q in th.split(',')]; await pg.evaluate(f"__view({a}, {{ ph: {b}, d: {c}, tx: {x}, ty: {y}, tz: {z} }})")
+                        else: await pg.evaluate(f"__view({th})")
+                        await pg.wait_for_timeout(900)
                         await pg.screenshot(path=os.path.join(shots, f'{name}_{k}.png'))
             if os.environ.get('PROBE'):
                 await pg.evaluate(f"__suite({json.dumps(ONLY)}, {json.dumps(os.environ.get('FOOT', 'square'))})"); print(json.dumps(await pg.evaluate("__probe()"))[:3000])

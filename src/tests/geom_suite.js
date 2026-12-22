@@ -47,7 +47,7 @@ window.__suite = async function (only, foot) {
     const b = blk(); if (!b) return { gone: true };
     const s = solidOf(b), A = polyAreaM2(b.pts);
     if (!s) return { vol: A * b.h, tris: 12, planes: 6, fa: floorAreas(b), bad: [] };
-    const m = s.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, nT = tv.length / 3, bad = [];
+    const hcx = solidCache.get(b.id), shown = solidTris(s, hcx && hcx.ctx), np = shown.np, vp = shown.vp, tv = shown.tv, nT = shown.nT, bad = [];   // what is drawn, films replaced by real faces
     const f = FOOT[cur], { u, v } = frame(f), axes = [u, V3.mul(u, -1), v, V3.mul(v, -1), [0, 0, 1], [0, 0, -1]];
     // A hand-drawn outline can have walls not quite square to the first: each wall's own direction counts as in line too.
     b.pts.forEach((q, i) => { const r = b.pts[(i + 1) % b.pts.length], dx = (r[0] - q[0]) / PX, dy = (r[1] - q[1]) / PX, L = Math.hypot(dx, dy); if (L < 1e-9) return;
@@ -55,7 +55,6 @@ window.__suite = async function (only, foot) {
     const P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]], planes = new Map();
     let tilted = 0;
     // Judged on what is drawn: films the drawing leaves out (see solidTris) are skipped.
-    const hcx = solidCache.get(b.id), shown = solidTris(s, hcx && hcx.ctx);
     for (let t = 0; t < nT; t++) {
       if (shown.drop[t]) continue;
       const a = P3(tv[t * 3]), bb = P3(tv[t * 3 + 1]), c = P3(tv[t * 3 + 2]), cr = V3.cross(V3.sub(bb, a), V3.sub(c, a)), ar = Math.hypot(...cr) / 2;
@@ -70,6 +69,9 @@ window.__suite = async function (only, foot) {
       const off = V3.dot(axes[k], a), key = k; (planes.get(key) || planes.set(key, []).get(key)).push([off, ar]);
     }
     if (tilted) bad.push(tilted + ' tilted triangles');
+    // Holes: what is drawn must close up. The triangles left out as films must not take any volume with them.
+    { let v = 0; for (let t = 0; t < nT; t++) { if (shown.drop[t]) continue; const A = P3(tv[t * 3]), B = P3(tv[t * 3 + 1]), C = P3(tv[t * 3 + 2]); v += V3.dot(A, V3.cross(B, C)) / 6; }
+      const v0 = s.volume(); if (Math.abs(v - v0) > 1e-3 * Math.max(1, v0) * 0.01 + 1e-3) { bad.push('hole: the drawn faces hold ' + v.toFixed(3) + ' m³ of ' + v0.toFixed(3)); if (window.__verbose) for (let t = 0; t < nT; t++) if (shown.drop[t] && shown.area[t] > 1e-4) { const A = P3(tv[t * 3]), B = P3(tv[t * 3 + 1]), C = P3(tv[t * 3 + 2]); bad.push('dropped ' + [A, B, C].map(p => p.map(x => x.toFixed(3)).join(',')).join(' / ') + ' n=' + shown.nrm[t].map(x => x.toFixed(2))); } } }
     // Thin skins: two different parallel planes closer than 5 cm.
     let nPl = 0; const detail = [];
     for (const [k, offs] of planes) {
@@ -318,6 +320,26 @@ window.__suite = async function (only, foot) {
       P.blocks = pj.blocks.map(b => Object.assign({}, b, { sheet: sheet().id })); H.length = 0; build3D();
       check("AK's Concept study as saved", measure(), {});
     },
+    ak_pull_hole(f) {
+      // AK, 22 Dec (fourth picture): in his Concept study, the ground floor's east wall pulled out under the floor-2
+      // extension. 0.8.6 left a hole in the underside it meets.
+      const pj = window.__akfile; if (!pj || cur !== 'square') return;
+      P.blocks = pj.blocks.map(b => Object.assign({}, b, { sheet: sheet().id })); H.length = 0; faceEd = null; build3D();
+      tap([-5, -3.7, 1.5], [1, 0, 0]); push(2); check('ground floor pulled out east under the extension: no hole', measure(), {});
+    },
+    ak_faces(f) {
+      // AK's Concept study, every face pushed and pulled, a floor or the whole face at a time: each result must be clean.
+      const pj = window.__akfile; if (!pj || cur !== 'square') return;
+      const load = () => { P.blocks = pj.blocks.map(b => Object.assign({}, b, { sheet: sheet().id })); H.length = 0; faceEd = null; build3D(); };
+      load(); const s0 = solidOf(blk()), m = s0.getMesh(), np = m.numProp, vp = m.vertProperties, tv = m.triVerts, P3 = i => [vp[i * np], vp[i * np + 1], vp[i * np + 2]], groups = new Map();
+      for (let t = 0; t < tv.length / 3; t++) { const A = P3(tv[t * 3]), B = P3(tv[t * 3 + 1]), C = P3(tv[t * 3 + 2]), cr = V3.cross(V3.sub(B, A), V3.sub(C, A)), ar = Math.hypot(...cr) / 2; if (ar < 0.5) continue;
+        const n = V3.norm(cr), k = n.map(x => Math.round(x * 1000)).join(',') + '|' + Math.round(V3.dot(n, A) * 1000); const g = groups.get(k); if (!g || g.ar < ar) groups.set(k, { ar, n, p: V3.mul(V3.add(V3.add(A, B), C), 1 / 3) }); }
+      for (const g of groups.values()) for (const d of [2, -1]) for (const whole of [false, true]) {
+        load(); const nm = 'face n=' + g.n.map(x => x.toFixed(0)) + ' at ' + g.p.map(x => x.toFixed(1)) + (whole ? ' whole' : ' floor') + ' ' + d;
+        try { tap(g.p, g.n, whole); push(d); } catch (e) { continue; }
+        check(nm, measure(), {});
+      }
+    },
     terrace_join(f) {
       // AK, 22 Dec (third picture): a terrace made of two roofs at the same level, the top of a pulled-out floor and the
       // roof left where the floor above was pushed back. It must read as one flat terrace, with no line where they meet.
@@ -373,4 +395,4 @@ window.__suite = async function (only, foot) {
   return out;
 };
 // Show the block from the south-east, for a screenshot.
-window.__view = function (th) { if (!v3d) enterUnified(false, true); Object.assign(T.cam, { th: th === undefined ? 0.55 : th, ph: 1.05, d: 55, tx: 6, ty: 5, tz: 0, axo: false, elev: null }); faceEd = null; blkSel = null; build3D(); placeCamera && placeCamera(); render3D(); };
+window.__view = function (th, o) { if (!v3d) enterUnified(false, true); Object.assign(T.cam, { th: th === undefined ? 0.55 : th, ph: 1.05, d: 55, tx: 6, ty: 5, tz: 0, axo: false, elev: null }, o || {}); faceEd = null; blkSel = null; build3D(); placeCamera && placeCamera(); render3D(); };

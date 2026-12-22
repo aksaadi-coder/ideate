@@ -1873,7 +1873,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.6 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.7 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -3076,6 +3076,17 @@ function solidOf(b) {
     }
     let poly = [quad[0][0], quad[1][0], quad[1][1], quad[0][1]];
     let z0 = so.o[2] + v0, z1 = so.o[2] + v1;
+    if (out) {
+      // An addition that meets the block exactly along a side, its top or its bottom (a floor pulled out under one
+      // pulled out before) is taken three hundredths of a millimetre into it there, so the two join solid instead of
+      // touching along a paper-thin film. Looked at just past the face and halfway out, as for other additions.
+      const e = 3e-5, mid = (a, c) => [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], base0 = mid(poly[0], poly[1]), dd = [Math.min(0.01, so.d / 4), so.d / 2];
+      const at = (p2, z, k) => [p2[0] + N[0] * dd[k], p2[1] + N[1] * dd[k], z], solidAll = (p2, z) => dd.every((_, k) => insideSolid(s, at(p2, z, k)));
+      if (solidAll(base0, z1 + 0.01)) z1 += e; if (solidAll(base0, z0 - 0.01)) z0 -= e;
+      const zm = (z0 + z1) / 2; poly = poly.slice();
+      for (const [i, j] of [[0, 3], [1, 2]]) { const t = [poly[j][0] - poly[i][0], poly[j][1] - poly[i][1]], tl = Math.hypot(...t), w0 = [poly[i][0] - poly[i === 0 ? 1 : 0][0], poly[i][1] - poly[i === 0 ? 1 : 0][1]], w = [t[1] / tl, -t[0] / tl], ws = w[0] * w0[0] + w[1] * w0[1] > 0 ? w : [-w[0], -w[1]];
+        if (solidAll([poly[i][0] + ws[0] * 0.01, poly[i][1] + ws[1] * 0.01], zm)) { poly[i] = [poly[i][0] + ws[0] * e, poly[i][1] + ws[1] * e]; poly[j] = [poly[j][0] + ws[0] * e, poly[j][1] + ws[1] * e]; } }
+    }
     if (!out) {
       // A cut that meets a wall beside it, the roof or a floor exactly is taken three hundredths of a millimetre past
       // it where only air lies beyond, so no paper-thin film is left there.
@@ -3170,7 +3181,7 @@ function solidTris(s, ctx) {
   }
   // Paper-thin films: where a cut or addition meets a face exactly, the engine can leave a sheet of no thickness,
   // drawn as the same surface facing both ways. Such sheets are found plane by plane and left out of the drawing.
-  const drop = new Array(nT).fill(false);
+  const drop = new Array(nT).fill(false), extra = [];
   if (MF) {
     const groups = new Map();
     for (let t = 0; t < nT; t++) {
@@ -3186,13 +3197,29 @@ function solidTris(s, ctx) {
       const orient = (q, sign) => { const a2 = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]); return a2 * sign > 0 ? q : [q[0], q[2], q[1]]; };
       const all = g.pos.map(t => orient(flat(t), 1)).concat(g.neg.map(t => orient(flat(t), -1)));
       const Pz = MF.CrossSection.ofPolygons(all, 'Positive'), Nz = MF.CrossSection.ofPolygons(all, 'Negative');
-      const inside = (R, t) => { const q = flat(t), cx = (q[0][0] + q[1][0] + q[2][0]) / 3, cy = (q[0][1] + q[1][1] + q[2][1]) / 3, sq = MF.CrossSection.square([1e-4, 1e-4], true).translate([cx, cy]), i = R.intersect(sq), a = i.area(); sq.delete(); i.delete(); return a > 0.5e-8; };
-      for (const t of g.pos) if (!inside(Pz, t)) drop[t] = true;
-      for (const t of g.neg) if (!inside(Nz, t)) drop[t] = true;
+      // The plane's triangles are replaced by its real faces worked out exactly: the regions facing out and those facing
+      // in, triangulated afresh. A triangle partly over a film is then neither kept whole (showing the film) nor
+      // dropped whole (leaving a hole).
+      const off = V3.dot(g.c, P3(tv[g.pos[0] * 3]));
+      for (const t of g.pos.concat(g.neg)) drop[t] = true;
+      for (const [R, sgn] of [[Pz, 1], [Nz, -1]]) {
+        const polys = R.toPolygons(); if (!polys.length) continue; const flatPts = polys.flat();
+        const to3 = q => V3.add(V3.add(V3.mul(ax.U, q[0]), V3.mul(ax.V, q[1])), V3.mul(g.c, off));
+        for (const tri of MF.triangulate(polys)) {
+          let ps = tri.map(i => to3(flatPts[i])); const cr = V3.cross(V3.sub(ps[1], ps[0]), V3.sub(ps[2], ps[0])); if (V3.dot(cr, g.c) * sgn < 0) ps = [ps[0], ps[2], ps[1]];
+          const ar = Math.hypot(...cr) / 2; if (ar < 1e-12) continue; extra.push({ ps, n: sgn > 0 ? g.c : V3.mul(g.c, -1), ar });
+        }
+      }
       Pz.delete(); Nz.delete();
     }
   }
-  return { m, np, vp, tv, nT, nrm, area, thin, drop, P3 };
+  if (!extra.length) return { m, np, vp, tv, nT, nrm, area, thin, drop, P3 };
+  // The fresh triangles are added after the engine's own, with their own corners.
+  const nv = vp.length / np, vp2 = new Float32Array(vp.length + extra.length * 3 * np), tv2 = new Uint32Array(tv.length + extra.length * 3); vp2.set(vp); tv2.set(tv);
+  extra.forEach((x, j) => { x.ps.forEach((p, k) => { const vi = nv + j * 3 + k; vp2[vi * np] = p[0]; vp2[vi * np + 1] = p[1]; vp2[vi * np + 2] = p[2]; tv2[(nT + j) * 3 + k] = vi; });
+    const L = Math.max(...[0, 1, 2].map(k => Math.hypot(...V3.sub(x.ps[(k + 1) % 3], x.ps[k])))); nrm.push(x.n); area.push(x.ar); thin.push(2 * x.ar / (L || 1) < 5e-5); drop.push(false); });
+  const P3b = i => [vp2[i * np], vp2[i * np + 1], vp2[i * np + 2]];
+  return { m, np, vp: vp2, tv: tv2, nT: nT + extra.length, nrm, area, thin, drop, P3: P3b };
 }
 /* Where a floor line runs: the walls that carry on through that level, taken a millimetre below and above it. A terrace
    or soffit lying exactly at the level is left out, so two roofs meeting there show as one surface, not with a line
@@ -3215,7 +3242,7 @@ function solidEdges(THREE, s, ctx) {
   let corners = null;
   const coplanarAt = (q, t0) => { const n = nrm[t0], p0 = P3(tv[t0 * 3]);
     for (let u = 0; u < nT; u++) { if (u === t0 || thin[u] || drop[u] || area[u] < 1e-7 || V3.dot(nrm[u], n) < 0.9998) continue;
-      const A = P3(tv[u * 3]), B = P3(tv[u * 3 + 1]), C = P3(tv[u * 3 + 2]); if (Math.abs(V3.dot(n, V3.sub(A, p0))) > 1e-5 || Math.abs(V3.dot(n, V3.sub(q, A))) > 1e-5) continue;
+      const A = P3(tv[u * 3]), B = P3(tv[u * 3 + 1]), C = P3(tv[u * 3 + 2]); if (Math.abs(V3.dot(n, V3.sub(A, p0))) > 1e-4 || Math.abs(V3.dot(n, V3.sub(q, A))) > 1e-4) continue;
       const e0 = V3.sub(B, A), e1 = V3.sub(C, A), e2 = V3.sub(q, A), d00 = V3.dot(e0, e0), d01 = V3.dot(e0, e1), d11 = V3.dot(e1, e1), d20 = V3.dot(e2, e0), d21 = V3.dot(e2, e1), den = d00 * d11 - d01 * d01;
       if (Math.abs(den) < 1e-18) continue; const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den; if (v > -1e-7 && w > -1e-7 && v + w < 1 + 1e-7) return true; }
     return false; };
