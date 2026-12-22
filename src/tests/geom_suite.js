@@ -147,7 +147,7 @@ window.__suite = async function (only, foot) {
     },
     roof(f) {
       makeBlock(f, 2); const { u, v } = frame(f), p = V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, 9]);
-      tap(p, [0, 0, 1], true); push(-4.5); check('push the whole roof down a floor', measure(), { vol: f.w * f.dpt * 4.5, planes: 6, fa: [96, 0] });
+      tap(p, [0, 0, 1], true); push(-4.5); check('push the whole roof down a floor: the block is one floor now', measure(), { vol: f.w * f.dpt * 4.5, planes: 6, fa: [96] });
     },
     undo_all(f) {
       makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
@@ -241,6 +241,33 @@ window.__suite = async function (only, foot) {
       check('roof pushed down twice', measure(), { vol: 96 * 12, planes: 6 });
       setFloors(blk().id, 4, true); check('then a floor added', measure(), { vol: 96 * 16.5, planes: 6 });
       setFloors(blk().id, 2, true); check('then down to 2 floors', measure(), { vol: 96 * 7.5, planes: 6 });
+    },
+    top_floor_gone(f) {
+      // AK, 22 Dec: the roof of a two-floor block pushed down a whole floor. The block is now one floor high and says
+      // so; floors added after that are built and seen.
+      makeBlock(f, 2); const A = f.w * f.dpt, { u, v } = frame(f), p = h => V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, h]);
+      tap(p(9), [0, 0, 1], true); push(-FH);
+      check('roof pushed down a whole floor: one floor left', measure(), { vol: A * FH, planes: 6, fa: [A] });
+      setFloors(blk().id, 3, true); check('then 3 floors: all three are built', measure(), { vol: A * 3 * FH, planes: 6, fa: [A, A, A] });
+      undo(); check('undo: back to one floor', measure(), { vol: A * FH, fa: [A] });
+    },
+    top_floor_gone_side(f) {
+      // The same done from the side: the top floor's band pushed back right through the block.
+      makeBlock(f, 2); const A = f.w * f.dpt, w = wallPoint(f, 'S', 6, FH + 2); tap(w.p, w.n); push(-f.dpt);
+      check('top floor pushed back through: one floor left', measure(), { vol: A * FH, planes: 6, fa: [A] });
+      setFloors(blk().id, 3, true); check('then 3 floors: all three are built', measure(), { vol: A * 3 * FH, planes: 6, fa: [A, A, A] });
+    },
+    old_model_floors(f) {
+      // A block saved by 0.8.3 with its top floor emptied by a roof push: asking for 3 floors builds all three.
+      makeBlock(f, 2); const A = f.w * f.dpt, { u, v } = frame(f), p = h => V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, h]);
+      tap(p(9), [0, 0, 1], true); previewDepth(-FH); faceEd = null;   // the edit as 0.8.3 left it: not trimmed
+      setFloors(blk().id, 3, true); check('an old emptied top floor: 3 floors all built', measure(), { vol: A * 3 * FH, fa: [A, A, A] });
+    },
+    roof_part_floor(f) {
+      // Not a whole floor: the roof pushed down 2 m stays an edit, and the block keeps its two floors.
+      makeBlock(f, 2); const A = f.w * f.dpt, { u, v } = frame(f), p = h => V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, h]);
+      tap(p(9), [0, 0, 1], true); push(-2);
+      check('roof down 2 m: still two floors', measure(), { vol: A * (2 * FH - 2), planes: 6, fa: [A, A] });
     },
     move_turn(f) {
       // A block with a pulled floor, a recess and a roof cut, moved 7.5 m and turned 30°: same volume, same floor

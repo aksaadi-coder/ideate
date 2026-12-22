@@ -1873,7 +1873,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.3 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.8.4 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
@@ -2689,9 +2689,26 @@ function dropAbove(nb) {
   return keep.length === nb.ops.length ? nb : Object.assign({}, nb, { ops: keep });
 }
 function stampOps(b) { return b.ops && b.ops.some(o => !o.top && !o.h0) ? Object.assign({}, b, { ops: b.ops.map(o => o.top || o.h0 ? o : Object.assign({}, o, { h0: b.h })) }) : b; }
+/* When pushes have taken away whole floors at the top (the roof pushed down a floor, or the top floor pushed back right
+   through), the block is made that many floors lower, so it says how many floors it really has and floors added
+   later are built. Cuts from the roof keep their bottoms where they were; side edits wholly above go with the floors.
+   Only done when the solid comes out exactly the same. */
+function trimEmptyFloors(b) {
+  if (!hasOps(b)) return b; const fl = expandStack(stackOf(b)); if (fl.length < 2) return b;
+  // Floors counted from the top while nothing solid is left above their floor level (a speck-free test: volume, not
+  // the outline's highest point, which can keep a zero-thickness trace).
+  const so = solidOf(b); if (!so) return b; const base = baseOf(b), lv = []; { let z = 0; fl.forEach(f => { lv.push(z); z += f.h; }); }
+  let n = fl.length; while (n > 1 && so.trimByPlane([0, 0, 1], base + lv[n - 1] + 1e-4).volume() < 1e-4) n--;
+  if (n < 1 || n >= fl.length) return b;
+  const nb = withFloors(b, n), drop = b.h - nb.h;
+  const out = Object.assign({}, nb, { ops: (nb.ops || []).map(o => o.top && o.d < 0 ? Object.assign({}, o, { d: Math.round((o.d + drop) * 1e6) / 1e6 }) : o).filter(o => !o.top || Math.abs(o.d) >= 0.01) });
+  const s2 = solidOf(out), v1 = so.volume(), v2 = s2 ? s2.volume() : polyAreaM2(out.pts) * out.h;
+  return Math.abs(v2 - v1) <= 1e-4 * Math.max(1, v1) ? out : b;
+}
 function setFloors(id, n, rec) {
   const before = blocks().slice(), b = before.find(k => k.id === id); if (!b) return;
-  P.blocks = before.map(k => k.id === id ? withFloors(stampOps(k), n) : k);
+  // A block whose top floors were emptied before this fix is put right first, so the floors asked for are all built.
+  P.blocks = before.map(k => k.id === id ? withFloors(stampOps(trimEmptyFloors(k)), n) : k);
   if (rec) recordBlocks(before);
   afterHeight(id);
 }
@@ -3381,6 +3398,7 @@ function saveFaceStep() {
   if (!faceEd || !faceEd.before) return;
   { const b = blocks().find(k => k.id === faceEd.id), so = b && solidOf(b);
     if (so && so.volume() < 0.01) { P.blocks = blocks().filter(k => k.id !== faceEd.id); recordBlocks(faceEd.before); const nm = b.name || 'Block'; faceEd = null; blkSel = null; $('#fdim').classList.remove('open'); refreshPill(); build3D(); renderAreas(); dirty(true); toast(nm + ' pushed right through, so it is gone. Undo brings it back'); return; } }
+  P.blocks = blocks().map(k => k.id === faceEd.id ? trimEmptyFloors(k) : k);
   const same = JSON.stringify(faceEd.before.find(k => k.id === faceEd.id)) === JSON.stringify(blocks().find(k => k.id === faceEd.id));
   if (!same) { recordBlocks(faceEd.before); H[H.length - 1].face = faceEd.sid; faceEd.hAt = H.length; }
   faceEd.before = null; dirty(true);
