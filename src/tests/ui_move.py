@@ -8,17 +8,18 @@ from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.environ.get('SITE') or os.path.join(HERE, '..', 'dist', 'site'); PORT = 8795
 HOOK = """window.__st = () => ({ blocks: blocks().map(b => ({ id: b.id, c: b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length / PXM, t[1] + q[1] / b.pts.length / PXM], [0, 0]), a: polyAreaM2(b.pts), e0: [(b.pts[1][0] - b.pts[0][0]) / PXM, (b.pts[1][1] - b.pts[0][1]) / PXM], free: !!b.free, src: b.src })),
   sel: sel && { n: sel.ids.size, nb: sel.blocks ? sel.blocks.size : 0, xf: !!sel.xf }, h: H.length, strokes: activeSheet().strokes.map(s => s.p.reduce((t, q) => [t[0] + q[0] / s.p.length / PXM, t[1] + q[1] / s.p.length / PXM], [0, 0])) });
-window.__handle = () => { if (!v3d) { const d = planDial(); if (!d) return null; const R = PDIAL_PX, at = (a, f) => [d.s[0] + Math.cos(d.r + a) * R * f, d.s[1] + Math.sin(d.r + a) * R * f];
-    return { centre: d.s, a0: at(0, .6), a3: at(Math.PI / 2, .6), a2: at(Math.PI, .6), a1: at(-Math.PI / 2, .6), X: at(0, 1.56), ring: at(Math.PI, 1), ringR: R, dir: { a0: dialDir('a0'), a1: dialDir('a1'), a2: dialDir('a2'), a3: dialDir('a3') }, rect: dialRect() }; }
-  const g = T.gXf; if (!g || !g.visible) return null; g.updateMatrixWorld(true); const out = {};
-  const P2 = v => { const q = project3(g.localToWorld(v)); return [q[0], q[1]]; }, V = (x, z) => new T.THREE.Vector3(x, 0.005, z);
-  out.centre = P2(V(0, 0)); out.a0 = P2(V(0.6, 0)); out.a2 = P2(V(-0.6, 0)); out.a1 = P2(V(0, -0.6)); out.a3 = P2(V(0, 0.6)); out.X = P2(V(1.56, 0)); out.ring = P2(V(-1, 0)); out.ringR = Math.hypot(out.ring[0] - out.centre[0], out.ring[1] - out.centre[1]);
-  out.dir = { a0: dialDir('a0'), a1: dialDir('a1'), a2: dialDir('a2'), a3: dialDir('a3') }; const r = g.scale.x, k = project3(g.position.clone()), e = project3(g.position.clone().add(new T.THREE.Vector3(r, 0, 0)));
-  out.rect = { x0: k[0] - 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]), x1: k[0] + 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]), y0: k[1] - 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]), y1: k[1] + 1.1 * Math.hypot(e[0] - k[0], e[1] - k[1]) }; return out; };
+window.__handle = () => { const k = gizMarks(); if (!k.length) return null; const o = gizScreen(gizAt()), out = { centre: [o[0], o[1]], ways: gizWays(), dir: {}, rect: dialRect() };
+  k.forEach(q => { out[q.kind === 'turn' ? 'ring' : q.kind] = [q.c[0], q.c[1]]; }); out.ways.forEach(w => { out.dir[w] = dialDir(w); });
+  if (out.ring) out.ringR = Math.hypot(out.ring[0] - o[0], out.ring[1] - o[1]); return out; };
+window.__lift = () => T.gBlocks.children.filter(o => o.userData.kind === 'block').map(o => o.position.y - o.userData.y0);
+window.__top = () => { const b = blocks()[0]; return b.pts.map(q => project3(toV(T.THREE, q[0], q[1], baseOf(b) + b.h))); };
+window.__pt = i => blocks()[0].pts[i].map(v => v / PXM);
+window.__pv = () => sel.pv.map(v => v / PXM);
+window.__z = () => blocks().map(b => baseOf(b));
 window.__blockRect = () => { const b = blocks()[0], base = baseOf(b), all = []; b.pts.forEach(q => { all.push(project3(toV(T.THREE, q[0], q[1], base))); all.push(project3(toV(T.THREE, q[0], q[1], base + b.h))); }); return { x0: Math.min(...all.map(p => p[0])), y0: Math.min(...all.map(p => p[1])), x1: Math.max(...all.map(p => p[0])), y1: Math.max(...all.map(p => p[1])) }; };
 window.__bbox = () => { const b = blocks()[0]; const xs = b.pts.map(q => q[0] * V.z + V.x), ys = b.pts.map(q => q[1] * V.z + V.y); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 window.__candPt = () => { const sh = activeSheet(), used = new Set(blocks().filter(b => !b.free).map(b => b.src)), c = closedShapes(sh).find(x => !used.has(x.src)); if (!c) return null; const cx = c.pts.reduce((t, q) => t + q[0], 0) / c.pts.length, cy = c.pts.reduce((t, q) => t + q[1], 0) / c.pts.length; const q = project3(toV(T.THREE, cx, cy, sh.height)); return [q[0], q[1]]; };
-window.__uiHit = () => uiRects().filter(u => overlaps(u, dialRect())).length;
+window.__uiHit = () => { const r = dialRect(); return [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').filter(el => { const q = el.getBoundingClientRect(); return q.width > 10 && !(q.right <= r.x0 || q.left >= r.x1 || q.bottom <= r.y0 || q.top >= r.y1); }).length; };
 window.__mb = () => moveBlock(blocks()[0].id);
 window.__cam = o => { Object.assign(T.cam, o); placeCamera(); render3D(); };
 """
@@ -90,11 +91,11 @@ async def main():
             h = await pg.evaluate("__handle()"); check('the dial is showing', bool(h and h.get('a0')), h)
             br = await pg.evaluate("__blockRect()"); r_ = h['rect']
             ui = await pg.evaluate("__uiHit()"); check('the dial keeps clear of the panels and view cube', ui == 0, ui)
-            check('the dial sits clear of the block', r_['x1'] <= br['x0'] or r_['x0'] >= br['x1'] or r_['y1'] <= br['y0'] or r_['y0'] >= br['y1'], (r_, br))
+            check('the control stands on the block, with its up arrow', br['x0'] < h['centre'][0] < br['x1'] and br['y0'] < h['centre'][1] < br['y1'] and 'z' in h and 'free' in h and 'ring' in h, (h, br))
             await pg.screenshot(path='/tmp/mv1.png')
             h0 = (await pg.evaluate("__st()"))['h']
             # Drag each arrow outward: the block moves that way only
-            for k in ['a0', 'a1']:
+            for k in h['ways']:
                 h = await pg.evaluate("__handle()"); st = await pg.evaluate("__st()"); cb = st['blocks'][0]['c']
                 p = h[k]; cc = h['centre']; d = (p[0] - cc[0], p[1] - cc[1]); L = math.hypot(*d)
                 await drag(m, (p[0], p[1]), (p[0] + d[0] / L * 110, p[1] + d[1] / L * 110)); await pg.wait_for_timeout(500)
@@ -119,12 +120,12 @@ async def main():
             hm = await pg.evaluate("__handle()")
             check('after turning, the dial is still where it was', math.hypot(hm['centre'][0] - cc[0], hm['centre'][1] - cc[1]) < 1.5, (hm['centre'], cc))
             b3 = (await pg.evaluate("__st()"))['blocks'][0]; e1 = b3['e0']; turned = math.degrees(math.atan2(e1[1], e1[0]) - math.atan2(e0[1], e0[0]))
-            check('the ring turns it', abs(turned) > 5, turned)
+            check('the arc turns it', abs(turned) > 5, turned)
             check('turning keeps its centre and area', math.hypot(b3['c'][0] - b2['c'][0], b3['c'][1] - b2['c'][1]) < 0.05 and abs(b3['a'] - A) < 1e-6, (b3['c'], b2['c']))
             await pg.screenshot(path='/tmp/mv2.png')
             # Tap an arrow: the pad opens for that way; 3 m
-            h = await pg.evaluate("__handle()"); st = await pg.evaluate("__st()"); cb = st['blocks'][0]['c']; dw = h['dir']['a2']
-            await m.click(*h['a2']); await pg.wait_for_timeout(300)
+            h = await pg.evaluate("__handle()"); st = await pg.evaluate("__st()"); cb = st['blocks'][0]['c']; dw = h['dir'][h['ways'][0]]
+            await m.click(*h[h['ways'][0]]); await pg.wait_for_timeout(300)
             check('tapping an arrow opens the number pad', await pg.is_visible('#numpad'))
             check('the pad says which way', 'Move' in await pg.inner_text('#npT'), await pg.inner_text('#npT'))
             await pg.screenshot(path='/tmp/mv5.png')
@@ -133,18 +134,41 @@ async def main():
             check('typing 3 moves it 3 m that way', abs((ca[0] - cb[0]) * dw[0] + (ca[1] - cb[1]) * dw[1] - 3) < 1e-6, ca)
             # Tap the ring: turn back square
             h = await pg.evaluate("__handle()"); await m.click(*h['ring']); await pg.wait_for_timeout(300)
-            check('tapping the ring opens the pad for turning', 'Turn' in await pg.inner_text('#npT'))
+            check('tapping the arc opens the pad for turning', 'Turn' in await pg.inner_text('#npT'))
             await pg.keyboard.type(str(round(-turned))); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
             hm = await pg.evaluate("__handle()")
             check('a typed turn leaves the dial where it is', math.hypot(hm['centre'][0] - h['centre'][0], hm['centre'][1] - h['centre'][1]) < 1.5, (hm['centre'], h['centre']))
-            await m.click(*hm['X']); await pg.wait_for_timeout(300)
-            check('tapping the X opens the pad for that way', await pg.is_visible('#numpad') and 'Move' in await pg.inner_text('#npT'))
+            await m.click(*hm['z']); await pg.wait_for_timeout(300)
+            check('tapping the up arrow opens the pad for that way', await pg.is_visible('#numpad') and 'Move' in await pg.inner_text('#npT'))
             await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
             if await pg.is_visible('#numpad'): await m.click(20, 600); await pg.wait_for_timeout(300)
             e2 = (await pg.evaluate("__st()"))['blocks'][0]['e0']
             check('typing a turn turns it back square', abs(math.degrees(math.atan2(e2[1], e2[0]) - math.atan2(e0[1], e0[0]))) < 1.01, e2)
+            # Up and down: drag, stop at the ground, type the height; undo each
+            n0 = (await pg.evaluate("__st()"))['h']; h = await pg.evaluate("__handle()"); c1 = (await pg.evaluate("__st()"))['blocks'][0]['c']; q = h['z']
+            await m.move(*q); await m.down()
+            for k in range(1, 13): await m.move(q[0], q[1] - k * 8); await asyncio.sleep(0.01)
+            await pg.wait_for_timeout(200); y1 = await pg.evaluate("__lift()"); await pg.screenshot(path='/tmp/mv9.png')
+            await m.up(); await pg.wait_for_timeout(500); z1 = (await pg.evaluate("__z()"))[0]; c2 = (await pg.evaluate("__st()"))['blocks'][0]
+            check('the up arrow lifts it, and only up', z1 > 0.5 and math.dist(c1, c2['c']) < 1e-9 and abs(c2['a'] - A) < 1e-6, (z1, c1, c2))
+            check('it follows the finger while it is lifted', y1 and abs(y1[0] - z1) < 1e-6, (y1, z1)); check('in 0.1 m steps (z)', abs(z1 * 10 - round(z1 * 10)) < 1e-6, z1)
+            await pg.screenshot(path='/tmp/mv10.png')
+            h = await pg.evaluate("__handle()"); q = h['z']; await m.move(*q); await m.down()
+            for k in range(1, 13): await m.move(q[0], q[1] + k * 8 + (k == 12) * 3); await asyncio.sleep(0.01)
+            await m.up(); await pg.wait_for_timeout(500); z2 = (await pg.evaluate("__z()"))[0]; check('brought down near the ground, it lands on it', z2 == 0, z2)
+            await pg.click('#gizLev'); await pg.wait_for_timeout(300); await pg.keyboard.type('4.5'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
+            check('typing a height puts it there', (await pg.evaluate("__z()"))[0] == 4.5, await pg.evaluate("__z()")); check('the height shows beside Copy', '+4.5 m' in await pg.inner_text('#gizLev'), await pg.inner_text('#gizLev'))
+            check('one step in the history for each', (await pg.evaluate("__st()"))['h'] == n0 + 3, n0)
+            await pg.click('[data-act=undo]'); await pg.wait_for_timeout(400); check('undo takes it back to the ground', (await pg.evaluate("__z()"))[0] == 0); await pg.evaluate("__mb()"); await pg.wait_for_timeout(400)
+            # The turning point: the dot goes to a corner, and a turn leaves that corner where it is
+            h = await pg.evaluate("__handle()"); cn = await pg.evaluate("__top()"); far = min(range(4), key=lambda i: -cn[i][1])
+            P0 = await pg.evaluate(f"__pt({far})"); await drag(m, h['dot'], cn[far][:2]); await pg.wait_for_timeout(300)
+            pv = await pg.evaluate("__pv()"); check('the dot goes to a corner', math.dist(pv, P0) < 1e-6, (pv, P0)); await pg.screenshot(path='/tmp/mv11.png')
+            h = await pg.evaluate("__handle()"); await m.click(*h['ring']); await pg.wait_for_timeout(300); await pg.keyboard.type('30'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
+            P1 = await pg.evaluate(f"__pt({far})"); c3 = (await pg.evaluate("__st()"))['blocks'][0]['c']; check('it turns about that corner', math.dist(P0, P1) < 1e-6 and math.dist(c3, c1) > 0.5, (P0, P1))
+            await pg.click('[data-act=undo]'); await pg.wait_for_timeout(300); await pg.evaluate("__mb()"); await pg.wait_for_timeout(400)
             # Copy
-            await pg.click('[data-act=selCopy]'); h = await pg.evaluate("__handle()"); await m.click(*h['a1']); await pg.wait_for_timeout(300); await pg.keyboard.type('20'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)
+            await pg.click('[data-act=selCopy]'); h = await pg.evaluate("__handle()"); await m.click(*h[h['ways'][1]]); await pg.wait_for_timeout(300); await pg.keyboard.type('20'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)
             st = await pg.evaluate("__st()"); check('Copy leaves the original and adds a copy', len(st['blocks']) == 2 and st['sel']['nb'] == 1, len(st['blocks']))
             await pg.screenshot(path='/tmp/mv3.png')
             # Undo all the way to before Move
@@ -158,7 +182,7 @@ async def main():
             await pg.click('[data-act=blkMove]'); await pg.wait_for_timeout(300); await pg.click('[data-act=selLines]'); await pg.wait_for_timeout(300)
             st = await pg.evaluate("__st()"); check('With its lines takes the 4 lines too', st['sel']['n'] == 4, st['sel'])
             s_before = st['strokes']
-            h = await pg.evaluate("__handle()"); await m.click(*h['a0']); await pg.wait_for_timeout(300); await pg.keyboard.type('5'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)
+            h = await pg.evaluate("__handle()"); await m.click(*h[h['ways'][0]]); await pg.wait_for_timeout(300); await pg.keyboard.type('5'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(600)
             st = await pg.evaluate("__st()"); moved = [math.hypot(a[0] - b2_[0], a[1] - b2_[1]) for a, b2_ in zip(st['strokes'], s_before)]
             check('the lines moved 5 m with it, and only those', sorted(round(x, 6) for x in moved) == [0, 0, 0, 0, 5, 5, 5, 5], moved)
             check('moved with its lines, it stays tied to them', not st['blocks'][0]['free'], st['blocks'][0])
@@ -175,7 +199,7 @@ async def main():
             st = await pg.evaluate("__st()"); check('the knife takes the block with its lines', st['sel'] and st['sel']['nb'] == 1 and st['sel']['n'] == 4, st['sel'])
             check('the selection bar shows the block', '1 block' in await pg.inner_text('#selbar'), await pg.inner_text('#selbar'))
             cbk = st['blocks'][0]['c']; sbk = st['strokes']; zoom = 1
-            mid = ((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2)
+            mid = ((bx[0] + bx[2]) / 2 - 24, (bx[1] + bx[3]) / 2 + 24)   # beside the dot, which has a drag of its own
             await drag(m, mid, (mid[0] + 120, mid[1] + 60)); await pg.wait_for_timeout(500)
             st = await pg.evaluate("__st()"); dB = (st['blocks'][0]['c'][0] - cbk[0], st['blocks'][0]['c'][1] - cbk[1]); dS = (st['strokes'][0][0] - sbk[0][0], st['strokes'][0][1] - sbk[0][1])
             check('dragging the selection moves the block and its lines together', math.hypot(*dB) > 1 and abs(dB[0] - dS[0]) < 1e-6 and abs(dB[1] - dS[1]) < 1e-6, (dB, dS))
@@ -191,6 +215,8 @@ async def main():
                 ui = await pg.evaluate("__uiHit()"); check('in plan the dial keeps clear of the panels', ui == 0, ui)
                 check('in plan, dragging an arrow moves it that way', (ca[0] - cb[0]) * dw[0] + (ca[1] - cb[1]) * dw[1] > 0.5, (ca, cb))
                 await pg.screenshot(path='/tmp/mv6.png')
+                await pg.click('#gizLev'); await pg.wait_for_timeout(300); await pg.keyboard.type('3'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
+                check('in plan, the height can be typed', (await pg.evaluate("__z()"))[0] == 3, await pg.evaluate("__z()"))
             check('no page errors', not errs, errs)
             await b.close()
     finally:

@@ -44,8 +44,12 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 #numpad.shake{animation:npShake .32s}
 @keyframes npShake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 #numpad .npt{font-size:13px;font-weight:600;color:var(--sub);padding:0 4px;display:flex;align-items:center;gap:6px}
-.xfLab{position:fixed;transform:translate(-50%,-50%);font:600 12px/1 -apple-system,'SF Pro Text','Inter',system-ui,sans-serif;color:#1D1D1F;pointer-events:none;z-index:3;text-shadow:0 0 2px #F4F2ED,0 0 2px #F4F2ED,0 0 3px #F4F2ED;display:none}
-.dark .xfLab{color:#ECEAE5;text-shadow:0 0 2px #1C1C1E,0 0 2px #1C1C1E,0 0 3px #1C1C1E}.xfLab.on{color:#F26B1D}
+#giz{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#giz .rim{fill:#1D1D1F;stroke:#1D1D1F;stroke-width:5.5;stroke-linejoin:round}#giz .bod{fill:#fff;stroke:#fff;stroke-width:2.4;stroke-linejoin:round}#giz .bod.on{fill:#F26B1D;stroke:#F26B1D}
+#giz .dt{fill:#fff;stroke:#1D1D1F;stroke-width:1.5}#giz .ct{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}#giz text{font:600 14px Inter,-apple-system,system-ui,sans-serif;fill:#B8450A}.dark #giz text{fill:#FF9A5C}
+#gizChips{position:fixed;display:none;gap:6px;transform:translateX(-50%)}
+#gizChips button{height:44px;min-width:44px;padding:0 11px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--panel);border:1px solid var(--edge);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+#gizChips button.on{background:var(--ink);color:var(--onInk)}
 .xfIn{position:fixed;width:40px;height:40px;opacity:0;pointer-events:none;outline:none!important}
 .shapeChip{position:fixed;z-index:6;display:none;height:30px;padding:0 12px;border-radius:10px;border:0;background:var(--ink);color:var(--onInk);font:600 13px/30px Inter,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .shapeBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:28px;display:none;align-items:center;gap:8px;padding:8px;border-radius:18px}
@@ -86,6 +90,8 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 </style>
 <div id="stage"><canvas id="ink"></canvas><canvas id="live"></canvas></div>
 <svg id="guides" aria-hidden="true"></svg>
+<svg id="giz" aria-hidden="true"></svg>
+<div id="gizChips"><button id="gizCopy" data-act="selCopy" aria-label="Copy: moves leave the original" title="Copy: moves leave the original" aria-pressed="false"></button><button id="gizLev" data-act="selLevel" aria-label="Height above the ground" title="Height above the ground"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 4h10L8 11z"/><path d="M8 4v7L3 4z" fill="currentColor"/><path d="M1 13.5h14"/></svg><span></span></button></div>
 
 <div id="tl" class="panel chrome">
   <button class="ib" data-act="library" aria-label="Projects"></button>
@@ -584,7 +590,7 @@ function need(live) { if (live !== 'live') needMain = true; needLive = true; if 
 function frame() {
   raf = 0;
   if (v3d && T) {
-    // Lines changed since the scene was built: the fills of closed shapes and the dial are rebuilt with them, once the
+    // Lines changed since the scene was built: the fills of closed shapes are rebuilt with them, once the
     // Pencil lifts or the slider is let go.
     if (needMain) { needMain = false; if (S3) S3.dirty = true; if (P && !penDown && !selBefore && !smoothSess && builtKey !== sketchKey()) build3D(); else sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
   // In plan, the blocks under the drawing follow edits to their lines too, and a moving selection's blocks with it.
@@ -655,7 +661,7 @@ function drawGrid(ctx, w, h, v, dpr) {
 
 /* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
-function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
+function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d) drawGiz(); }
 // keep: draw over what is there already (in 3D, the selected lines), rather than start afresh.
 function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); if (!keep) lx.clearRect(0, 0, W, Hh);
@@ -1271,7 +1277,7 @@ function finishCut(pts) {
     // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
     const mode = loopMode(pts); let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
     for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode), gb = blocksInLoop(o.id, pts); if (got.size + gb.size > ids.size + bl.size) { ids = got; bl = gb; from = o; } }
-    // A loop around nothing selects nothing: no empty selection, no dial.
+    // A loop around nothing selects nothing: no empty selection, no control.
     if (!ids.size && !bl.size) { toast(cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop'); return; }
     if (from !== sh) { P.active = from.id; renderSheets(); need(); }
     sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
@@ -1299,7 +1305,7 @@ function finishCut(pts) {
   else toast('Draw a loop to select, or a line across strokes to cut them');
 }
 /* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
-   it, ready to move or turn with the dial. The active layer is looked at first, then the other visible layers from the top down. */
+   it, ready to move or turn. The active layer is looked at first, then the other visible layers from the top down. */
 function tapSelect(w, quiet) {
   const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active).reverse()).filter(o => o.visible);
   for (const sh of order) {
@@ -1529,16 +1535,16 @@ function tieBlocks(sh, nbIds) {
 function commitMove() {
   if (!selMoving()) return;
   const nb = sel.blocks ? sel.blocks.size : 0;
-  if (!sel.ids.size && !nb) { sel.dx = sel.dy = 0; sel.rot = 0; return; }
-  const m = selMat(), sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
+  if (!sel.ids.size && !nb) { sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; return; }
+  const m = selMat(), dz = sel.dz || 0, lift = o => dz ? atZ(o, zOf(o) + dz) : o, sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
   // Lines: moved, or copied with the originals left where they were.
-  sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = mapStroke(s, m); ids.add(n.id); return copy ? [s, n] : [n]; });
+  sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = lift(mapStroke(s, m)); ids.add(n.id); return copy ? [s, n] : [n]; });
   // Blocks: moved or copied with every push and pull. Moved with their lines, they stay tied to them; on their own, they are let go.
   if (nb) {
     const withLines = sel.ids.size > 0, nbIds = new Set(), out = [];
     for (const b of blocks()) {
       if (!sel.blocks.has(b.id)) { out.push(b); continue; }
-      const n = mapBlock(b, m); if (copy) { n.id = uid(); n.name = 'Block ' + (blocks().length + out.length + 1); out.push(b); }
+      const n = lift(mapBlock(b, m)); if (copy) { n.id = uid(); n.name = 'Block ' + (blocks().length + out.length + 1); out.push(b); }
       if (!withLines) n.free = true;
       out.push(n); nbIds.add(n.id);
     }
@@ -1547,8 +1553,7 @@ function commitMove() {
   }
   if (sel.loop) sel.loop = sel.loop.map(q => mapPt(m, q));
   if (sel.pv) sel.pv = mapPt(m, sel.pv);
-  if (sel.dialAt && !sel.rot) sel.dialAt = [sel.dialAt[0] + sel.dx, sel.dialAt[1] + sel.dy];   // the dial goes with a move, stays for a turn
-  sel.ids = ids; sel.dx = sel.dy = 0; sel.rot = 0; sel.sc = null;
+  sel.ids = ids; sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; sel.sc = null;
   H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL();
   need(); if (nb) { renderAreas(); if (v3d || T) build3D(); }
 }
@@ -2059,7 +2064,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.13 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.14 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2237,7 +2242,8 @@ document.addEventListener('click', async e => {
       if (sel.pv) sel.pv = [sel.pv[0] + off, sel.pv[1] + off];
       H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); F = []; dirty(); renderTL(); need(); if (nb) { renderAreas(); if (T) build3D(); } break; }
     case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
-    case 'selCopy': sel.copy = !sel.copy; renderSelbar(); toast(sel.copy ? 'Each move now leaves the original in place' : 'Moves move the original again'); break;
+    case 'selLevel': if (sel) xfPad('lev'); break;
+    case 'selCopy': sel.copy = !sel.copy; renderSelbar(); need('live'); toast(sel.copy ? 'Each move now leaves the original in place' : 'Moves move the original again'); break;
     case 'selLines': { commitMove(); const b = selBlocks()[0]; if (!b) break; sel.lines = !sel.lines; sel.ids = sel.lines ? outlineStrokes(b) : new Set(); sel.pv = selCentre(); renderSelbar(); need(); if (T) build3D();
       toast(sel.lines ? (sel.ids.size ? 'Its lines move with it' : 'No lines found along its outline') : 'Just the block'); break; }
     case 'blkMove': if (faceSel && !blkSel) moveShape(faceSel); else moveBlock(blkSel); break;
@@ -2480,9 +2486,9 @@ function init3D() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.13 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
-  const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false; const gXf = new THREE.Group(); gXf.visible = false;
-  scene.add(gBlocks, gSketch, gCand, gGizmo, gXf, gCopy);
-  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gXf, gCopy, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
+  const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false;
+  scene.add(gBlocks, gSketch, gCand, gGizmo, gCopy);
+  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gCopy, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
   c.addEventListener('pointerdown', d3Down, { passive: false });
   c.addEventListener('wheel', e => { e.preventDefault(); T.cam.d = clamp(T.cam.d * Math.exp(e.deltaY * 0.0015), 2, 4000); render3D(); }, { passive: false });
   frameAll(); document.body.classList.add('under');
@@ -2564,7 +2570,7 @@ function build3D() {
   }
   tag(); tagId = null;
   fadeBlocks();
-  drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE); buildXf(THREE);
+  drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE);
   // Lines lie at their own height; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
   const used = new Set(blocks().filter(b => !b.free).map(b => useKey(b.sheet, b.src)));
@@ -2664,13 +2670,12 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
   { const mv = selMoving() && sel.blocks && sel.blocks.size, m = mv ? selMat() : null, r = m ? Math.atan2(m.b, m.a) : 0;
     // Copying: the originals stay where they are, as stand-ins that share the blocks' own geometry.
     if (!mv || !sel.copy) T.gCopy.clear();
-    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); k.rotation.y = 0; k.position.x = k.position.z = 0; T.gCopy.add(k); }
+    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); k.rotation.y = 0; k.position.x = k.position.z = 0; k.position.y = o.userData.y0 === undefined ? o.position.y : o.userData.y0; T.gCopy.add(k); }
     for (const o of T.gBlocks.children) { if (o.userData.bid === undefined) continue;
       if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
-      if (mv && sel.blocks.has(o.userData.bid)) { o.rotation.y = -r; o.position.x = m.e / PXM; o.position.z = m.f / PXM; o.scale.x = o.scale.z = Math.hypot(m.a, m.b); o.userData.xfm = 1; }
-      else if (o.userData.xfm) { o.rotation.y = 0; o.position.x = 0; o.position.z = 0; o.scale.x = o.scale.z = 1; o.userData.xfm = 0; } }
-    T.gXf.visible = v3d && !!T.gXf.userData.on; if (T.gXf.visible) placeXf(); xfLabels(); }
-  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); placePill(); renderCam();
+      if (mv && sel.blocks.has(o.userData.bid)) { o.rotation.y = -r; o.position.x = m.e / PXM; o.position.z = m.f / PXM; o.position.y = o.userData.y0 + (sel.dz || 0); o.scale.x = o.scale.z = Math.hypot(m.a, m.b); o.userData.xfm = 1; }
+      else if (o.userData.xfm) { o.rotation.y = 0; o.position.x = 0; o.position.z = 0; o.position.y = o.userData.y0; o.scale.x = o.scale.z = 1; o.userData.xfm = 0; } } }
+  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam();
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
@@ -4075,9 +4080,9 @@ function live3() {
     for (const z of zsOf(selStrokes())) { if (z === low && flat) { const p = S3.lift.get(z); if (p) p.m.visible = false; continue; }
       let p = S3.lift.get(z); if (!p) { p = texPlane(THREE, 3); S3.g.add(p.m); S3.lift.set(z, p); }
       if (p.cv.width !== w || p.cv.height !== h) { p.cv.width = w; p.cv.height = h; } const c = p.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(k, 0, 0, k, -reg[0] * k, -reg[1] * k);
-      faded(c, opOf(sh), at(z)); placeTex(p, reg, sh.height + z + 0.02); } }
+      faded(c, opOf(sh), at(z)); placeTex(p, reg, sh.height + z + 0.02 + (sel.dz || 0)); } }
   drawLiveTo(ctx, dpr, v, w / dpr, h / dpr, true);
-  placeTex(L, reg, y + 0.02); render3D();
+  placeTex(L, reg, y + 0.02 + (sel && !live && sel.dz || 0)); render3D();
 }
 // The height the Pencil works at in 3D. New lines go on the layer's own height; the eraser, the selection tool and Trim
 // go to the lines under the Pencil, or to the only height the layer has lines at.
@@ -4222,9 +4227,9 @@ function drawFootprints(ctx, v, dpr) {
 /* ---------- Move and turn ----------
    A selection can hold lines and blocks: the knife's loop takes the blocks standing inside it with the lines, and a
    block's own menu has Move for the block alone. The selection is dragged as before, or moved and turned with the
-   handle in 3D: two arrows (along and across), a centre pad for free moves, and a ring to turn. Each drag is one
+   control below: arrows, a square for free moves, and an arc to turn. Each drag is one
    step in the history; Copy leaves the original where it was. */
-const selMoving = () => !!(sel && (sel.dx || sel.dy || sel.rot || (sel.sc && (sel.sc.k !== 1 || sel.sc.e || sel.sc.f))));
+const selMoving = () => !!(sel && (sel.dx || sel.dy || sel.dz || sel.rot || (sel.sc && (sel.sc.k !== 1 || sel.sc.e || sel.sc.f))));
 // A copy being dragged or turned: the original stays on screen where it is.
 const selCopying = () => !!(sel && sel.copy && selMoving());
 // The selection's move as one map on plan points (px): turn about the pivot, then shift.
@@ -4286,40 +4291,22 @@ function moveShape(f) {
   clearSel(); faceSel = null; blkSel = null;
   sel = { sheet: f.sheet, ids, blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true };
   sel.pv = selCentre(); refreshPill(); renderSelbar(); renderRail(); need(); if (T) build3D();
-  toast('Drag an arrow or the ring, or tap one to type');
+  toast('Drag an arrow or the arc, or tap one to type');
 }
 function moveBlock(id) {
   const b = blocks().find(k => k.id === id); if (!b) return;
   clearSel(); blkSel = null; floorSel = null; stkOpen = false; renderStack();
   sel = { sheet: b.sheet, ids: new Set(), blocks: new Set([id]), dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true };
   sel.pv = selCentre(); refreshPill(); renderSelbar(); renderRail(); need(); if (T) build3D();
-  toast('Drag an arrow or the ring, or tap one to type');
+  toast('Drag an arrow or the arc, or tap one to type');
 }
 
-/* The move-and-turn dial: a small round plate lying on the ground just outside the selection, always the same size
-   on screen, so a big block never hides it. Four arrows (one for each way the selection's sides run), a turning ring
-   round its edge and an orange centre. Drag an arrow to slide that way, the ring to turn, the centre to slide freely;
-   tap an arrow or the ring and the number pad opens for it. Plan and 3D alike. */
-const DIAL_R = 1;   // the dial is built one unit across and scaled each frame
-function buildXf(THREE) {
-  const g = T.gXf; clearGroup(g); g.visible = false; g.userData.on = false;
-  xfLabels();
-  if (!sel || !sel.xf || tf || (!sel.ids.size && !(sel.blocks && sel.blocks.size))) return;
-  g.userData.on = true; if (!v3d) return;
-  // The dial in 3D is the plan dial's own drawing laid on the ground, so both views show the same crisp marks
-  // (see dialFace). Hit areas sit on top, unseen; between them a tap goes through, as in plan.
-  const M = () => new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
-  const flat = (geo, mat, kind) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; if (kind) m.userData.xf = kind; g.add(m); return m; };
-  const hitDisc = (r, x, z, kind) => { const m = flat(new THREE.CircleGeometry(r, 16), M(), kind); m.position.x = x; m.position.z = z; return m; };
-  if (!xfTex) { const c = document.createElement('canvas'); c.width = c.height = DIAL_TEX; xfTex = new THREE.CanvasTexture(c); xfTex.anisotropy = 8; xfTex.premultiplyAlpha = true; }   // premultiplied, so soft edges don't pick up a grey fringe
-  paintDialTex();
-  const face = flat(new THREE.PlaneGeometry(DIAL_TEX / DIAL_TEX_K, DIAL_TEX / DIAL_TEX_K), new THREE.MeshBasicMaterial({ map: xfTex, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false }), null);
-  face.renderOrder = 12;
-  [[0, 'a0'], [Math.PI / 2, 'a1'], [Math.PI, 'a2'], [-Math.PI / 2, 'a3']].forEach(([ang, k]) => { hitDisc(0.24, Math.cos(ang) * 0.58, -Math.sin(ang) * 0.58, k); hitDisc(0.18, Math.cos(ang) * 1.3, -Math.sin(ang) * 1.3, k); if (k === 'a0' || k === 'a1') hitDisc(0.17, Math.cos(ang) * 1.56, -Math.sin(ang) * 1.56, k); });
-  flat(new THREE.RingGeometry(0.84, 1.1, 48), M(), 'turn');
-  hitDisc(0.28, 0, 0, 'free');
-  g.visible = true; placeXf();
-}
+/* The move-and-turn control: flat marks standing at the selection's turning point, always the same size on screen.
+   Three arrows slide it along its own two sides and straight up; a square slides it freely on its level; an arc turns it
+   about the round dot, which can be dragged to a corner. Tap an arrow or the arc and the number pad opens for it. Under
+   the marks, Copy and the height above the ground: the height works in plan too, where the up arrow points at you.
+   One drawing serves plan and 3D: marks are laid out in metres [x, y in plan, height] and projected to the screen. */
+const GZ = { arm: 82, arc: 112, sq: 41 };   // px on screen from the dot to the arrows, the arc and the square
 // The lowest height, above their layer's own, of what is picked.
 function selZ() { const zs = zsOf(selStrokes().concat(selBlocks())); return zs.length ? zs[0] : 0; }
 function xfBase() { const sh = P.sheets.find(s => s.id === sel.sheet); return (sh ? sh.height : 0) + selZ() + 0.03; }
@@ -4330,219 +4317,186 @@ function selGroundPts() {
   if (!pts.length) [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach(q => pts.push(mapPt(m, q)));
   return pts;
 }
-// Where the dial sits: just outside the selection, on the side that leaves it in view and clear of the block.
-function placeXf() {
-  const g = T && T.gXf; if (!g || !g.visible || !sel) return;
-  const THREE = T.THREE, cam = camNow(), [u, v] = selAxes(), r = Math.atan2(u[1], u[0]) + (sel.rot || 0), base = xfBase();
-  // A little larger than in plan, as the ground foreshortens it.
-  const at = (x, y) => toV(THREE, x, y, base), pts = selGroundPts(); if (!pts.length) return;
-  const sizeK = p => { const px = 60 / innerHeight * 2; return cam.isOrthographicCamera ? (cam.top - cam.bottom) / 2 * px : p.distanceTo(cam.position) * Math.tan(cam.fov * Math.PI / 360) * px; };
-  const an = dialAnchor(); if (an) { const p3 = at(an[0], an[1]); g.position.copy(p3); g.rotation.set(0, -r, 0); g.scale.setScalar(Math.max(0.05, sizeK(p3))); xfLabels(); return; }
-  const c = pts.reduce((t, q) => [t[0] + q[0] / pts.length, t[1] + q[1] / pts.length], [0, 0]);
-  const cr = Math.cos(r), sr = Math.sin(r), U = [cr, sr], W = [-sr, cr];
-  let eu = 0, ev = 0; pts.forEach(q => { const d = [q[0] - c[0], q[1] - c[1]]; eu = Math.max(eu, Math.abs(d[0] * U[0] + d[1] * U[1])); ev = Math.max(ev, Math.abs(d[0] * W[0] + d[1] * W[1])); });
-  const sizeAt = sizeK;
-  const tall = Math.max(0.1, ...selBlocks().map(k => k.h));
-  const rectOf = (p3, k) => { const a = project3(p3), e = project3(p3.clone().add(new THREE.Vector3(k, 0, 0))); const rr = Math.hypot(e[0] - a[0], e[1] - a[1]) * 1.65 + 8; return { x0: a[0] - rr, y0: a[1] - rr, x1: a[0] + rr, y1: a[1] + rr, z: a[2] }; };
-  const blockRect = (() => { const all = []; pts.forEach(q => { all.push(project3(at(q[0], q[1]))); all.push(project3(toV(THREE, q[0], q[1], base + tall))); }); return { x0: Math.min(...all.map(p => p[0])), y0: Math.min(...all.map(p => p[1])), x1: Math.max(...all.map(p => p[0])), y1: Math.max(...all.map(p => p[1])) }; })();
-  let best = null; const UIR = uiRects();
-  for (const [du, dv] of [[1, -1], [1, 1], [-1, 1], [-1, -1], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
-    let k = sizeAt(at(c[0], c[1])), p3 = null;
-    for (let it = 0; it < 3; it++) {
-      const gap = (k * 2.1) * PXM, l = Math.hypot(du, dv);
-      const ox = du ? du * (eu + gap) : 0, oy = dv ? dv * (ev + gap) : 0, sc = du && dv ? 1 / Math.SQRT2 * 1.15 : 1;
-      const q = [c[0] + (U[0] * ox + W[0] * oy) * (du && dv ? 0.92 : 1), c[1] + (U[1] * ox + W[1] * oy) * (du && dv ? 0.92 : 1)];
-      p3 = at(q[0], q[1]); k = sizeAt(p3); void l; void sc;
-    }
-    const rc = rectOf(p3, k), on = rc.z < 1 && rc.x0 > 8 && rc.x1 < innerWidth - 8 && rc.y0 > 70 && rc.y1 < innerHeight - 90;
-    const clear = rc.x1 <= blockRect.x0 || rc.x0 >= blockRect.x1 || rc.y1 <= blockRect.y0 || rc.y0 >= blockRect.y1;
-    const ui = UIR.some(u => overlaps(u, rc));
-    const score = (on ? 0 : 100) + (ui ? 50 : 0) + (clear ? 0 : 10) + rc.z;   // in view and clear of the panels first, then of the block, then nearest
-    if (!best || score < best.score) best = { score, p3, k };
+const gizOn = () => !!(P && sel && sel.xf && !tf && (sel.ids.size || (sel.blocks && sel.blocks.size)));
+function gizScreen(p) { if (!v3d) return [p[0] * PXM * V.z + V.x, p[1] * PXM * V.z + V.y, 0]; return project3(toV(T.THREE, p[0] * PXM, p[1] * PXM, p[2])); }
+// The line of sight through a screen point, in metres.
+function gizRay(x, y) {
+  if (!v3d) { const w = toWorld(x, y); return { o: [w[0] / PXM, w[1] / PXM, 0], d: [0, 0, -1] }; }
+  const q = T.raycaster; q.setFromCamera(new T.THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
+  const o = q.ray.origin, d = q.ray.direction; return { o: [o.x, o.z, o.y], d: [d.x, d.z, d.y] };
+}
+const gizFwd = () => { const f = camNow().getWorldDirection(new T.THREE.Vector3()); return [f.x, f.z, f.y]; };
+// How deep a point lies in the view, and how many metres one pixel covers there.
+function gizDepth(p) { const c = camNow().position; return V3.dot([p[0] - c.x, p[1] - c.z, p[2] - c.y], gizFwd()); }
+function gizPx(p) {
+  if (!v3d) return 1 / (V.z * PXM); const cam = camNow();
+  return cam.isOrthographicCamera ? (cam.top - cam.bottom) / innerHeight : Math.max(0.05, gizDepth(p)) * Math.tan(cam.fov * Math.PI / 360) * 2 / innerHeight;
+}
+// Its turning point, after the move so far: half way up the blocks unless the dot was put elsewhere.
+function gizPivot() {
+  const q = sel.sc ? selCentre() : sel.pv || (sel.pv = selCentre()), base = xfBase() - 0.03, top = Math.max(0, ...selBlocks().map(b => baseOf(b) + b.h - base));
+  return [(q[0] + sel.dx) / PXM, (q[1] + sel.dy) / PXM, base + (sel.pvz === undefined ? top / 2 : Math.min(sel.pvz, top)) + (sel.dz || 0)];
+}
+// Where the marks stand: at the turning point, or as near as the screen allows when that is out of view or under a panel.
+function gizAt() {
+  const p = gizPivot(); if (xfDrag && xfDrag.off) return V3.add(p, xfDrag.off);
+  const s = gizScreen(p), fit = (v, a, b) => a > b ? (a + b) / 2 : clamp(v, a, b), behind = v3d && s[2] >= 1;
+  const x = behind ? innerWidth / 2 : fit(s[0], 220, innerWidth - 140), y = behind ? innerHeight / 2 : fit(s[1], 200, innerHeight - 240);
+  if (!behind && Math.hypot(x - s[0], y - s[1]) < 0.5) return p;
+  const r = gizRay(x, y); if (!v3d) return [r.o[0], r.o[1], p[2]];
+  const c = T.cam, depth = behind ? gizDepth([c.tx, c.tz, c.ty]) : gizDepth(p), t = (depth - gizDepth(r.o)) / V3.dot(r.d, gizFwd());
+  return V3.add(r.o, V3.mul(r.d, t));
+}
+// The two level arrows point along the selection's sides, each on the side nearer to you in 3D.
+function gizWays() {
+  if (xfDrag) return xfDrag.ways; let x = 'a0', y = 'a1';
+  if (v3d && Math.sin(T.cam.ph) > 0.12) { const e = [Math.sin(T.cam.th), Math.cos(T.cam.th)], to = k => { const d = dialDir(k); return d[0] * e[0] + d[1] * e[1]; }; if (to('a0') < -1e-6) x = 'a2'; if (to('a1') < -1e-6) y = 'a3'; }
+  return [x, y];
+}
+function gizMarks() {
+  if (!gizOn() || (v3d && !T)) return [];
+  const o = gizAt(), k = gizPx(o), out = [], up = [0, 0, 1], [kx, ky] = gizWays(), x = [...dialDir(kx), 0], y = [...dialDir(ky), 0];
+  const look = !v3d ? up : camNow().isOrthographicCamera ? V3.mul(gizFwd(), -1) : (() => { const c = camNow().position, v = [c.x - o[0], c.z - o[1], c.y - o[2]]; return V3.mul(v, 1 / (Math.hypot(...v) || 1)); })();
+  const at = (u, v, a, b) => gizScreen(V3.add(o, V3.add(V3.mul(u, a * k), V3.mul(v, b * k)))), add = (kind, pts) => out.push({ kind, s: pts, c: [pts.reduce((t, q) => t + q[0] / pts.length, 0), pts.reduce((t, q) => t + q[1] / pts.length, 0)] });
+  const arrow = (kind, a) => {   // turned about its own axis to face you
+    if (Math.abs(V3.dot(a, look)) > 0.96) return; let w = V3.cross(a, look); w = V3.mul(w, 1 / Math.hypot(...w)); const L = GZ.arm;
+    add(kind, [[-20, -2.6], [4, -2.6], [4, -10], [19, 0], [4, 10], [4, 2.6], [-20, 2.6]].map(q => at(a, w, L + q[0], q[1])));
+  };
+  if (Math.abs(look[2]) > 0.16) {   // on the level: not when it is seen edge on
+    const R = GZ.arc, D = Math.PI / 180, half = 15 * GZ.arm / R, tip = 27 * GZ.arm / R, p = [], q = (r, d) => p.push(at(x, y, Math.cos(d * D) * r, Math.sin(d * D) * r));
+    for (let i = -4; i <= 4; i++) q(R + 2.2, 45 + half * i / 4); q(R + 9, 45 + half); q(R - 1, 45 + tip); q(R - 9, 45 + half);
+    for (let i = 4; i >= -4; i--) q(R - 2.2, 45 + half * i / 4); q(R - 9, 45 - half); q(R - 1, 45 - tip); q(R + 9, 45 - half);
+    add('turn', p); const c = GZ.sq; add('free', [[c - 10, c - 10], [c + 10, c - 10], [c + 10, c + 10], [c - 10, c + 10]].map(m => at(x, y, m[0], m[1])));
   }
-  g.position.copy(best.p3); g.rotation.set(0, -r, 0); g.scale.setScalar(Math.max(0.05, best.k)); xfLabels();
+  arrow(kx, x); arrow(ky, y); arrow('z', up);
+  const d = gizScreen(gizPivot()); if (d[2] < 1) out.push({ kind: 'dot', s: [d], c: d });
+  return out;
 }
-/* In plan the dial is drawn flat on the drawing's own live layer (the same design seen from straight above), so it
-   stays crisp at any zoom. */
-const PDIAL_PX = 46;   // its radius on screen
-// The app's own panels on screen (rail, bars, view cube, menus): the dial keeps clear of them too.
-function uiRects() { return [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(el => { const r = el.getBoundingClientRect(); return { x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }; }).filter(r => r.x1 - r.x0 > 10); }
-const overlaps = (a, b) => !(a.x1 <= b.x0 || a.x0 >= b.x1 || a.y1 <= b.y0 || a.y0 >= b.y1);
-function planDial() {
-  if (!sel || !sel.xf || tf) return null; const pts = selGroundPts(); if (!pts.length) return null;
-  const [u] = selAxes(), r = Math.atan2(u[1], u[0]) + (sel.rot || 0), R = PDIAL_PX / V.z;
-  const an = dialAnchor(); if (an) return { c: an, s: [an[0] * V.z + V.x, an[1] * V.z + V.y], r, R };
-  const c = pts.reduce((t, q) => [t[0] + q[0] / pts.length, t[1] + q[1] / pts.length], [0, 0]), U = [Math.cos(r), Math.sin(r)], W = [-U[1], U[0]];
-  let eu = 0, ev = 0; pts.forEach(q => { const d = [q[0] - c[0], q[1] - c[1]]; eu = Math.max(eu, Math.abs(d[0] * U[0] + d[1] * U[1])); ev = Math.max(ev, Math.abs(d[0] * W[0] + d[1] * W[1])); });
-  const xs = pts.map(q => q[0] * V.z + V.x), ys = pts.map(q => q[1] * V.z + V.y), box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-  let best = null; const UIR = uiRects();
-  for (const [du, dv] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
-    const gap = R * 1.8, q = [c[0] + U[0] * du * (eu + gap) + W[0] * dv * (ev + gap), c[1] + U[1] * du * (eu + gap) + W[1] * dv * (ev + gap)];
-    const sx = q[0] * V.z + V.x, sy = q[1] * V.z + V.y, rr = PDIAL_PX * 1.65 + 8;
-    const on = sx - rr > 8 && sx + rr < innerWidth - 8 && sy - rr > 70 && sy + rr < innerHeight - 90, clear = sx + rr <= box.x0 || sx - rr >= box.x1 || sy + rr <= box.y0 || sy - rr >= box.y1;
-    const ui = UIR.some(u => overlaps(u, { x0: sx - rr, y0: sy - rr, x1: sx + rr, y1: sy + rr }));
-    const score = (on ? 0 : 100) + (ui ? 50 : 0) + (clear ? 0 : 10) + (du && dv ? 0 : 1);
-    if (!best || score < best.score) best = { score, c: q, s: [sx, sy] };
+function xfHit(x, y) {
+  let best = null, bd = 1e9;
+  for (const m of gizMarks()) {   // the dot takes only a touch on itself, so a drag from beside it still moves the selection
+    const far = Math.hypot(x - m.c[0], y - m.c[1]);
+    const d = m.kind === 'dot' ? (far < 11 ? 0 : 99) : inPoly([x, y], m.s) ? 0 : Math.min(...m.s.map((a, i) => segDist([x, y], a, m.s[(i + 1) % m.s.length])));
+    if (d < 18 && d + far * 0.05 < bd) { bd = d + far * 0.05; best = m.kind; }
   }
-  return { c: best.c, s: best.s, r, R };
-}
-// The dial's face, drawn at the origin with k the radius of its ring, in the manner of a drawing instrument: a fine
-// ring with a degree scale (every 5°, longer every 45°) and one bold quarter, to turn by; four long axes ending in
-// double chevrons, to move along; a half-filled centre, to move freely. The part being dragged turns orange.
-// In plan each mark gets a thin paper halo so it reads over the lines; in 3D it lies on open ground, where a halo would
-// only show as a grey edge once the texture is filtered.
-function dialFace(ctx, k, lw, act, noHalo, rot, noLetters) {
-  const ink = dark ? '#ECEAE5' : '#1D1D1F', paper = dark ? '#1C1C1E' : '#F4F2ED', halo = dark ? 'rgba(28,28,30,.8)' : 'rgba(255,255,255,.85)', OR = '#F26B1D', P = Math.PI;
-  const mark = (path, col, wid) => { if (!noHalo) { ctx.strokeStyle = halo; ctx.lineWidth = wid + lw * 2; path(); ctx.stroke(); } ctx.strokeStyle = col; ctx.lineWidth = wid; path(); ctx.stroke(); };
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-  const tc = act === 'turn' ? OR : ink;
-  // Turning: fine ring over three quarters with its scale, one bold quarter.
-  mark(() => { ctx.beginPath(); ctx.arc(0, 0, k, -P / 2, P); }, tc, lw * 0.8);
-  mark(() => { ctx.beginPath(); for (let i = 0; i <= 54; i++) { const a = -P / 2 + 0.06 + i * (3 * P / 2 - 0.12) / 54, m = i % 9 === 0, r0 = k * 0.94, r1 = r0 - k * (m ? 0.1 : 0.06);
-    ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); } }, tc, lw * 0.75);
-  mark(() => { ctx.beginPath(); ctx.arc(0, 0, k * 0.985, P + 0.02, 3 * P / 2 - 0.02); }, tc, lw * 4.5);
-  // Moving: four axes with double chevrons.
-  [[0, 'a0'], [P / 2, 'a3'], [P, 'a2'], [-P / 2, 'a1']].forEach(([a, key]) => { ctx.save(); ctx.rotate(a); const col = act === key ? OR : ink, h = k * 0.1;
-    mark(() => { ctx.beginPath(); ctx.moveTo(k * 0.34, 0); ctx.lineTo(k * 1.32, 0);
-      for (const o of [0, h * 0.45]) { ctx.moveTo(k * 1.32 - h * 0.5 - o, -h * 0.5); ctx.lineTo(k * 1.32 - o, 0); ctx.lineTo(k * 1.32 - h * 0.5 - o, h * 0.5); } }, col, act === key ? lw * 1.6 : lw);
-    ctx.restore(); });
-  // X and Y at the ends of the two positive axes, kept upright. In 3D they are set as screen labels instead (xfLabels),
-  // so they stay upright and sharp however the ground is seen.
-  ctx.font = `600 ${(k * 0.25).toFixed(1)}px -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (!noLetters) [[0, 'X', 'a0'], [-P / 2, 'Y', 'a1']].forEach(([a, t, key]) => { ctx.save(); ctx.translate(Math.cos(a) * k * 1.56, Math.sin(a) * k * 1.56); ctx.rotate(-(rot || 0));
-    if (!noHalo) { ctx.strokeStyle = halo; ctx.lineWidth = lw * 3; ctx.lineJoin = 'round'; ctx.strokeText(t, 0, 0); }
-    ctx.fillStyle = act === key ? OR : ink; ctx.fillText(t, 0, 0); ctx.restore(); });
-  // Centre: half-filled disc.
-  const r = k * 0.2, cc = act === 'free' ? OR : ink;
-  if (!noHalo) { ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, r + lw * 1.5, 0, 7); ctx.fill(); }
-  ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
-  ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(0, 0, r, 0, P); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = cc; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.stroke();
-}
-function drawPlanDial(ctx) {
-  const d = planDial(); if (!d) return;
-  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, d.s[0] * DPR, d.s[1] * DPR); ctx.rotate(d.r); dialFace(ctx, PDIAL_PX, 1.5, xfActiveKind, false, d.r); ctx.restore();
-}
-// The 3D dial's texture: the same face, drawn large so it stays sharp when the dial is seen at an angle.
-// The face, X and Y included, reaches 1.7 rings out, so the ring is drawn at 150 px to fit the texture.
-const DIAL_TEX = 512, DIAL_TEX_K = 150; let xfTex = null;
-function paintDialTex() {
-  if (!xfTex) return; const c = xfTex.image, ctx = c.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.translate(c.width / 2, c.height / 2);
-  dialFace(ctx, DIAL_TEX_K, 1.5 * DIAL_TEX_K / PDIAL_PX * 1.15, xfActiveKind, true, 0, true); xfTex.needsUpdate = true;
-}
-// Which part of the plan dial is under a screen point.
-function planDialHit(x, y) {
-  const d = planDial(); if (!d) return null; const dx = x - d.s[0], dy = y - d.s[1], dist = Math.hypot(dx, dy) / PDIAL_PX; if (dist > 1.75) return null;
-  const a = Math.atan2(dy, dx) - d.r, q = a / (Math.PI / 2), n = ((Math.round(q) % 4) + 4) % 4, off = Math.abs(q - Math.round(q)) * Math.PI / 2, key = ['a0', 'a3', 'a2', 'a1'][n];
-  if (dist < 0.3) return 'free'; if (dist >= 0.84 && dist <= 1.12) return 'turn';
-  if (dist > 1.12) return off < (dist > 1.45 ? 0.15 : 0.3) && (dist <= 1.45 || key === 'a0' || key === 'a1') ? key : null;   // the axis ends and their letters, out past the ring
-  return key;                                         // inside the ring: the quarter's axis
-}
-// The part being dragged turns orange, the rest stay ink.
-function xfActive(kind) {
-  if (xfActiveKind === kind) return; xfActiveKind = kind; paintDialTex(); xfLabels(); need('live');
+  return best;
 }
 let xfActiveKind = null;
-function xfHit(x, y) {
-  if (!v3d) return planDialHit(x, y);
-  const g = T && T.gXf; if (!g || !g.visible) return null;
-  const THREE = T.THREE, rc = T.raycaster; rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
-  g.updateMatrixWorld(true); const hs = rc.intersectObjects(g.children, false).filter(h => h.object.userData.xf);
-  const pri = { a0: 0, a1: 0, a2: 0, a3: 0, free: 1, turn: 2, plate: 3 }; hs.sort((a, b) => pri[a.object.userData.xf] - pri[b.object.userData.xf]);
-  return hs.length ? hs[0].object.userData.xf : null;
+function xfActive(kind) { if (xfActiveKind !== kind) { xfActiveKind = kind; need('live'); } }
+const mLen = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
+function drawGiz() {
+  placeTfDots(); const el = $('#giz'), chips = $('#gizChips'), marks = gizMarks();
+  if (!marks.length) { if (el.firstChild) el.innerHTML = ''; chips.style.display = 'none'; return; }
+  const OR = '#F26B1D', path = q => 'M' + q.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z', z = xfBase() - 0.03 + (sel.dz || 0), busy = xfDrag && xfDrag.moved; let h = '';
+  // Off the ground: its outline stays drawn below, with the height between.
+  if (v3d && Math.abs(z) > 0.04 && Math.sin(T.cam.ph) > 0.12) {
+    const m = selMat(), bl = selBlocks(), rings = bl.length ? bl.slice(0, 30).map(b => b.pts.map(q => mapPt(m, q))) : [selGroundPts()], g = rings.map(l => l.map(q => [q[0] / PXM, q[1] / PXM, 0]));
+    const line = q => `<path d="${q}" fill="none" stroke="${OR}" stroke-width="1.4"`; let at = null, bx = -1e9;
+    for (const l of g) { const q = l.map(gizScreen); if (q.some(p => p[2] >= 1)) continue; h += line(path(q)) + ' stroke-dasharray="5 4"/>'; q.forEach((p, i) => { if (p[0] > bx) { bx = p[0]; at = l[i]; } }); }
+    if (at) { const p0 = gizScreen(at), p1 = gizScreen([at[0], at[1], z]); if (p1[2] < 1) { h += line(`M${p0[0]} ${p0[1]}L${p1[0]} ${p1[1]}M${p0[0] - 5} ${p0[1]}h10M${p1[0] - 5} ${p1[1]}h10`) + '/>'; h += `<text x="${p0[0] + 10}" y="${(p0[1] + p1[1]) / 2 + 5}">${mLen(z)} m</text>`; } }
+  }
+  if (busy) {   // the line or circle it is moving along
+    const o = gizAt(), k = gizPx(o), d = xfDrag.dir;
+    if (d) { const q = [-1, 1].map(t => gizScreen(V3.add(o, V3.mul(d, t * 900 * k)))); if (q.every(p => p[2] < 1)) h += `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}" stroke="${OR}" stroke-width="1.2"/>`; }
+    if (xfDrag.kind === 'turn') h += `<path d="${path(Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24; return gizScreen(V3.add(o, [Math.cos(a) * GZ.arc * k, Math.sin(a) * GZ.arc * k, 0])); }))}" fill="none" stroke="${OR}" stroke-width="1.2"/>`;
+    if (xfDrag.catch) for (const c of xfDrag.catch) h += `<circle cx="${c.s[0]}" cy="${c.s[1]}" r="4" class="ct"/>`;
+  }
+  for (const m of marks) {
+    const on = m.kind === xfActiveKind; if (busy && !on && m.kind !== 'dot') continue;
+    if (m.kind === 'dot') h += `<circle cx="${m.c[0]}" cy="${m.c[1]}" r="8.5" class="dt"/><circle cx="${m.c[0]}" cy="${m.c[1]}" r="3" fill="${OR}"/>`;
+    else { const d = path(m.s); h += `<path class="rim" d="${d}"/><path class="bod${on ? ' on' : ''}" d="${d}"/>`; }
+  }
+  el.innerHTML = h;
+  // Copy and the height, under the marks, or above them near the foot of the screen.
+  const o = gizScreen(gizAt()), ys = marks.filter(m => m.kind !== 'dot').flatMap(m => m.s.map(q => q[1])).concat(o[1]), low = Math.max(...ys) + 20;
+  chips.style.display = busy ? 'none' : 'flex'; chips.style.left = clamp(o[0], 84, innerWidth - 84) + 'px'; chips.style.top = (low < innerHeight - 150 ? low : Math.min(...ys) - 64) + 'px';
+  const t = (z > 0.04 ? '+' : '') + mLen(z) + ' m', lv = $('#gizLev span'); if (lv.textContent !== t) lv.textContent = t;
+  if (!$('#gizCopy').firstChild) $('#gizCopy').innerHTML = LINE.copy;
+  $('#gizCopy').setAttribute('aria-pressed', !!sel.copy); $('#gizCopy').classList.toggle('on', !!sel.copy);
 }
 // Where the pointer meets the selection's level, in plan px.
 function xfGround(x, y) { if (!v3d) return toWorld(x, y); const q = planeHit(x, y, xfBase()); return q ? [q[0], q[1]] : null; }
 // An arrow's way on the ground (plan, unit).
 function dialDir(kind) { const [u, v] = selAxes(), r = sel.rot || 0, c = Math.cos(r), s = Math.sin(r), rot = a => [c * a[0] - s * a[1], s * a[0] + c * a[1]];
   return kind === 'a0' ? rot(u) : kind === 'a2' ? rot(u).map(x => -x) : kind === 'a1' ? rot(v).map(x => -x) : rot(v); }
-let xfDrag = null;
-/* Once you use the dial it stays put on the ground: turning spins it where it is, and moving carries it by the same
-   amount as the selection, so it never jumps round the block. A new selection places it afresh. */
-function dialAnchor() {
-  if (!sel || !sel.dialAt) return null;
-  return sel.rot ? sel.dialAt : [sel.dialAt[0] + sel.dx, sel.dialAt[1] + sel.dy];   // a move in progress carries it along
+const xfWay = kind => kind === 'z' ? [0, 0, 1] : kind[0] === 'a' ? [...dialDir(kind), 0] : null;
+// How far along a way the line of sight passes nearest to it, and where it meets a level (metres).
+function rayAlong(r, o, a) { const w = V3.add(r.o, V3.mul(o, -1)), k = V3.dot(a, r.d), den = 1 - k * k; return den < 1e-4 ? null : (V3.dot(w, a) - V3.dot(w, r.d) * k) / den; }
+function rayLevel(r, z) { if (Math.abs(r.d[2]) < 0.02) return null; const t = (z - r.o[2]) / r.d[2]; return v3d && t < 0 && !camNow().isOrthographicCamera ? null : [r.o[0] + r.d[0] * t, r.o[1] + r.d[1] * t]; }
+// Heights a move straight up or down stops at: the ground, its layer, and the feet and roofs of the other blocks.
+function xfLevels() { const sh = P.sheets.find(s => s.id === sel.sheet), zs = [0, sh ? sh.height : 0]; for (const b of blocks()) { if (sel.blocks && sel.blocks.has(b.id) && !sel.copy) continue; const s = sheetOf(b); if (s && !s.visible) continue; zs.push(baseOf(b), baseOf(b) + b.h); } return zs; }
+// Places the turning point can go: the centre, the corners and the middles of the sides, at the foot and at the roof.
+function pivotSpots() {
+  const bl = selBlocks(), base = xfBase() - 0.03, out = [], b = selBox(); if (!b) return out;
+  const put = (q, z) => out.push({ q, z }), ring = (l, zs) => l.forEach((a, i) => { const c = l[(i + 1) % l.length]; for (const z of zs) { put(a, z); put([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], z); } });
+  const top = Math.max(0, ...bl.map(k => baseOf(k) + k.h - base)); put(selCentre(), top ? undefined : 0);
+  const sharp = bl.length && bl.length < 6 && bl.every(k => k.pts.length <= 12);
+  if (sharp) for (const k of bl) ring(k.pts, v3d ? [baseOf(k) - base, baseOf(k) - base + k.h] : [0]);
+  else ring([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], top && v3d ? [0, top] : [0]);
+  return out.map(k => Object.assign(k, { s: gizScreen([k.q[0] / PXM, k.q[1] / PXM, base + (k.z === undefined ? top / 2 : k.z)]) })).filter(k => k.s[2] < 1);
 }
+let xfDrag = null;
 function xfDown(e, kind) {
-  e.preventDefault(); e.stopPropagation();
-  if (kind === 'plate') return;
-  const p0 = xfGround(e.clientX, e.clientY); if (!p0) return;
-  if (!sel.pv) sel.pv = selCentre();
-  const pd = v3d ? null : planDial(), gc = v3d ? T.gXf.position : null, dc = pd ? pd.c : [gc.x * PXM, gc.z * PXM];
-  if (!sel.dialAt) sel.dialAt = [dc[0] - sel.dx, dc[1] - sel.dy];
-  xfActive(kind);
-  xfDrag = { id: e.pointerId, kind, p0, d0: [sel.dx, sel.dy], r0: sel.rot || 0, dc, moved: false, x0: e.clientX, y0: e.clientY, dir: kind[0] === 'a' ? dialDir(kind) : null };
-  try { (v3d ? T.c : stage).setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault(); e.stopPropagation(); if (!sel.pv) sel.pv = selCentre();
+  const o = gizAt(), p = gizPivot(), ways = gizWays(), r = gizRay(e.clientX, e.clientY), dir = xfWay(kind);
+  xfDrag = { id: e.pointerId, kind, o, ways, dir, off: V3.add(o, V3.mul(p, -1)), t0: dir ? rayAlong(r, o, dir) : 0, p0: rayLevel(r, o[2]), moved: false, x0: e.clientX, y0: e.clientY };
+  xfActive(kind); try { (v3d ? T.c : stage).setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
-  const g = xfDrag; if (!g || e.pointerId !== g.id) return;
+  const g = xfDrag; if (!g || e.pointerId !== g.id) return; if (!sel) { xfDrag = null; return; }
   if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 6) return;
-  g.moved = true; const p = xfGround(e.clientX, e.clientY); if (!p) return;
-  const step = 0.1 * PXM, snap = v => Math.round(v / step) * step, dd = [p[0] - g.p0[0], p[1] - g.p0[1]];
-  let label = '';
-  if (g.kind === 'turn') {
-    const a0 = Math.atan2(g.p0[1] - g.dc[1], g.p0[0] - g.dc[0]), a1 = Math.atan2(p[1] - g.dc[1], p[0] - g.dc[0]);
-    let deg = (a1 - a0) * 180 / Math.PI; deg = ((deg + 540) % 360) - 180; const s15 = Math.round(deg / 15) * 15; deg = Math.abs(deg - s15) < 3 ? s15 : Math.round(deg);
-    sel.rot = g.r0 + deg * Math.PI / 180; label = (deg > 0 ? '⟳ ' : '⟲ ') + Math.abs(deg) + '°';
-  } else if (g.kind === 'free') {
-    const [u, v] = selAxes(), a = snap(dd[0] * u[0] + dd[1] * u[1]), b = snap(dd[0] * v[0] + dd[1] * v[1]);
-    sel.dx = g.d0[0] + u[0] * a + v[0] * b; sel.dy = g.d0[1] + u[1] * a + v[1] * b; label = (Math.hypot(a, b) / PXM).toFixed(1) + ' m';
+  g.moved = true; const r = gizRay(e.clientX, e.clientY), step = v => Math.round(v * 10) / 10; let label = '';
+  if (g.kind === 'dot') {
+    g.catch = pivotSpots(); let best = null, bd = 1e9; for (const c of g.catch) { const d = Math.hypot(c.s[0] - e.clientX, c.s[1] - e.clientY); if (d < bd - 0.5) { bd = d; best = c; } }
+    if (best) { sel.pv = best.q.slice(); sel.pvz = best.z; g.off = [0, 0, 0]; } label = 'Turns about here';
+  } else if (g.dir) {
+    const t = rayAlong(r, g.o, g.dir); if (t === null || g.t0 === null) return; let d = step(t - g.t0);
+    if (g.kind === 'z') {
+      const z0 = xfBase() - 0.03, near = gizPx(g.o) * 10; let on = null; for (const l of xfLevels()) if (Math.abs(z0 + t - g.t0 - l) < near && (on === null || Math.abs(z0 + t - g.t0 - l) < Math.abs(z0 + t - g.t0 - on))) on = l;
+      if (on !== null) d = on - z0; sel.dz = d; label = (d < 0 ? '↓ ' : '↑ ') + mLen(Math.abs(d)) + ' m';
+    } else { sel.dx = g.dir[0] * d * PXM; sel.dy = g.dir[1] * d * PXM; label = mLen(d) + ' m'; }
   } else {
-    const t = snap(dd[0] * g.dir[0] + dd[1] * g.dir[1]); sel.dx = g.d0[0] + g.dir[0] * t; sel.dy = g.d0[1] + g.dir[1] * t; label = (t / PXM).toFixed(1) + ' m';
+    const p = rayLevel(r, g.o[2]); if (!p || !g.p0) return;
+    if (g.kind === 'turn') {
+      const a0 = Math.atan2(g.p0[1] - g.o[1], g.p0[0] - g.o[0]), a1 = Math.atan2(p[1] - g.o[1], p[0] - g.o[0]);
+      let deg = (a1 - a0) * 180 / Math.PI; deg = ((deg + 540) % 360) - 180; const s15 = Math.round(deg / 15) * 15; deg = Math.abs(deg - s15) < 3 ? s15 : Math.round(deg);
+      sel.rot = deg * Math.PI / 180; label = (deg > 0 ? '⟳ ' : '⟲ ') + Math.abs(deg) + '°';
+    } else {
+      const [u, v] = selAxes(), dd = [p[0] - g.p0[0], p[1] - g.p0[1]], a = step(dd[0] * u[0] + dd[1] * u[1]), b = step(dd[0] * v[0] + dd[1] * v[1]); if (Math.hypot(a, b) > 2000) return;
+      sel.dx = (u[0] * a + v[0] * b) * PXM; sel.dy = (u[1] * a + v[1] * b) * PXM; label = Math.hypot(a, b).toFixed(1) + ' m';
+    }
   }
   showDim(e.clientX, e.clientY, label); setLo(true); need(); if (v3d) live3(); render3D();
 });
-addEventListener('pointerup', e => {
-  const g = xfDrag; if (!g || e.pointerId !== g.id) return; xfDrag = null; setLo(false); $('#fdim').classList.remove('open'); xfActive(null);
-  if (g.moved) { commitMove(); dialStillFree(); renderSelbar(); return; }
-  // A tap: the number pad, for this way or for turning.
-  if (g.kind === 'free') return;
+const xfUp = e => {
+  const g = xfDrag; if (!g || e.pointerId !== g.id) return; xfDrag = null; setLo(false); $('#fdim').classList.remove('open'); xfActive(null); if (!sel) return;
+  if (g.moved) { commitMove(); renderSelbar(); need(); return; }
+  if (e.type === 'pointerup' && (g.dir || g.kind === 'turn')) xfPad(g.kind, g.dir);   // a tap: the number pad, for this way or for turning
+};
+addEventListener('pointerup', xfUp); addEventListener('pointercancel', xfUp);
+// The pad for a move, a turn or the height. It opens beside the control, never over it.
+function xfPad(kind, dir) {
   let inp = $('#xfIn'); if (!inp) { inp = document.createElement('input'); inp.type = 'number'; inp.id = 'xfIn'; inp.className = 'xfIn'; document.body.appendChild(inp); inp.addEventListener('change', () => xfType(inp.dataset.kind, parseFloat(inp.value))); }
-  inp.dataset.kind = g.kind; inp.value = '0';
-  inp.setAttribute('aria-label', g.kind === 'turn' ? 'Turn clockwise, in degrees' : 'Move this way, in metres');
-  inp.setAttribute('inputmode', 'decimal'); inp.step = g.kind === 'turn' ? '1' : '0.1';
-  const d = g.dir ? project3(toV(T.THREE, 0, 0, 0)) : null; void d;
-  inp.dataset.title = g.kind === 'turn' ? '⟳  Turn' : 'Move ' + dirGlyph(g.dir);
-  // The pad opens beside the dial, never over it.
-  const dr = dialRect(); if (dr) { inp.style.left = dr.x0 + 'px'; inp.style.top = dr.y0 + 'px'; inp.style.width = (dr.x1 - dr.x0) + 'px'; inp.style.height = (dr.y1 - dr.y0) + 'px'; }
-  else { inp.style.left = (e.clientX - 20) + 'px'; inp.style.top = (e.clientY - 20) + 'px'; }
+  inp.dataset.kind = kind; inp.value = kind === 'lev' ? mLen(xfBase() - 0.03) : '0';
+  inp.setAttribute('aria-label', kind === 'turn' ? 'Turn clockwise, in degrees' : kind === 'lev' ? 'Height above the ground, in metres' : 'Move this way, in metres');
+  inp.setAttribute('inputmode', 'decimal'); inp.step = kind === 'turn' ? '1' : '0.1';
+  inp.dataset.title = kind === 'turn' ? '⟳  Turn' : kind === 'lev' ? 'Height above the ground' : 'Move ' + dirGlyph(dir);
+  const r = dialRect(); if (r) { inp.style.left = r.x0 + 'px'; inp.style.top = r.y0 + 'px'; inp.style.width = (r.x1 - r.x0) + 'px'; inp.style.height = (r.y1 - r.y0) + 'px'; }
   npPrep(inp); npOpen(inp);
-});
-// The 3D dial's X and Y, as upright labels at the ends of its two positive axes.
-function xfLabels() {
-  placeTfDots();
-  const g = T && T.gXf, on = !!(g && g.visible && v3d);
-  ['X', 'Y'].forEach((t, i) => { let el = document.getElementById('xfLab' + t);
-    if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'xfLab' + t; el.className = 'xfLab'; el.textContent = t; document.body.appendChild(el); }
-    if (!on) { el.style.display = 'none'; return; }
-    g.updateMatrixWorld(true); const q = project3(g.localToWorld(new T.THREE.Vector3(i ? 0 : 1.56, 0, i ? -1.56 : 0)));
-    el.style.display = q[2] < 1 ? 'block' : 'none'; el.style.left = q[0] + 'px'; el.style.top = q[1] + 'px'; el.classList.toggle('on', xfActiveKind === (i ? 'a1' : 'a0')); });
 }
-// After a move has carried the dial under a panel or off the screen, it finds a clear spot again.
-function dialStillFree() {
-  if (!sel || !sel.dialAt) return; if (v3d) placeXf(); const r = dialRect(); if (!r) return;
-  if (r.x0 < 8 || r.x1 > innerWidth - 8 || r.y0 < 70 || r.y1 > innerHeight - 90 || uiRects().some(u => overlaps(u, r))) { sel.dialAt = null; if (v3d) placeXf(); need('live'); }
-}
-// The dial's box on screen.
-function dialRect() {
-  if (!v3d) { const d = planDial(); if (!d) return null; const r = PDIAL_PX * 1.65; return { x0: d.s[0] - r, y0: d.s[1] - r, x1: d.s[0] + r, y1: d.s[1] + r }; }
-  const g = T && T.gXf; if (!g || !g.visible) return null; g.updateMatrixWorld(true); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, q = project3(g.localToWorld(new T.THREE.Vector3(Math.cos(a) * 1.65, 0, Math.sin(a) * 1.65))); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-  return { x0, y0, x1, y1 };
-}
+// The control's box on screen.
+function dialRect() { const q = gizMarks().filter(m => m.kind !== 'dot').flatMap(m => m.s); return q.length ? { x0: Math.min(...q.map(p => p[0])), y0: Math.min(...q.map(p => p[1])), x1: Math.max(...q.map(p => p[0])), y1: Math.max(...q.map(p => p[1])) } : null; }
 // The arrow as it looks on screen, for the pad's title.
 function dirGlyph(dir) {
-  if (!v3d) return `<svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:-3px;transform:rotate(${(Math.atan2(dir[1], dir[0]) * 180 / Math.PI).toFixed(0)}deg)"><path d="M2 8h10M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const c = T.gXf.position, a = project3(c.clone()), b = project3(c.clone().add(new T.THREE.Vector3(dir[0], 0, dir[1])));
-  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+  const o = gizAt(), a = gizScreen(o), b = gizScreen(V3.add(o, V3.mul(dir, 40 * gizPx(o)))), ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
   return `<svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:-3px;transform:rotate(${ang.toFixed(0)}deg)"><path d="M2 8h10M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
-// Typed moves and turns, from the pad.
+// Typed moves, turns and heights, from the pad.
 function xfType(kind, v) {
-  if (!sel || !isFinite(v) || !v) return; commitMove(); if (!sel.pv) sel.pv = selCentre();
-  if (kind === 'turn') sel.rot = v * Math.PI / 180; else { const d = dialDir(kind), L = v * PXM; sel.dx = d[0] * L; sel.dy = d[1] * L; }
-  commitMove(); dialStillFree(); renderSelbar();
+  if (!sel || !isFinite(v) || (!v && kind !== 'lev')) return; commitMove(); if (!sel.pv) sel.pv = selCentre();
+  if (kind === 'turn') sel.rot = v * Math.PI / 180; else if (kind === 'lev') sel.dz = v - (xfBase() - 0.03); else if (kind === 'z') sel.dz = v;
+  else { const d = dialDir(kind), L = v * PXM; sel.dx = d[0] * L; sel.dy = d[1] * L; }
+  if (Math.abs(sel.dz) < 1e-6) sel.dz = 0; commitMove(); renderSelbar(); need(); render3D();
 }
 
 /* ---------- Number pad ----------
@@ -5270,7 +5224,6 @@ function endTf(apply) {
   if (t.kind === 'repeat' && apply) commitRepeat();
   tf = null; if (t.kind === 'scale' && apply) commitMove();
   if (sel) sel.pv = selCentre(); else document.body.classList.remove('selon');
-  if (sel && sel.dialAt) sel.dialAt = null;
   renderTfBar(); placeTfDots(); if (T) build3D(); need(); renderRail();
 }
 // Where each copy goes, as maps on plan points.
