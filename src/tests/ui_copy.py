@@ -69,6 +69,7 @@ async def main():
                 at = await pg.evaluate('__at()'); await pg.evaluate('__hold(false)'); await pg.wait_for_timeout(800); later = await pic(); await pg.evaluate('__fresh()'); await pg.wait_for_timeout(350); fresh = await pic()
                 D = lambda x, y: pg.evaluate('([x, y]) => __diff(x, y)', [x, y]); ch, late, never = await D(before, now), await D(now, later), await D(later, fresh); miss = await seen(now, at)
                 check(name, ch > 100 and late == 0 and never == 0 and not miss, f'{ch} px changed at once, {late} px late, {never} px not until redrawn, {miss}')
+            async def dup(): await pg.click('[data-act=selMore]'); await pg.click('#selPop [data-act=selDup]')
             click = lambda a: (lambda: pg.click(f'[data-act={a}]'))
             for v in VIEWS:
                 in3d = 'true' if v == '3d' else 'false'
@@ -85,7 +86,7 @@ async def main():
                     await edit(T + 'undo of the copy shows', lambda: pg.evaluate('__undo()'), tag + 'undo')
                     await edit(T + 'redo of the copy shows', lambda: pg.evaluate('__redo()'), tag + 'redo')
                     await pg.evaluate('__sel(false)'); await pg.wait_for_timeout(700)
-                    await edit(T + 'Duplicate shows', click('selDup'), tag + 'dup')
+                    await edit(T + 'Duplicate shows', dup, tag + 'dup')
                     await edit(T + 'Delete shows', click('selDel'), tag + 'del')
                     # A block follows its lines at once when they are rounded.
                     if k == 'block':
