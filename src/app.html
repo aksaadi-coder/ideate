@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ideate</title>
-<meta name="claude:search" content="Ideate is a sketching app for architects on iPad: draw with Apple Pencil on a warm paper canvas, snap rough strokes into clean lines, circles and rectangles, and stack trace sheets as building levels. It has a ruler, protractor and set square, a dot or line grid in metres, and a quiet minimal interface in the spirit of Flow and Morpholio Trace.">
+<meta name="claude:search" content="Ideate is a sketching app for architects on iPad: draw with Apple Pencil on a warm paper canvas, snap rough strokes into clean lines, circles and rectangles, and work in layers you can switch on and off or fade. It has a ruler, protractor and set square, a dot or line grid in metres, and a quiet minimal interface in the spirit of Flow and Morpholio Trace.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -140,15 +140,23 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 <div id="rp" class="panel chrome"></div>
 
 <style>
-#sheets{position:fixed;right:calc(24px + env(safe-area-inset-right));top:calc(84px + env(safe-area-inset-top));width:260px;border-radius:20px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+#sheets{position:fixed;right:calc(24px + env(safe-area-inset-right));top:calc(84px + env(safe-area-inset-top));width:276px;border-radius:20px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
 #sheets.closed{width:auto;padding:0;border-radius:16px}
 .shead{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:24px;padding:2px 2px}
 #sheets.closed .shead{height:44px;padding:0 14px;gap:10px}
-.srow{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px}
+.srow{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:12px}
 .srow.on{background:var(--soft)}
 .srow .nm{flex:1;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.srow .ht{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--sub)}
-.srow .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.srow .nm{min-height:32px;overflow:hidden}.srow .nm i{font-style:normal;font-size:12px;font-weight:400;color:var(--sub);margin-left:6px}
+.srow.off .nm,.srow.off .lop{opacity:.45}
+.srow .lop{min-width:42px;height:32px;border-radius:9px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
+.lgrip{width:22px;height:32px;margin-left:-4px;display:flex;align-items:center;justify-content:center;color:var(--sub);opacity:.6;touch-action:none;cursor:grab}
+.lrow{border-radius:12px}.lrow.drag{background:var(--soft);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.lrow input[type=range]{width:calc(100% - 24px);margin:2px 12px 6px;display:block}
+.llist{display:flex;flex-direction:column;gap:2px;max-height:min(420px,50vh);overflow-y:auto}
+#sheetMenu{z-index:7}
+#sheetMenu .ht{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--sub)}
+#sheetMenu .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .srow .sb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
 .addrow{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;font-size:13px;font-weight:600;color:var(--sub)}
 #gridPop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
@@ -395,7 +403,7 @@ const PENS = {
 };
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
 const TOPBAR = [
-  ['layers', 'Trace sheets', null], ['floors', 'Floor lines', null], ['areas', 'Areas', null],
+  ['layers', 'Layers', null], ['floors', 'Floor lines', null], ['areas', 'Areas', null],
   ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage'], ['views', 'Views', null],
   ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['section', 'Section cut', 'Section cuts arrive with 3D'],
   ['site', 'Site context', 'Site context arrives in a later stage'], ['grid', 'Canvas grid', null], ['export', 'Export', null]
@@ -450,6 +458,17 @@ const G = {
 const pen = (k = tool) => Object.assign({}, PENS[k].def || {}, (P && P.pens[k]) || {});
 const setPen = (k, v) => { P.pens[k] = Object.assign(pen(k), v); dirty(); renderRail(); renderPanel(); };
 const activeSheet = () => P.sheets.find(s => s.id === P.active) || P.sheets[0];
+/* Layers (P.sheets, bottom one first). A layer holds lines and blocks at any height, can be switched off or faded, and
+   has a height of its own that lifts everything on it. A line or block at another height keeps the difference as z. */
+const opOf = sh => sh && sh.op > 0 && sh.op < 1 ? sh.op : 1;
+const zOf = o => (o && o.z) || 0;
+const zsOf = list => [...new Set(list.map(zOf))].sort((a, b) => a - b);
+function atZ(o, z) { const n = Object.assign({}, o); z = Math.round(z * 1000) / 1000; if (z) n.z = z; else delete n.z; return n; }
+function newLayer(above) {
+  let n = P.sheets.length + 1; while (P.sheets.some(x => x.name === 'Layer ' + n)) n++;
+  const s = { id: uid(), name: 'Layer ' + n, height: above.height, visible: true, strokes: [] };
+  P.sheets.splice(P.sheets.indexOf(above) + 1, 0, s); return s;
+}
 
 /* ---------- Theme ---------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -575,9 +594,15 @@ function frame() {
   if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
   if (needLive) { needLive = false; drawLive(); }
 }
-function sheetOrder() {
-  const act = P.active;
-  return P.sheets.slice().sort((a, b) => (a.id === act) - (b.id === act) || a.height - b.height);
+// Draw with a layer's opacity: on a canvas of its own first, so lines that cross on it don't show darker where they do.
+let fadeCv = null;
+function faded(ctx, op, draw) {
+  if (op >= 1) { draw(ctx); return; }
+  const c = ctx.canvas; if (!fadeCv) fadeCv = document.createElement('canvas');
+  if (fadeCv.width !== c.width || fadeCv.height !== c.height) { fadeCv.width = c.width; fadeCv.height = c.height; }
+  const f = fadeCv.getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, c.width, c.height);
+  f.setTransform(ctx.getTransform()); draw(f);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = op; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(fadeCv, 0, 0); ctx.restore();
 }
 function drawScene(ctx, w, h, dpr, v, opt) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -587,18 +612,16 @@ function drawScene(ctx, w, h, dpr, v, opt) {
   if (opt.grid) drawGrid(ctx, w, h, v, dpr);
   drawFootprints(ctx, v, dpr);
   const vx0 = -v.x / v.z, vy0 = -v.y / v.z, vx1 = (w - v.x) / v.z, vy1 = (h - v.y) / v.z;
-  for (const sh of sheetOrder()) {
-    const isAct = sh.id === P.active;
-    if (!sh.visible && !isAct) continue;
-    const a = 1;   // every visible sheet at full strength; only the active one takes edits
+  for (const sh of P.sheets) {
+    if (!sh.visible || !sh.strokes.length) continue;
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
     const moving = opt.sel && sel && sel.sheet === sh.id && selMoving(), mm = moving ? selMat() : null;
-    for (const s of sh.strokes) {
+    faded(ctx, opOf(sh), c => { for (const s of sh.strokes) {
       const b = geom(s).bbox;
-      if (moving && sel.ids.has(s.id)) { if (sel.copy) drawStroke(ctx, s, a); drawMoved(ctx, s, mm, a); continue; }
+      if (moving && sel.ids.has(s.id)) { if (sel.copy) drawStroke(c, s, 1); drawMoved(c, s, mm, 1); continue; }
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
-      drawStroke(ctx, s, a);
-    }
+      drawStroke(c, s, 1);
+    } });
   }
   ctx.globalAlpha = 1;
 }
@@ -641,7 +664,7 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   if (live && live.kind === 'ink' && live.stroke.p.length) {
     const s = live.stroke;
     const show = live.pred && live.pred.length ? Object.assign({}, s, { p: s.p.concat(live.pred) }) : s;
-    drawStroke(lx, show, 1); geomCache.delete(show); geomCache.delete(s);
+    drawStroke(lx, show, opOf(activeSheet())); geomCache.delete(show); geomCache.delete(s);
   }
   if (live && live.kind === 'cut' && live.pts.length > 1) {
     lx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1073,8 +1096,10 @@ function predicted(e) {
   return e.getPredictedEvents().slice(-2).map(p => { const w = toWorld(p.clientX, p.clientY); return [w[0], w[1], pressOf(p)]; });
 }
 function pressOf(e) { return e.pointerType === 'pen' ? clamp(e.pressure || 0.5, 0.05, 1) : 0.5; }
+// Drawing on a layer that is off switches it back on, so nothing is drawn unseen.
+function wakeLayer() { const s = activeSheet(); if (s.visible) return; s.visible = true; dirty(); need(); renderSheets(); renderAreas(); if (T) build3D(); toast(s.name + ' was off, so it is back on'); }
 function startPen(e, touchDraw) {
-  closePops();
+  closePops(); wakeLayer();
   const sp = [e.clientX, e.clientY], w = toWorld(...sp);
   penDown = { id: e.pointerId, touchDraw, t: tool, last: sp, lastMove: performance.now(), snapped: false, screen: [sp] };
   try { stage.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1251,7 +1276,7 @@ function finishCut(pts) {
     if (from !== sh) { P.active = from.id; renderSheets(); need(); }
     sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
     if (T) build3D();
-    selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active sheet');
+    selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active layer');
     renderSelbar(); renderRail(); renderPanel();
     return;
   }
@@ -1274,9 +1299,9 @@ function finishCut(pts) {
   else toast('Draw a loop to select, or a line across strokes to cut them');
 }
 /* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
-   it, ready to move or turn with the dial. The active sheet is looked at first, then the other visible sheets. */
+   it, ready to move or turn with the dial. The active layer is looked at first, then the other visible layers from the top down. */
 function tapSelect(w, quiet) {
-  const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active && o.visible));
+  const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active).reverse()).filter(o => o.visible);
   for (const sh of order) {
     // A tap right on a line picks that line alone (one side of a ring, say, to offset it).
     { const reach = 5 / V.z; let best = null, bd = reach;
@@ -1290,7 +1315,7 @@ function tapSelect(w, quiet) {
     if (!hit) continue;
     const now = performance.now(), again = hit.whole && lastSelTap && lastSelTap.src === hit.src && now - lastSelTap.t < 450; lastSelTap = { src: hit.src, t: now };
     if (again) hit = Object.assign({}, hit.whole, { holes: hit.holes });   // the whole: its outline and everything drawn inside it
-    const ids = outlineStrokes({ sheet: sh.id, pts: hit.pts, holes: hit.holes }), bl = new Set(blocks().filter(b => b.sheet === sh.id && (b.src === hit.src || (again && blockArea(b) <= regionArea(hit) * 1.01 && inPoly(bboxMid(b.pts), hit.pts))) && !b.free).map(b => b.id));
+    const ids = outlineStrokes({ sheet: sh.id, z: hit.z, pts: hit.pts, holes: hit.holes }), bl = new Set(blocks().filter(b => b.sheet === sh.id && (b.src === hit.src || (again && blockArea(b) <= regionArea(hit) * 1.01 && inPoly(bboxMid(b.pts), hit.pts))) && !b.free).map(b => b.id));
     if (!ids.size && !bl.size) continue;
     if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
     clearSel(); faceSel = null; blkSel = null;
@@ -1446,7 +1471,7 @@ function renderSelPop(kind) {
   } else if (kind === 'more') {
     const st = selStrokes(), nb = selBlocks().length, cell = (act, ic, t, ok) => `<button class="tcell${ok ? '' : ' na'}" data-act="${act}"${ok ? '' : ' disabled'}>${ic}<b>${t}</b></button>`;
     pop.innerHTML = `<div class="mgrid">${cell('selScale', TOOL_IC.scale, 'Scale', true)}${cell('selRepeat', TOOL_IC.repeat, 'Repeat', true)}${cell('selDup', TOOL_IC.dup, 'Duplicate', true)}
-      ${cell('selFlip" data-v="h', SEL_IC.flip, 'Flip across', true)}${cell('selFlip" data-v="v', TOOL_IC.flipV, 'Flip down', true)}${cell('selPopSheet', SEL_IC.sheet, 'To sheet', st.length || nb)}
+      ${cell('selFlip" data-v="h', SEL_IC.flip, 'Flip across', true)}${cell('selFlip" data-v="v', TOOL_IC.flipV, 'Flip down', true)}${cell('selPopSheet', SEL_IC.sheet, 'To layer', st.length || nb)}
       ${cell('selClean', TOOL_IC.clean, 'Clean up', st.some(canClean))}${cell('selSmooth', SEL_IC.smooth, 'Smooth', st.some(canSmooth))}${cell('selTrim', TOOL_IC.trim, 'Trim, extend', st.some(s => !isNote(s)))}</div>`;
   } else if (kind === 'smooth') {
     const sh = P.sheets.find(x => x.id === sel.sheet), list = sh.strokes.filter(x => sel.ids.has(x.id) && canSmooth(x));
@@ -1459,12 +1484,8 @@ function renderSelPop(kind) {
     sl.addEventListener('input', e => smoothTo(e.target.value / 100));
     sl.addEventListener('change', () => smoothCommit());
   } else {
-    // Every sheet, highest first; the one the strokes are on is marked, and a new sheet can be made on the spot.
-    const all = P.sheets.slice().sort((a, b) => b.height - a.height), nl = nextLevel(Math.max(...P.sheets.map(x => x.height)));
-    pop.innerHTML = `<div class="hd">Move to sheet</div><div class="shl">` + all.map(x => x.id === sel.sheet
-      ? `<div class="it on" aria-current="true"><span class="gi">${LINE.check}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m · here</span></div>`
-      : `<button class="it" data-act="selToSheet" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m${x.visible ? '' : ' · hidden'}</span></button>`).join('')
-      + `</div><button class="it" data-act="selToSheet" data-v="__new"><span class="gi">${LINE.plus}</span><b>New sheet</b><span class="sub">${nl.toFixed(1)} m</span></button>`;
+    // Every layer, top first; the one the strokes are on is marked, and a new layer can be made on the spot.
+    pop.innerHTML = `<div class="hd">Move to layer</div><div class="shl">` + layerItems('selToSheet', sel.sheet) + '</div>' + layerNew('selToSheet');
   }
   pop.classList.add('open');
   const btn = document.querySelector(kind === 'filter' ? '#selFilter' : '#selbar [data-act=selMore]'), r = btn.getBoundingClientRect(), pw = kind === 'smooth' ? 280 : kind === 'more' ? 300 : 230;
@@ -1494,11 +1515,15 @@ function selBox() {
   if (!b && sel.loop) { const xs = sel.loop.map(q => q[0]), ys = sel.loop.map(q => q[1]); b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   return b;
 }
+// The closed shape a block stands on: same height, same place and size within a few per cent.
+function shapeUnder(b, shapes) {
+  const mid = q => q.reduce((t, p) => [t[0] + p[0] / q.length, t[1] + p[1] / q.length], [0, 0]), c = mid(b.pts), A = Math.abs(polyArea(b.pts));
+  return shapes.find(cs => { const cc = mid(cs.pts); return zOf(cs) === zOf(b) && Math.hypot(cc[0] - c[0], cc[1] - c[1]) < 0.12 * Math.sqrt(A) && Math.abs(Math.abs(polyArea(cs.pts)) - A) / A < 0.15; });
+}
 // Blocks that moved with their lines, tied again to the closed shapes those lines now make; one that fits none is let go.
 function tieBlocks(sh, nbIds) {
-  const shapes = closedShapes(sh), mid = q => q.reduce((t, p) => [t[0] + p[0] / q.length, t[1] + p[1] / q.length], [0, 0]);
-  P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const c = mid(b.pts), A = Math.abs(polyArea(b.pts));
-    const hit = shapes.find(cs => { const cc = mid(cs.pts); return Math.hypot(cc[0] - c[0], cc[1] - c[1]) < 0.12 * Math.sqrt(A) && Math.abs(Math.abs(polyArea(cs.pts)) - A) / A < 0.15; });
+  const shapes = closedShapes(sh);
+  P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const hit = shapeUnder(b, shapes);
     return hit ? Object.assign({}, b, { src: hit.src, free: undefined }) : Object.assign({}, b, { free: true }); });
 }
 function commitMove() {
@@ -1531,12 +1556,18 @@ function clearSel() { smoothSess = null; if (tf) endTf(); if (!sel) return; comm
 
 /* ---------- Undo ---------- */
 function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
+// Adding, copying, deleting or reordering layers is one step, with the blocks as they were.
+function recordLayers(before, active, bBefore) { H.push({ sheets: { before, after: P.sheets.slice() }, act: { before: active, after: P.active }, blocks: { before: bBefore, after: blocks().slice() } }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 function applyEntry(e, key) {
+  const layers = () => { if (e.sheets) P.sheets = e.sheets[key].slice(); };
+  if (key === 'after') layers();
   if (e.blk) {
     // Undoing a push or pull made on the face you're editing keeps you on that face.
     if (faceEd && e.face === faceEd.sid) { P.blocks = e[key].slice(); const b = blocks().find(k => k.id === faceEd.id), op = b && (b.ops || []).find(o => o.id === faceEd.opId); faceEd.d = op ? op.d : 0; if (!op) faceEd.opId = null; build3D(); renderAreas(); refreshPill(); return; }
     faceEd = null; fdraw = null; P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (T) build3D(); if (v3d) { refreshPill(); renderStack(); } renderAreas(); return; }
   for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); }
+  layers();
+  if (e.sheets) { P.active = e.act[key]; blkSel = faceSel = floorSel = null; stkOpen = false; renderStack(); renderSheets(); }
   if (e.blocks) { P.blocks = e.blocks[key].slice(); renderAreas(); }
   if (T && (v3d || e.blocks)) build3D();
 }
@@ -1595,8 +1626,8 @@ async function addVersion(data) {
   for (const v of all.slice(20)) await tx('versions', 'readwrite', os => os.delete(v.key));
 }
 function blank(name) {
-  const g = { id: uid(), name: 'Ground', height: 0, visible: true, strokes: [] };
-  return { format: 'ideate', v: 1, id: uid(), name, created: Date.now(), updated: Date.now(), sheets: [g], active: g.id, grid: { style: 'dots', spacing: 1, opacity: 0.6 }, f2f: 4.5, gf: 4.5, tf: 4.5, pens: {}, view: null };
+  const g = { id: uid(), name: 'Layer 1', height: 0, visible: true, strokes: [] };
+  return { format: 'ideate', v: 1, id: uid(), name, created: Date.now(), updated: Date.now(), sheets: [g], active: g.id, layers: 1, grid: { style: 'dots', spacing: 1, opacity: 0.6 }, f2f: 4.5, gf: 4.5, tf: 4.5, pens: {}, view: null };
 }
 function load(p) {
   if (P) saveNow();
@@ -1604,7 +1635,9 @@ function load(p) {
   // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
   (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
   P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
-  for (const s of P.sheets) s.strokes = s.strokes || [];
+  for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
+  // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
+  if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
   H = []; F = []; if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
   store.set('last', P.id);
@@ -1620,7 +1653,7 @@ function quickName() { const d = new Date(); return 'Sketch ' + d.toLocaleDateSt
 /* Pictures of the drawing */
 function extents(p) {
   let b = null;
-  for (const sh of p.sheets) if (sh.visible || sh.id === p.active) for (const s of sh.strokes) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
+  for (const sh of p.sheets) if (sh.visible) for (const s of sh.strokes) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
   return b;
 }
 function renderPicture(w, h, scale, box, withGrid) {
@@ -1749,7 +1782,7 @@ function renderExportPop() {
   const item = (act, t, s, ic) => `<button class="mbtn" data-act="${act}">${ic}<span><b>${t}</b><i>${s}</i></span></button>`;
   $('#exportPop').innerHTML = `<span class="lbl" style="padding:0 4px">Export</span>` +
     item('exView', 'This view', 'Picture of the screen, with the grid', LINE.image) +
-    item('exAll', 'Whole drawing', 'Every visible sheet, fitted to the page', LINE.frame) +
+    item('exAll', 'Whole drawing', 'Every visible layer, fitted to the page', LINE.frame) +
     item('exFile', 'Project file', 'A .ideate file you can keep in iCloud Drive', LINE.file) +
     `<div class="sub" style="padding:0 4px">PDF, OBJ, STL and the areas table arrive in a later stage. In 3D, This view saves the 3D picture.</div>`;
 }
@@ -1908,35 +1941,66 @@ function renderGuideBar() {
   const inp = $('#ssA'); if (inp) inp.addEventListener('change', e => { const v = clamp(Math.round(+e.target.value || 30), 10, 80); G.setsquare.a = v; renderGuides(); renderGuideBar(); });
 }
 
-/* ---------- UI: trace sheets ---------- */
+/* ---------- UI: layers ---------- */
+let fadeRow = null;   // the layer whose opacity slider is open
+const pct = s => Math.round(opOf(s) * 100) + '%', liftOf = s => (s.height > 0 ? '+' : '') + r2(s.height) + ' m';
 function renderSheets() {
-  const el = $('#sheets');
+  const el = $('#sheets'), act = activeSheet(), top = $('#sheets .llist') ? $('#sheets .llist').scrollTop : 0;
   el.classList.toggle('closed', !sheetsOpen);
-  const act = activeSheet();
-  if (!sheetsOpen) { el.innerHTML = `<button class="shead" data-act="sheetsToggle" aria-label="Show trace sheets"><span class="lbl">Trace sheets</span><span class="sub">${esc(act.name)} · ${act.height.toFixed(1)} m</span>${LINE.down}</button>`; return; }
-  const list = P.sheets.slice().sort((a, b) => b.height - a.height);
-  el.innerHTML = `<button class="shead" data-act="sheetsToggle" aria-label="Collapse trace sheets"><span class="lbl">Trace sheets</span><span style="display:flex;align-items:center;gap:8px" class="sub">${P.sheets.length} · height${LINE.up}</span></button>
-  ${list.map(s => `<div class="srow${s.id === P.active ? ' on' : ''}">
-    <button class="nm" data-act="sheet" data-v="${s.id}">${esc(s.name)}</button>
-    <label class="ht"><input type="number" inputmode="decimal" step="0.1" value="${s.height.toFixed(1)}" data-h="${s.id}" aria-label="${esc(s.name)} height in metres">m</label>
-    <button class="sb" data-act="eye" data-v="${s.id}" aria-label="${s.visible ? 'Hide' : 'Show'} ${esc(s.name)}">${s.visible ? LINE.eye : LINE.eyeOff}</button>
+  if (!sheetsOpen) { el.innerHTML = `<button class="shead" data-act="sheetsToggle" aria-label="Show layers"><span class="lbl">Layers</span><span class="sub">${esc(act.name)}${act.visible ? '' : ' · off'}</span>${LINE.down}</button>`; return; }
+  el.innerHTML = `<button class="shead" data-act="sheetsToggle" aria-label="Collapse layers"><span class="lbl">Layers</span><span style="display:flex;align-items:center;gap:8px" class="sub">${P.sheets.length}${LINE.up}</span></button>
+  <div class="llist">${P.sheets.slice().reverse().map(s => `<div class="lrow" data-l="${s.id}"><div class="srow${s.id === P.active ? ' on' : ''}${s.visible ? '' : ' off'}">
+    <span class="lgrip" role="img" aria-label="Drag to move ${esc(s.name)} up or down"><svg width="12" height="18" viewBox="0 0 12 18" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="1.4"/><circle cx="9" cy="4" r="1.4"/><circle cx="3" cy="9" r="1.4"/><circle cx="9" cy="9" r="1.4"/><circle cx="3" cy="14" r="1.4"/><circle cx="9" cy="14" r="1.4"/></svg></span>
+    <button class="nm" data-act="sheet" data-v="${s.id}"${s.id === P.active ? ' aria-current="true"' : ''}>${esc(s.name)}${s.height ? `<i>${liftOf(s)}</i>` : ''}</button>
+    <button class="lop" data-act="fade" data-v="${s.id}" aria-label="Opacity of ${esc(s.name)}, ${pct(s)}" aria-expanded="${fadeRow === s.id}">${pct(s)}</button>
+    <button class="sb" data-act="eye" data-v="${s.id}" aria-label="Switch ${esc(s.name)} ${s.visible ? 'off' : 'on'}">${s.visible ? LINE.eye : LINE.eyeOff}</button>
     <button class="sb" data-act="sheetMenu" data-v="${s.id}" aria-label="More for ${esc(s.name)}">${LINE.more}</button>
-  </div>`).join('')}
-  <button class="addrow" data-act="addSheet">${LINE.plus}New sheet at ${nextLevel(Math.max(...P.sheets.map(s => s.height))).toFixed(1)} m</button>`;
-  el.querySelectorAll('[data-h]').forEach(inp => inp.addEventListener('change', e => {
-    const s = P.sheets.find(x => x.id === inp.dataset.h), v = parseFloat(e.target.value);
-    if (s && isFinite(v)) { s.height = Math.round(v * 100) / 100; dirty(); need(); renderSheets(); if (T) build3D(); }
+  </div>${fadeRow === s.id ? `<input type="range" data-op="${s.id}" min="5" max="100" step="5" value="${Math.round(opOf(s) * 100)}" aria-label="Opacity of ${esc(s.name)}">` : ''}</div>`).join('')}</div>
+  <button class="addrow" data-act="addSheet">${LINE.plus}New layer</button>`;
+  $('#sheets .llist').scrollTop = top;
+  el.querySelectorAll('[data-op]').forEach(inp => inp.addEventListener('input', () => {
+    const s = P.sheets.find(x => x.id === inp.dataset.op), v = +inp.value / 100; if (!s) return;
+    if (v < 1) s.op = v; else delete s.op;
+    inp.closest('.lrow').querySelector('.lop').textContent = pct(s); dirty(); need(); if (T) { fadeBlocks(); if (!v3d) render3D(); }
   }));
+  el.querySelectorAll('.lgrip').forEach(g => g.addEventListener('pointerdown', layerDrag));
+}
+// Drag a layer by its grip. The other rows step aside; the dragged one is never taken out of the page, which would end the touch.
+function layerDrag(e) {
+  e.preventDefault(); const g = e.currentTarget, row = g.closest('.lrow'), list = row.parentNode; row.classList.add('drag');
+  try { g.setPointerCapture(e.pointerId); } catch (_) {}
+  const mid = o => { const b = o.getBoundingClientRect(); return b.top + b.height / 2; };
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId) return; let o;
+    while ((o = row.previousElementSibling) && ev.clientY < mid(o)) row.after(o);
+    while ((o = row.nextElementSibling) && ev.clientY > mid(o)) row.before(o);
+  };
+  const up = ev => {
+    if (ev.pointerId !== e.pointerId) return; g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+    const ids = [...list.children].map(o => o.dataset.l).reverse(), old = P.sheets, was = old.map(s => s.id).join();
+    P.sheets = old.slice().sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); renderSheets(); if (ids.join() === was) return;
+    recordLayers(old, P.active, blocks().slice()); need(); if (T) build3D();
+  };
+  g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
 }
 function openSheetMenu(id, btn) {
   const s = P.sheets.find(x => x.id === id), m = $('#sheetMenu'), r = btn.getBoundingClientRect();
   m.innerHTML = `<span class="lbl" style="padding:0 4px">${esc(s.name)}</span>
   <button class="mbtn" data-act="shRename" data-v="${id}">${LINE.pencil}<span><b>Rename</b></span></button>
-  <button class="mbtn" data-act="shDup" data-v="${id}">${LINE.copy}<span><b>Duplicate</b><i>A copy one floor up</i></span></button>
-  <button class="mbtn" data-act="shDel" data-v="${id}" style="color:#C8372D">${LINE.trash}<span><b>Delete sheet</b></span></button>`;
-  m.style.width = '240px'; m.style.left = clamp(r.right - 240, 12, W - 252) + 'px'; m.style.top = Math.min(r.bottom + 6, Hh - 220) + 'px';
+  <button class="mbtn" data-act="shDup" data-v="${id}">${LINE.copy}<span><b>Duplicate</b><i>With everything on it</i></span></button>
+  <label class="mbtn">${LINE.up}<span style="flex:1"><b>Height</b><i>Lifts it all</i></span><span class="ht"><input type="number" inputmode="decimal" step="0.1" value="${r2(s.height)}" id="layH" aria-label="Height of ${esc(s.name)} in metres">m</span></label>
+  <button class="mbtn" data-act="shDel" data-v="${id}" style="color:#C8372D">${LINE.trash}<span><b>Delete layer</b></span></button>`;
+  $('#layH').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (sel) clearSel(); s.height = r2(v); dirty(); need(); renderSheets(); if (T) build3D(); });
+  m.style.width = '260px'; m.style.left = clamp(r.right - 260, 12, W - 272) + 'px'; m.style.top = Math.min(r.bottom + 6, Hh - 290) + 'px';
   m.classList.add('open');
 }
+// The layers as a list to pick from, top layer first, with the current one marked.
+function layerItems(act, here) {
+  return P.sheets.slice().reverse().map(x => x.id === here
+    ? `<div class="it on" aria-current="true"><span class="gi">${LINE.check}</span><b>${esc(x.name)}</b><span class="sub">here</span></div>`
+    : `<button class="it" data-act="${act}" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.visible ? '' : 'off'}</span></button>`).join('');
+}
+const layerNew = act => `<button class="it" data-act="${act}" data-v="__new"><span class="gi">${LINE.plus}</span><b>New layer</b></button>`;
 
 /* ---------- Library and settings ---------- */
 async function openLibrary() {
@@ -1947,7 +2011,7 @@ async function openLibrary() {
   <button class="quick" data-act="quick"><span style="width:48px;height:48px;border-radius:14px;background:var(--ink);color:var(--onInk);display:flex;align-items:center;justify-content:center">${MARK}</span><span><b style="font-size:16px;display:block">Quick Ideate</b><span class="sub">A fresh sheet, straight away. Rename it later if it goes somewhere.</span></span></button>
   <div class="band"><span>Projects</span><span>${all.length} on this iPad</span></div>
   <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="pill" data-act="newProject">${LINE.plus}New project</button></div>
-  <div class="cards">${all.map(p => `<div class="card${P && p.id === P.id ? ' cur' : ''}"><div class="th"><button data-act="openP" data-v="${p.id}" style="position:absolute;inset:0" aria-label="Open ${esc(p.name)}">${p.thumb ? `<img src="${p.thumb}" alt="">` : ''}</button><button class="more" data-act="pMenu" data-v="${p.id}" aria-label="More for ${esc(p.name)}">${LINE.more}</button></div><b>${esc(p.name)}</b><i>${fmt(p.updated)} · ${p.sheets.length} sheet${p.sheets.length > 1 ? 's' : ''}</i></div>`).join('')}</div>
+  <div class="cards">${all.map(p => `<div class="card${P && p.id === P.id ? ' cur' : ''}"><div class="th"><button data-act="openP" data-v="${p.id}" style="position:absolute;inset:0" aria-label="Open ${esc(p.name)}">${p.thumb ? `<img src="${p.thumb}" alt="">` : ''}</button><button class="more" data-act="pMenu" data-v="${p.id}" aria-label="More for ${esc(p.name)}">${LINE.more}</button></div><b>${esc(p.name)}</b><i>${fmt(p.updated)} · ${p.sheets.length} layer${p.sheets.length > 1 ? 's' : ''}</i></div>`).join('')}</div>
   <p class="sub" style="margin-top:18px">Projects are kept in Ideate on this iPad and save as you draw. To keep a copy in iCloud Drive, use Settings › Back up, or Export › Project file.</p>`;
   $('#library').classList.add('open');
 }
@@ -1995,7 +2059,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.12 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.13 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2074,11 +2138,7 @@ document.addEventListener('click', async e => {
     case 'blkSheetPop': {
       const pop = $('#bsPop'); if (pop.classList.contains('open')) { pop.classList.remove('open'); break; }
       const b = blocks().find(k => k.id === blkSel); if (!b) break;
-      const all = P.sheets.slice().sort((x, y) => y.height - x.height);
-      pop.innerHTML = `<div class="hd">Move block to sheet</div>` + all.map(x => x.id === b.sheet
-        ? `<div class="it on"><span class="gi">${LINE.check}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m · here</span></div>`
-        : `<button class="it" data-act="blkToSheet" data-v="${x.id}"><span class="gi">${SEL_IC.sheet}</span><b>${esc(x.name)}</b><span class="sub">${x.height.toFixed(1)} m${x.visible ? '' : ' · hidden'}</span></button>`).join('')
-        + `<button class="it" data-act="blkToSheet" data-v="__new"><span class="gi">${LINE.plus}</span><b>New sheet</b><span class="sub">${nextLevel(Math.max(...P.sheets.map(x => x.height))).toFixed(1)} m</span></button>`;
+      pop.innerHTML = `<div class="hd">Move block to layer</div>` + layerItems('blkToSheet', b.sheet) + layerNew('blkToSheet');
       const r = $('#hp [data-act=blkSheetPop]').getBoundingClientRect(); pop.classList.add('open');
       pop.style.left = clamp(r.left + r.width / 2 - 125, 12, innerWidth - 262) + 'px'; pop.style.top = Math.min(r.bottom + 8, innerHeight - pop.offsetHeight - 12) + 'px';
       break;
@@ -2149,18 +2209,24 @@ document.addEventListener('click', async e => {
     case 'eye': {
       const s = P.sheets.find(x => x.id === v); s.visible = !s.visible;
       if (!s.visible) { const b = blocks().find(k => k.id === blkSel); if (b && b.sheet === s.id) { blkSel = null; floorSel = null; stkOpen = false; renderStack(); refreshPill(); } if (faceSel && faceSel.sheet === s.id) faceSel = null; }
-      if (!s.visible && s.id === P.active && !v3d) toast(s.name + ' is hidden in 3D. In plan it shows while you draw on it');
+      if (!s.visible && sel && sel.sheet === s.id) clearSel();
       dirty(); need(); renderSheets(); renderAreas(); if (T) build3D(); break;
     }
+    case 'fade': fadeRow = fadeRow === v ? null : v; renderSheets(); break;
     case 'sheetMenu': closePops(); openSheetMenu(v, b); break;
-    case 'addSheet': { const top = Math.max(...P.sheets.map(s => s.height)); const s = { id: uid(), name: 'L' + P.sheets.length, height: nextLevel(top), visible: true, strokes: [] }; P.sheets.push(s); P.active = s.id; dirty(); need(); renderSheets(); toast(s.name + ' at ' + s.height.toFixed(1) + ' m'); break; }
-    case 'shRename': { closePops(); const s = P.sheets.find(x => x.id === v); const n = await ask('Rename sheet', s.name); if (n && n.trim()) { s.name = n.trim(); dirty(); renderSheets(); } break; }
-    case 'shDup': { closePops(); const s = P.sheets.find(x => x.id === v); const c = { id: uid(), name: s.name + ' copy', height: nextLevel(s.height), visible: true, strokes: s.strokes.map(k => Object.assign({}, k, { id: uid() })) }; P.sheets.push(c); P.active = c.id; dirty(); need(); renderSheets(); break; }
+    case 'addSheet': { if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, s = newLayer(activeSheet()); P.active = s.id; recordLayers(was, a0, blocks().slice()); need(); renderSheets(); if (T) build3D(); toast(s.name + ' added'); break; }
+    case 'shRename': { closePops(); const s = P.sheets.find(x => x.id === v); const n = await ask('Rename layer', s.name); if (n && n.trim()) { s.name = n.trim(); dirty(); renderSheets(); } break; }
+    case 'shDup': {
+      closePops(); if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, bb = blocks().slice(), s = P.sheets.find(x => x.id === v), c = Object.assign(newLayer(s), { name: s.name + ' copy', visible: true, strokes: s.strokes.map(k => Object.assign({}, k, { id: uid() })) }); if (s.op) c.op = s.op;
+      P.blocks = blocks().concat(blocks().filter(k => k.sheet === s.id).map(k => Object.assign(serial(k), { id: uid(), sheet: c.id })));
+      P.active = c.id; recordLayers(was, a0, bb); need(); renderSheets(); renderAreas(); if (T) build3D(); break;
+    }
     case 'shDel': {
-      closePops(); if (P.sheets.length < 2) { toast('A project keeps at least one sheet'); break; }
+      closePops(); if (P.sheets.length < 2) { toast('A project keeps at least one layer'); break; }
       const s = P.sheets.find(x => x.id === v);
-      if (s.strokes.length && !(await confirmBox('Delete ' + s.name + '?', 'Its drawing goes with it.', 'Delete'))) break;
-      P.sheets = P.sheets.filter(x => x.id !== v); if (P.blocks) P.blocks = P.blocks.filter(b => b.sheet !== v); if (T) build3D(); renderAreas(); if (P.active === v) P.active = P.sheets[0].id; H = H.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); F = F.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); renderTL(); dirty(); need(); renderSheets(); break;
+      if ((s.strokes.length || blocks().some(b => b.sheet === v)) && !(await confirmBox('Delete ' + s.name + '?', 'Everything on it goes too.', 'Delete'))) break;
+      if (sel) clearSel(); const at = P.sheets.indexOf(s), was = P.sheets.slice(), a0 = P.active, bb = blocks().slice(); if (T) { blkSel = faceSel = floorSel = null; stkOpen = false; renderStack(); refreshPill(); }
+      P.sheets = P.sheets.filter(x => x.id !== v); if (P.blocks) P.blocks = P.blocks.filter(b => b.sheet !== v); if (T) build3D(); renderAreas(); if (P.active === v) P.active = P.sheets[Math.max(0, at - 1)].id; recordLayers(was, a0, bb); dirty(); need(); renderSheets(); break;
     }
     case 'selDel': { const nb = sel.blocks ? sel.blocks.size : 0; if (!sel.ids.size && !nb) break; commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice();
       sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); if (nb) P.blocks = blocks().filter(b => !sel.blocks.has(b.id)); sel = null;
@@ -2192,15 +2258,17 @@ document.addEventListener('click', async e => {
     case 'selToSheet': {
       if (!sel || !(sel.ids.size || sel.blocks && sel.blocks.size)) break; commitMove();
       const from = P.sheets.find(x => x.id === sel.sheet); let to = P.sheets.find(x => x.id === v);
-      if (v === '__new') { to = { id: uid(), name: 'L' + P.sheets.length, height: nextLevel(Math.max(...P.sheets.map(x => x.height))), visible: true, strokes: [] }; P.sheets.push(to); }
+      const was0 = P.sheets.slice(), a0 = P.active; if (v === '__new') to = newLayer(from);
       if (!to || to.id === from.id) break;
-      if (!to.visible) to.visible = true;
-      const fb = from.strokes.slice(), tb = to.strokes.slice(), moving = from.strokes.filter(x => sel.ids.has(x.id));
-      from.strokes = from.strokes.filter(x => !sel.ids.has(x.id)); to.strokes = to.strokes.concat(moving);
-      // A block built on the moved strokes goes with them to the new level.
-      const bb = blocks().slice(), here = new Set(closedShapes(from).map(c => c.src)), there = new Set(closedShapes(to).map(c => c.src));
-      let nb = 0; P.blocks = bb.map(k => k.sheet === from.id && ((!here.has(k.src) && there.has(k.src)) || (sel.blocks && sel.blocks.has(k.id))) ? (nb++, Object.assign({}, k, { sheet: to.id })) : k);
-      H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }], blocks: nb ? { before: bb, after: P.blocks.slice() } : null }); F = []; dirty(); renderTL(); renderAreas();
+      to.visible = true;
+      const fb = from.strokes.slice(), tb = to.strokes.slice(), bb = blocks().slice(), was = new Set(shapeRegions(from).map(c => c.src)), moving = from.strokes.filter(x => sel.ids.has(x.id));
+      from.strokes = from.strokes.filter(x => !sel.ids.has(x.id)); to.strokes = to.strokes.concat(moving.map(x => toLayer(x, from, to)));
+      // A block built on the moved strokes goes with them.
+      const here = new Set(shapeRegions(from).map(c => c.src)), there = closedShapes(to), go = new Set();
+      P.blocks = bb.map(k => { if (k.sheet !== from.id) return k; const n = Object.assign(toLayer(k, from, to), { sheet: to.id });
+        if (!(sel.blocks && sel.blocks.has(k.id)) && (k.free || !was.has(k.src) || here.has(k.src) || !shapeUnder(n, there))) return k; go.add(k.id); return n; });
+      const nb = go.size; tieBlocks(to, go);
+      H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }], blocks: nb ? { before: bb, after: P.blocks.slice() } : null, sheets: { before: was0, after: P.sheets.slice() }, act: { before: a0, after: to.id } }); F = []; dirty(); renderTL(); renderAreas();
       $('#selPop').classList.remove('open'); sel = null; P.active = to.id; renderSheets(); renderRail(); need(); if (nb && T) build3D();
       toast('Moved ' + [moving.length ? moving.length + ' stroke' + (moving.length > 1 ? 's' : '') : '', nb ? nb + ' block' + (nb > 1 ? 's' : '') : ''].filter(Boolean).join(' and ') + ' to ' + to.name); break;
     }
@@ -2239,7 +2307,7 @@ const pal3 = () => dark ? BLOCK.dark : BLOCK.light;
 const SEL_TINT = 0xF26B1D; // orange, used only to show what is selected in 3D
 const blocks = () => (P.blocks = P.blocks || []);
 const sheetOf = b => P.sheets.find(s => s.id === b.sheet);
-const baseOf = b => { const s = sheetOf(b); return s ? s.height : 0; };
+const baseOf = b => { const s = sheetOf(b); return (s ? s.height : 0) + zOf(b); };
 // Floors: a ground floor, then typical floors above. A block can have its own heights.
 const gfOf = b => (b && b.gf > 0) ? b.gf : (P.gf || P.f2f || 4.5);
 const tfOf = b => (b && b.tf > 0) ? b.tf : (P.tf || P.f2f || 4.5);
@@ -2285,8 +2353,6 @@ function levelsOf(b, upTo) {
   let y = gfOf(b); while (y < upTo - 0.05 && out.length < 400) { out.push(y); y += tfOf(b); } return out;
 }
 const isStacked = b => !!(b.stack && b.stack.length);
-// The next floor level above a height, counted from the ground.
-function nextLevel(h) { const g = P.gf, t = P.tf; if (h < g - 0.01) return g; const k = Math.floor((h - g) / t + 1e-6); return Math.round((g + (k + 1) * t) * 100) / 100; }
 function polyAreaM2(pts) { return polyArea(pts) / (PXM * PXM); }
 const blockArea = b => regionArea(b);   // its outline less any holes
 function loadThree() {
@@ -2369,16 +2435,16 @@ const faceCache = new WeakMap();
 function closedShapes(sh) {
   // Strokes can be added to the same list, so the cache also checks its length and last stroke.
   const hit = faceCache.get(sh.strokes), tag = sh.strokes.length + ':' + (sh.strokes.length ? sh.strokes[sh.strokes.length - 1].id : ''); if (hit && hit.tag === tag) return hit.res;
-  const polys = sh.strokes.filter(s => s.p.length > 1 && !isNote(s)).map(s => {
-    const pts = s.p.map(q => [q[0], q[1]]);
-    return rdp(pts, 1.2);
-  });
-  let out = [];
-  try { out = findFaces(polys, { tol: 5, minArea: (PXM * 0.6) ** 2 }); } catch (e) { out = []; }
-  const res = out.map(pts => {
-    const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
-    return { src: 'f' + Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(polyArea(pts) / 10), pts };
-  });
+  // Lines at different heights don't meet, so each height makes its own shapes.
+  const lines = sh.strokes.filter(s => s.p.length > 1 && !isNote(s)), res = [];
+  for (const z of zsOf(lines)) {
+    let out = [];
+    try { out = findFaces(lines.filter(s => zOf(s) === z).map(s => rdp(s.p.map(q => [q[0], q[1]]), 1.2)), { tol: 5, minArea: (PXM * 0.6) ** 2 }); } catch (e) { out = []; }
+    for (const pts of out) {
+      const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
+      res.push(atZ({ src: 'f' + Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(polyArea(pts) / 10) + (z ? '@' + z : ''), pts }, z));
+    }
+  }
   faceCache.set(sh.strokes, { tag, res }); return res;
 }
 /* Shapes inside shapes: a closed shape with others drawn inside it gives a region with holes (a ring between two circles,
@@ -2386,15 +2452,15 @@ function closedShapes(sh) {
 const regionCache = new WeakMap();
 function shapeRegions(sh) {
   const faces = closedShapes(sh), hit = regionCache.get(faces); if (hit) return hit;
-  const A = faces.map(f => polyArea(f.pts)), inside = (g, f) => g !== f && A[faces.indexOf(g)] < A[faces.indexOf(f)] && g.pts.every(q => inPoly(q, f.pts));
+  const A = faces.map(f => polyArea(f.pts)), inside = (g, f) => g !== f && zOf(g) === zOf(f) && A[faces.indexOf(g)] < A[faces.indexOf(f)] && g.pts.every(q => inPoly(q, f.pts));
   // A shape drawn in Precise is given back exactly (a circle with all its points), so areas and blocks are true.
   const out = [], ex = p => exactFootprint(sh.id, p) || p;
   for (const f0 of faces) {
-    const f = { src: f0.src, pts: ex(f0.pts) };
+    const f = { src: f0.src, pts: ex(f0.pts) }, push = o => out.push(atZ(o, zOf(f0)));
     const kids = faces.filter(g => inside(g, f0)), direct = kids.filter(g => !kids.some(k => k !== g && inside(g, k)));
-    if (!direct.length) { out.push({ src: f.src, pts: f.pts, holes: [] }); continue; }
-    out.push({ src: f.src + '|' + direct.map(g => g.src).sort().join('|'), pts: f.pts, holes: direct.map(g => ex(g.pts)), whole: { src: f.src, pts: f.pts, holes: [] } });
-    out.push({ src: f.src, pts: f.pts, holes: [], wholeOnly: true });
+    if (!direct.length) { push({ src: f.src, pts: f.pts, holes: [] }); continue; }
+    push({ src: f.src + '|' + direct.map(g => g.src).sort().join('|'), pts: f.pts, holes: direct.map(g => ex(g.pts)), whole: { src: f.src, pts: f.pts, holes: [] } });
+    push({ src: f.src, pts: f.pts, holes: [], wholeOnly: true });
   }
   regionCache.set(faces, out); return out;
 }
@@ -2432,6 +2498,16 @@ function shapeOf(THREE, pts, holes) {
   return sh;
 }
 function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.geometry && o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } }
+// Blocks on a faded layer turn to glass: see-through, casting no shadow. Works on what is drawn, so the slider is instant.
+function fadeBlocks() {
+  const op = new Map(blocks().map(b => [b.id, opOf(sheetOf(b))]));
+  for (const o of T.gBlocks.children) {
+    const k = op.get(o.userData.bid), m = o.material; if (k === undefined || !m) continue; const u = m.userData;
+    if (!u.full) { if (k >= 1) continue; u.full = { o: m.opacity, t: m.transparent, d: m.depthWrite, c: o.castShadow }; }
+    const f = u.full, was = m.transparent; m.opacity = f.o * k; m.transparent = f.t || k < 1; m.depthWrite = k < 1 ? false : f.d; o.castShadow = f.c && k >= 1; if (was !== m.transparent) m.needsUpdate = true;
+  }
+  if (!grip) T.r.shadowMap.needsUpdate = true;
+}
 function build3D() {
   if (!T) return;
   followSketch();   // first, so blocks are drawn with the outline their lines have now
@@ -2441,6 +2517,8 @@ function build3D() {
   const showFloors = P.showFloors !== false;
   const selB = sel && sel.blocks ? sel.blocks : null; let tagFrom = 0, tagId = null;
   const tag = () => { if (tagId) for (let i = tagFrom; i < gBlocks.children.length; i++) gBlocks.children[i].userData.bid = tagId; };
+  // An outline on one layer can match one on another, so a shape in use is known by its layer too.
+  const useKey = (id, src) => id + '|' + src;
   for (const b of blocks()) {
     tag(); tagFrom = gBlocks.children.length; tagId = b.id;
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
@@ -2485,22 +2563,23 @@ function build3D() {
     }
   }
   tag(); tagId = null;
+  fadeBlocks();
   drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE); buildXf(THREE);
-  // Sketches lie on their sheet's level; closed shapes get a faint fill you can tap.
+  // Lines lie at their own height; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
-  const used = new Set(blocks().filter(b => !b.free).map(b => b.src));
+  const used = new Set(blocks().filter(b => !b.free).map(b => useKey(b.sheet, b.src)));
   for (const sh of P.sheets) {
     if (!sh.visible) continue;
-    const act = sh.id === P.active, y = sh.height + 0.02, pos = [], cols = [];
-
+    const act = sh.id === P.active;
     for (const cs of shapeRegions(sh)) {
-      if (cs.wholeOnly || used.has(cs.src) || (cs.whole && used.has(cs.whole.src))) continue;
+      if (cs.wholeOnly || used.has(useKey(sh.id, cs.src)) || (cs.whole && used.has(useKey(sh.id, cs.whole.src)))) continue;
+      const y = sh.height + zOf(cs);
       const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts, cs.holes)); g.rotateX(-Math.PI / 2);
       const on = faceSel && faceSel.sheet === sh.id && (faceSel.src === cs.src || (cs.whole && faceSel.src === cs.whole.src));
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: on ? SEL_TINT : pc.cand, transparent: true, opacity: on ? 0.5 : act ? 0.09 : 0.04, depthWrite: false, side: THREE.DoubleSide }));
-      if (on) [cs.pts].concat(faceSel.src === cs.src ? cs.holes : []).forEach(l => gCand.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(l.map(q => toV(THREE, q[0], q[1], sh.height + 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }))));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: on ? SEL_TINT : pc.cand, transparent: true, opacity: on ? 0.5 : (act ? 0.09 : 0.04) * opOf(sh), depthWrite: false, side: THREE.DoubleSide }));
+      if (on) [cs.pts].concat(faceSel.src === cs.src ? cs.holes : []).forEach(l => gCand.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(l.map(q => toV(THREE, q[0], q[1], y + 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }))));
       if (on && faceSel.src !== cs.src) { const g2 = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g2.rotateX(-Math.PI / 2); m.geometry.dispose(); m.geometry = g2; }   // the whole shape picked: shown filled
-      m.position.y = sh.height + 0.01; m.userData = { kind: 'cand', sheet: sh.id, src: cs.src, pts: cs.pts, holes: cs.holes, whole: cs.whole };
+      m.position.y = y + 0.01; m.userData = { kind: 'cand', sheet: sh.id, z: zOf(cs), src: cs.src, pts: cs.pts, holes: cs.holes, whole: cs.whole };
       gCand.add(m);
     }
   }
@@ -2538,7 +2617,7 @@ function placeSun() {
 function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
   for (const k of blocks()) k.pts.forEach(q => add(q[0], q[1]));
-  for (const sh of P.sheets) if (sh.visible || sh.id === P.active) for (const s of sh.strokes) { const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
+  for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) { const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
   return b;
 }
 function frameAll() {
@@ -2660,7 +2739,7 @@ function d3Up(e) {
 addEventListener('pointerup', d3Up); addEventListener('pointercancel', d3Up);
 function tap3(x, y) {
   if (panel || popOpen()) { closePops(); return; }
-  if (tf) { if (tf.kind === 'trim') { const y0 = activeSheet().height, h = planeHit(x, y, y0); if (h) applyTrim(findTrim(h, 20, scaleAt(h[0], h[1], y0))); } return; }
+  if (tf) { if (tf.kind === 'trim') { const y0 = penPlane(x, y), h = planeHit(x, y, y0); if (h) applyTrim(findTrim(h, 20, scaleAt(h[0], h[1], y0))); } return; }
   const hit = pick(x, y);
   if (faceEd) {
     // Tapping off the face finishes the edit; another face of the same block starts on that one.
@@ -2684,7 +2763,7 @@ function tap3(x, y) {
     // A second tap on the same region within a moment picks the whole shape, holes and all.
     const now = performance.now(), again = lastCandTap && lastCandTap.src === hit.src && now - lastCandTap.t < 450 && hit.whole;
     lastCandTap = { src: hit.src, t: now }; blkSel = null;
-    faceSel = again ? { sheet: hit.sheet, src: hit.whole.src, pts: hit.whole.pts, holes: [] } : { sheet: hit.sheet, src: hit.src, pts: hit.pts, holes: hit.holes || [] };
+    faceSel = again ? { sheet: hit.sheet, z: hit.z, src: hit.whole.src, pts: hit.whole.pts, holes: [] } : { sheet: hit.sheet, z: hit.z, src: hit.src, pts: hit.pts, holes: hit.holes || [] };
     build3D(); renderAreas(); toast(again ? 'The whole shape' : hit.whole ? 'Double-tap for the whole shape' : 'Drag the arrows up to pull it up'); return; }
   if (floorSel) { floorSel = null; refreshPill(); build3D(); return; }
   if (blkSel || faceSel) { blkSel = null; faceSel = null; stkOpen = false; renderStack(); build3D(); renderAreas(); return; }
@@ -2803,7 +2882,7 @@ function followSketch() {
     const A = Math.abs(polyArea(b.pts)), cb = b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length, t[1] + q[1] / b.pts.length], [0, 0]);
     let best = null, bs = Infinity;
     for (const c of shapes) {
-      if ((c.holes || []).length !== (b.holes || []).length) continue;   // a ring stays a ring, a whole shape whole
+      if ((c.holes || []).length !== (b.holes || []).length || zOf(c) !== zOf(b)) continue;   // a ring stays a ring, a whole shape whole
       const a = Math.abs(polyArea(c.pts)), cc = c.pts.reduce((t, q) => [t[0] + q[0] / c.pts.length, t[1] + q[1] / c.pts.length], [0, 0]);
       const dA = Math.abs(a - A) / Math.max(a, A), dC = D(cc[0] - cb[0], cc[1] - cb[1]) / Math.sqrt(A);
       if (dA < 0.15 && dC < 0.12 && dA + dC < bs) { bs = dA + dC; best = c; }
@@ -2818,6 +2897,7 @@ function followSketch() {
 function blockFromFace(h) {
   const f = faceSel; if (!f) return null;
   const b = { id: uid(), sheet: f.sheet, src: f.src, pts: fitFootprint(f.pts, f.sheet), clean: true, fit: true, h, name: 'Block ' + (blocks().length + 1) };
+  if (zOf(f)) b.z = f.z;
   if (f.holes && f.holes.length) b.holes = f.holes.map(hh => fitFootprint(hh, f.sheet));
   P.blocks = blocks().concat([b]); faceSel = null; blkSel = b.id; return b;
 }
@@ -2862,7 +2942,7 @@ function placePill() {
     const g = gizmoRect(), fr = screenRect(prof.flat().map(q => planeToWorld(pl, q[0], q[1], faceEd.d || 0)));
     placeClear(el, top, [unionRect([g, fr]), g]);
     return;
-  } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
+  } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, z: faceSel.z, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
@@ -2879,7 +2959,7 @@ function renderPill(b) {
   <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${b.h.toFixed(1)}" aria-label="Height in metres"><span>m</span></label>
   <span class="fl" id="hpFl">${b.face ? fmtArea(b.holes && b.holes.length ? regionArea(b) : polyAreaM2(cleanFootprint(b.pts))) : n + ' floor' + (n === 1 ? '' : 's')}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
-  ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Sheet: ${esc((sheetOf(b) || {}).name || '')}. Move to another sheet">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
+  ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Layer: ${esc((sheetOf(b) || {}).name || '')}. Move to another layer">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
   $('#hpIn').addEventListener('change', e => {
     const v = parseFloat(e.target.value); if (!(v > 0 && v < 1000)) return;
     const h = Math.round(v * 10) / 10;
@@ -2926,7 +3006,7 @@ addEventListener('pointermove', e => {
 addEventListener('pointerup', e => {
   if (!grip || e.pointerId !== grip.id) return;
   const g = grip; grip = null; setLo(false); if (T) { T.r.shadowMap.needsUpdate = true; render3D(); } const b = blocks().find(k => k.id === blkSel);
-  if (b && b.h < 0.3 && !g.before.some(k => k.id === b.id)) { P.blocks = g.before.slice(); blkSel = null; faceSel = { sheet: b.sheet, src: b.src, pts: b.pts }; $('#hp').classList.remove('open'); build3D(); renderAreas(); return; }
+  if (b && b.h < 0.3 && !g.before.some(k => k.id === b.id)) { P.blocks = g.before.slice(); blkSel = null; faceSel = { sheet: b.sheet, z: zOf(b), src: b.src, pts: b.pts }; $('#hp').classList.remove('open'); build3D(); renderAreas(); return; }
   if (blocks().length !== g.before.length || blocks().some((k, i) => k !== g.before[i])) recordBlocks(g.before);
 });
 // When a block outgrows the view, move the camera back so the whole block stays in sight.
@@ -2982,24 +3062,26 @@ function setHeight(id, h, rec) {
   ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
 }
 
-/* Moving a block to another sheet takes its outline strokes along, unless another block on the same sheet uses them too. */
+// A line or block put on another layer stays where it is, even when the two layers sit at different heights.
+const toLayer = (o, from, to) => atZ(o, zOf(o) + from.height - to.height);
+/* Moving a block to another layer takes its outline strokes along, unless another block on the same layer uses them too. */
 function moveBlockToSheet(id, toId) {
   const b = blocks().find(k => k.id === id); if (!b) return;
   const from = sheetOf(b); let to = P.sheets.find(x => x.id === toId);
-  if (toId === '__new') { to = { id: uid(), name: 'L' + P.sheets.length, height: nextLevel(Math.max(...P.sheets.map(x => x.height))), visible: true, strokes: [] }; P.sheets.push(to); }
+  const was0 = P.sheets.slice(); if (toId === '__new' && from) to = newLayer(from);
   if (!to || !from || to.id === from.id) return;
   to.visible = true;
   const grow = (pts, k) => { const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length; return pts.map(q => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]); };
   const keep = cutKinds; cutKinds = ALL_KINDS.slice();
   const others = blocks().filter(k => k.id !== b.id && k.sheet === from.id).map(k => pickInLoop(from, grow(k.pts, 1.03), 'touch'));
-  const mine = pickInLoop(from, grow(b.pts, 1.03), 'touch'), ids = new Set([...mine].filter(i => !others.some(o => o.has(i))));
+  const mine = pickInLoop(from, grow(b.pts, 1.03), 'touch'), level = new Set(from.strokes.filter(x => zOf(x) === zOf(b)).map(x => x.id)), ids = new Set([...mine].filter(i => level.has(i) && !others.some(o => o.has(i))));
   cutKinds = keep;
   const fb = from.strokes.slice(), tb = to.strokes.slice(), bb = blocks().slice();
-  to.strokes = to.strokes.concat(from.strokes.filter(x => ids.has(x.id))); from.strokes = from.strokes.filter(x => !ids.has(x.id));
-  P.blocks = bb.map(k => k.id === b.id ? Object.assign({}, k, { sheet: to.id }) : k);
-  H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }], blocks: { before: bb, after: P.blocks.slice() } }); F = []; dirty(); renderTL();
+  to.strokes = to.strokes.concat(from.strokes.filter(x => ids.has(x.id)).map(x => toLayer(x, from, to))); from.strokes = from.strokes.filter(x => !ids.has(x.id));
+  P.blocks = bb.map(k => k.id === b.id ? Object.assign(toLayer(k, from, to), { sheet: to.id }) : k); tieBlocks(to, new Set([b.id]));
+  H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }], blocks: { before: bb, after: P.blocks.slice() }, sheets: { before: was0, after: P.sheets.slice() }, act: { before: P.active, after: P.active } }); F = []; dirty(); renderTL();
   refreshPill(); renderSheets(); renderAreas(); build3D(); need();
-  toast((b.name || 'Block') + ' moved to ' + to.name + ' at ' + to.height.toFixed(1) + ' m');
+  toast((b.name || 'Block') + ' moved to ' + to.name);
 }
 
 /* Views: elevations, two-point perspective, lens, saved views, picture export. */
@@ -3806,7 +3888,7 @@ function drawFaceOverlay(THREE, g, dark) {
 }
 
 /* ---------- One view: plan is the 3D camera looking straight down ----------
-   Trace sheets in 3D are drawn by the plan's own renderer onto planes at their levels, so a sketch looks the
+   Layers in 3D are drawn by the plan's own renderer onto planes, one for each height that has lines, so a sketch looks the
    same in both. Near the camera a sheet is redrawn at screen sharpness; the rest of it at a lower resolution. */
 const PLAN_LENS = 20000;                     // a fraction of a degree: from straight above the view is as flat as the plan, to well under a pixel
 const PR3 = () => Math.min(devicePixelRatio || 1, 2);
@@ -3893,10 +3975,10 @@ function paintSheet(cv, reg, k, dpr, sh, opt) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(hx0, hy0, hx1 - hx0, hy1 - hy0); ctx.clip('evenodd');
   }
   if (opt.grid) drawGrid(ctx, w / dpr, h / dpr, { z: v.z / dpr, x: v.x / dpr, y: v.y / dpr }, dpr);
-  const a = 1, skip = sel && sel.sheet === sh.id && !selCopying() ? sel.ids : null;
+  const skip = sel && sel.sheet === sh.id && !selCopying() ? sel.ids : null;
   const vx0 = reg[0], vy0 = reg[1], vx1 = reg[2], vy1 = reg[3];
   ctx.setTransform(k, 0, 0, k, v.x, v.y);
-  for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(ctx, s, a); }
+  faded(ctx, opt.op, c => { for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(c, s, 1); } });
   if (opt.hole) ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -3918,29 +4000,41 @@ function sheets3Update(force, prep) {
   if (!S3) sheets3Init();
   const THREE = T.THREE, dpr = PR3(), seen = new Set();
   const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',') + (selCopying() ? ':copy' : '') : '';
-  for (const sh of P.sheets) {
-    if (!sh.visible) continue; seen.add(sh.id);
-    let e = S3.sheets.get(sh.id);
-    if (!e) { e = { near: texPlane(THREE, 2), far: texPlane(THREE, 1), key: '' }; S3.g.add(e.far.m, e.near.m); S3.sheets.set(sh.id, e); }
-    const y = sh.height, nr = nearRegion(y); if (!nr) { e.near.m.visible = e.far.m.visible = false; continue; }
-    const act = sh.id === P.active, box = sheetBox(sh);
+  // One plane for each height a layer has lines at, and always the active layer's own, which carries the grid.
+  const planes = P.sheets.flatMap((l, i) => { if (!l.visible) return []; const on = l.id === P.active, zs = zsOf(l.strokes); if (on && !zs.includes(0)) zs.push(0);
+    return zs.map(z => ({ id: l.id, i, y: l.height + z, act: on && !z, op: opOf(l), strokes: zs.length > 1 ? l.strokes.filter(s => zOf(s) === z) : l.strokes, key: l.id + '@' + z })); });
+  planes.slice().sort((a, b) => a.y - b.y || a.i - b.i).forEach((p, n) => { p.order = n / 1000; });   // lower ones first, then by layer
+  for (const sh of planes) {
+    seen.add(sh.key);
+    let e = S3.sheets.get(sh.key);
+    if (!e) { e = { near: texPlane(THREE, 2), far: texPlane(THREE, 1), key: '' }; S3.g.add(e.far.m, e.near.m); S3.sheets.set(sh.key, e); }
+    // The active plane fades its lines as it draws them, so the grid keeps its strength; the others fade whole.
+    const ink = sh.act ? sh.op : 1; e.near.m.renderOrder = 2 + sh.order; e.far.m.renderOrder = 1 + sh.order; e.near.m.material.opacity = e.far.m.material.opacity = sh.act ? 1 : sh.op;
+    const y = sh.y, nr = nearRegion(y); if (!nr) { e.near.m.visible = e.far.m.visible = false; continue; }
+    const act = sh.act, box = sheetBox(sh);
     let reg = nr.r; if (!act && box) reg = [Math.max(reg[0], box[0]), Math.max(reg[1], box[1]), Math.min(reg[2], box[2]), Math.min(reg[3], box[3])];
     let k = nr.k * dpr; const mt = MAXTEX(), rw = reg[2] - reg[0], rh = reg[3] - reg[1];
     if (rw <= 0 || rh <= 0) { e.near.m.visible = false; } else {
       k = Math.min(k, mt / rw, mt / rh, Math.sqrt(14e6 / (rw * rh)));
-      const key = [strokesKey(sh.strokes), act, sh.height, dark, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100)].join('|');
-      if (force || key !== e.key) { e.key = key; paintSheet(e.near.cv, reg, k, dpr, sh, { grid: act }); placeTex(e.near, reg, y + 0.012); }
+      const key = [strokesKey(sh.strokes), act, ink, y, dark, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100)].join('|');
+      if (force || key !== e.key) { e.key = key; paintSheet(e.near.cv, reg, k, dpr, sh, { grid: act, op: ink }); placeTex(e.near, reg, y + 0.012); }
     }
     // The rest of the sheet, outside the sharp area, at a lower resolution.
     if (box && (box[0] < reg[0] || box[1] < reg[1] || box[2] > reg[2] || box[3] > reg[3])) {
       const fw = box[2] - box[0], fh = box[3] - box[1], fk = Math.min(2048 / fw, 2048 / fh, k);
-      const fkey = [strokesKey(sh.strokes), act, sh.height, dark, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000)].join('|');
-      if (force || fkey !== e.fkey) { e.fkey = fkey; paintSheet(e.far.cv, box, fk, 1, sh, { hole: reg }); placeTex(e.far, box, y + 0.008); }
+      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000)].join('|');
+      if (force || fkey !== e.fkey) { e.fkey = fkey; paintSheet(e.far.cv, box, fk, 1, sh, { hole: reg, op: ink }); placeTex(e.far, box, y + 0.008); }
     } else e.far.m.visible = false;
   }
   for (const [id, e] of S3.sheets) if (!seen.has(id)) { e.near.m.visible = e.far.m.visible = false; }
+  dropPlanes();
   if (prep) return;
   live3(); render3D();
+}
+// Planes for heights or layers that are gone give their pictures back; a layer that is only off keeps its own.
+function dropPlanes() {
+  const live = new Set(P.sheets.flatMap(l => [0, ...zsOf(l.strokes)].map(z => l.id + '@' + z)));
+  for (const [k, e] of S3.sheets) if (!live.has(k)) { for (const p of [e.near, e.far]) { S3.g.remove(p.m); p.tex.dispose(); p.m.material.dispose(); p.m.geometry.dispose(); p.cv.width = p.cv.height = 0; } S3.sheets.delete(k); }
 }
 // In plan, once things settle, draw the sheets for the view straight above, ready for the next tilt.
 let prepT = 0;
@@ -3965,34 +4059,54 @@ function live3() {
   if (!T || !v3d || !P) return; if (!S3) sheets3Init();
   const THREE = T.THREE; if (!S3.live) { S3.live = texPlane(THREE, 3); S3.g.add(S3.live.m); }
   const L = S3.live, b = liveBox(), sh = activeSheet();
+  for (const [z, p] of S3.lift || []) if (!sel || !zsOf(selStrokes()).includes(z)) p.m.visible = false;
   if (!b || !sh) { L.m.visible = false; drawLiveTo(L.cv.getContext('2d'), 1, { x: 0, y: 0, z: 1 }, 1, 1); render3D(); return; }
-  const y = sh.height, cxw = (b[0] + b[2]) / 2, cyw = (b[1] + b[3]) / 2, k0 = scaleAt(cxw, cyw, y) || 1, dpr = PR3();
+  const y = live && sh3 ? sh3.y : sel && !live ? sh.height + selZ() : sh.height, cxw = (b[0] + b[2]) / 2, cyw = (b[1] + b[3]) / 2, k0 = scaleAt(cxw, cyw, y) || 1, dpr = PR3();
   const pad = 60 / k0, reg = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], rw = reg[2] - reg[0], rh = reg[3] - reg[1];
   const k = Math.min(k0 * dpr, 2048 / rw, 2048 / rh);
   const w = Math.max(2, Math.ceil(rw * k)), h = Math.max(2, Math.ceil(rh * k)); if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h; }
   const ctx = L.cv.getContext('2d'), v = { z: k / dpr, x: -reg[0] * k / dpr, y: -reg[1] * k / dpr };
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
   // A selection is lifted off its sheet: draw it here, where it moves.
-  if (sel && sel.sheet === sh.id) { const mm = selMat(); ctx.setTransform(k, 0, 0, k, -reg[0] * k, -reg[1] * k); for (const s of sh.strokes) if (sel.ids.has(s.id)) drawMoved(ctx, s, mm, 1); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  if (sel && sel.sheet === sh.id) { const mm = selMat(); ctx.setTransform(k, 0, 0, k, -reg[0] * k, -reg[1] * k); const low = selZ(), at = z => c => { for (const s of sh.strokes) if (sel.ids.has(s.id) && zOf(s) === z) drawMoved(c, s, mm, 1); };
+    const flat = y === sh.height + low; if (flat) faded(ctx, opOf(sh), at(low)); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    // Picked lines at other heights are lifted on planes of their own.
+    if (!S3.lift) S3.lift = new Map();
+    for (const z of zsOf(selStrokes())) { if (z === low && flat) { const p = S3.lift.get(z); if (p) p.m.visible = false; continue; }
+      let p = S3.lift.get(z); if (!p) { p = texPlane(THREE, 3); S3.g.add(p.m); S3.lift.set(z, p); }
+      if (p.cv.width !== w || p.cv.height !== h) { p.cv.width = w; p.cv.height = h; } const c = p.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(k, 0, 0, k, -reg[0] * k, -reg[1] * k);
+      faded(c, opOf(sh), at(z)); placeTex(p, reg, sh.height + z + 0.02); } }
   drawLiveTo(ctx, dpr, v, w / dpr, h / dpr, true);
   placeTex(L, reg, y + 0.02); render3D();
 }
+// The height the Pencil works at in 3D. New lines go on the layer's own height; the eraser, the selection tool and Trim
+// go to the lines under the Pencil, or to the only height the layer has lines at.
+function penPlane(x, y) {
+  const sh = activeSheet(), zs = zsOf(sh.strokes); if (!zs.length || (zs.length === 1 && !zs[0])) return sh.height;
+  if (sel && !(tf && tf.kind === 'trim')) { const y0 = sh.height + selZ(), h = planeHit(x, y, y0), b = selBox(); if (h && b) { const u = unmapPt(selMat(), h), m = 14 / (scaleAt(h[0], h[1], y0) || 1); if (u[0] > b[0] - m && u[0] < b[2] + m && u[1] > b[1] - m && u[1] < b[3] + m) return y0; } }
+  if (tool !== 'eraser' && tool !== 'cutter' && !(tf && tf.kind === 'trim')) return sh.height;
+  let best = null, bd = 16;
+  for (const z of zs) { const h = planeHit(x, y, sh.height + z); if (!h) continue; const k = scaleAt(h[0], h[1], sh.height + z) || 1;
+    for (const s of sh.strokes) { if (zOf(s) !== z) continue; for (let i = 1; i < s.p.length; i++) { const d = segDist(h, s.p[i - 1], s.p[i]) * k; if (d < bd) { bd = d; best = z; } } } }
+  if (best === null && tool === 'cutter') { const under = zs.filter(z => { const h = planeHit(x, y, sh.height + z); return h && closedShapes(sh).some(c => zOf(c) === z && inPoly(h, c.pts)); }); if (under.length) best = under[under.length - 1]; }
+  return sh.height + (best !== null ? best : zs.length === 1 ? zs[0] : 0);
+}
 /* The Pencil on the active sheet in 3D: the plan's pens, eraser and knife, fed with points on the sheet. */
 let sh3 = null;
-function v3Synth(e) {
-  const y = activeSheet().height, h = planeHit(e.clientX, e.clientY, y); if (!h) return null;
+function v3Synth(e, y = sh3.y) {
+  const h = planeHit(e.clientX, e.clientY, y); if (!h) return null;
   const mk = ev => { const q = planeHit(ev.clientX, ev.clientY, y) || h; return { clientX: q[0] * V.z + V.x, clientY: q[1] * V.z + V.y, pointerId: e.pointerId, pointerType: e.pointerType, pressure: ev.pressure, tiltX: ev.tiltX, tiltY: ev.tiltY, buttons: ev.buttons, button: ev.button }; };
   const out = mk(e), co = e.getCoalescedEvents ? e.getCoalescedEvents() : [], pr = e.getPredictedEvents ? e.getPredictedEvents() : [];
   out.getCoalescedEvents = () => co.length ? co.map(mk) : [out]; out.getPredictedEvents = () => pr.map(mk); out.preventDefault = () => {};
   return out;
 }
 function sheetDown(e) {
-  const sh = activeSheet(); if (!sh || !sh.visible) return false;
-  const pen = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.altKey), y = sh.height, h = planeHit(e.clientX, e.clientY, y); if (!h) return false;
+  const sh = activeSheet(); if (!sh) return false;
+  const pen = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.altKey), y = penPlane(e.clientX, e.clientY), h = planeHit(e.clientX, e.clientY, y); if (!h) return false;
   // A finger on a selection moves it; otherwise fingers turn the view.
   if (!pen) { if (e.pointerType !== 'touch' || !sel || tf || T.pointers.size) return false; const b = selBox(); if (!b) return false; const m = 14 / (scaleAt(h[0], h[1], y) || 1); const u = unmapPt(selMat(), h); if (u[0] < b[0] - m || u[0] > b[2] + m || u[1] < b[1] - m || u[1] > b[3] + m) return false; }
   const k = scaleAt(h[0], h[1], y) || 1;
-  sh3 = { id: e.pointerId, pen, v0: Object.assign({}, V) };
+  sh3 = { id: e.pointerId, y, pen, v0: Object.assign({}, V) };
   Object.assign(V, { z: k, x: e.clientX - h[0] * k, y: e.clientY - h[1] * k });
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   if (pen) { startPen(v3Synth(e), false); }
@@ -4001,7 +4115,7 @@ function sheetDown(e) {
 }
 function sheetEnd(e, cancel) {
   const g = sh3; sh3 = null;
-  if (g.pen) { if (cancel) cancelPen(); else if (penDown && penDown.id === e.pointerId) endPen(v3Synth(e) || e); }
+  if (g.pen) { if (cancel) cancelPen(); else if (penDown && penDown.id === e.pointerId) endPen(v3Synth(e, g.y) || e); }
   else { endGesture(e); touches.delete(e.pointerId); if (!touches.size) gest = null; }
   Object.assign(V, g.v0);
   need();
@@ -4093,15 +4207,15 @@ addEventListener('resize', () => resize3D());
 function drawFootprints(ctx, v, dpr) {
   if (!P.blocks || !P.blocks.length) return;
   for (const b of P.blocks) {
-    const sh = sheetOf(b); if (sh && !sh.visible && sh.id !== P.active) continue;
+    const sh = sheetOf(b); if (sh && !sh.visible) continue;
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
     ctx.beginPath(); b.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
     ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.06)'; if (!T) ctx.fill();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length * v.z + v.x, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length * v.z + v.y;
-    ctx.font = '600 11px Inter, -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.font = '600 11px Inter, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = opOf(sh);
     ctx.fillStyle = dark ? 'rgba(236,234,229,.6)' : 'rgba(29,29,31,.55)';
-    ctx.fillText(floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', cx, cy + 4); ctx.textAlign = 'start';
+    ctx.fillText(floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', cx, cy + 4); ctx.textAlign = 'start'; ctx.globalAlpha = 1;
   }
 }
 
@@ -4126,10 +4240,10 @@ function inPoly(q, poly) { let ins = false; for (let i = 0, j = poly.length - 1;
 function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && b.pts.every(q => inPoly(q, loop))).map(b => b.id)); }
 // The lines that draw a block's outline: most of their length lies along it.
 function outlineStrokes(b) {
-  if (b.holes && b.holes.length) { const ids = outlineStrokes({ sheet: b.sheet, pts: b.pts }); b.holes.forEach(h => outlineStrokes({ sheet: b.sheet, pts: h }).forEach(i => ids.add(i))); return ids; }
+  if (b.holes && b.holes.length) { const ids = outlineStrokes({ sheet: b.sheet, z: b.z, pts: b.pts }); b.holes.forEach(h => outlineStrokes({ sheet: b.sheet, z: b.z, pts: h }).forEach(i => ids.add(i))); return ids; }
   const sh = P.sheets.find(s => s.id === b.sheet); if (!sh) return new Set();
   const tol = 0.35 * PXM, near = q => b.pts.some((a, i) => { const c = b.pts[(i + 1) % b.pts.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < tol; });
-  return new Set(sh.strokes.filter(s => s.p.length > 1 && !isNote(s) && s.p.filter(near).length >= s.p.length * 0.6).map(s => s.id));
+  return new Set(sh.strokes.filter(s => s.p.length > 1 && zOf(s) === zOf(b) && !isNote(s) && s.p.filter(near).length >= s.p.length * 0.6).map(s => s.id));
 }
 // A block moved and turned: its outline, and every push and pull with it.
 function mapBlock(b, m) {
@@ -4168,7 +4282,7 @@ function selAxes() {
 // Start moving one block on its own, from its menu.
 // Start moving a picked closed shape: the lines that draw it.
 function moveShape(f) {
-  const ids = outlineStrokes({ sheet: f.sheet, pts: f.pts }); (f.holes || []).forEach(h => outlineStrokes({ sheet: f.sheet, pts: h }).forEach(id => ids.add(id))); if (!ids.size) { toast('No lines found along this shape'); return; }
+  const ids = outlineStrokes({ sheet: f.sheet, z: f.z, pts: f.pts }); (f.holes || []).forEach(h => outlineStrokes({ sheet: f.sheet, z: f.z, pts: h }).forEach(id => ids.add(id))); if (!ids.size) { toast('No lines found along this shape'); return; }
   clearSel(); faceSel = null; blkSel = null;
   sel = { sheet: f.sheet, ids, blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true };
   sel.pv = selCentre(); refreshPill(); renderSelbar(); renderRail(); need(); if (T) build3D();
@@ -4206,7 +4320,9 @@ function buildXf(THREE) {
   hitDisc(0.28, 0, 0, 'free');
   g.visible = true; placeXf();
 }
-function xfBase() { const sh = P.sheets.find(s => s.id === sel.sheet); return (sh ? sh.height : 0) + 0.03; }
+// The lowest height, above their layer's own, of what is picked.
+function selZ() { const zs = zsOf(selStrokes().concat(selBlocks())); return zs.length ? zs[0] : 0; }
+function xfBase() { const sh = P.sheets.find(s => s.id === sel.sheet); return (sh ? sh.height : 0) + selZ() + 0.03; }
 // The selection's outline on the ground, after the move so far (plan px).
 function selGroundPts() {
   const m = selMat(), b = selBox(), pts = []; if (!b) return pts;
@@ -4706,7 +4822,7 @@ function typeShape() {
     inp.addEventListener('change', () => { const x = parseFloat(inp.value); if (isFinite(x) && x > 0) apply(x * PXM); });
     npPrep(inp); npOpen(inp);
   };
-  const edit = ng => { const before = sh.strokes.slice(); sh.strokes = sh.strokes.map(x => x.id === s.id ? preciseStroke(ng, s.id) : x); record(sh, before); need(); placeShapeChip(); };
+  const edit = ng => { const before = sh.strokes.slice(); sh.strokes = sh.strokes.map(x => x.id === s.id ? atZ(preciseStroke(ng, s.id), zOf(s)) : x); record(sh, before); need(); placeShapeChip(); };
   if (g.type === 'line') { const [a, b] = g.pts, L = D(b[0] - a[0], b[1] - a[1]); ask('Length', L, v => edit({ type: 'line', pts: [a, [a[0] + (b[0] - a[0]) / L * v, a[1] + (b[1] - a[1]) / L * v]] })); }
   if (g.type === 'rect') { const [a, b] = g.pts, sx = Math.sign(b[0] - a[0]) || 1, sy = Math.sign(b[1] - a[1]) || 1;
     ask('Width', Math.abs(b[0] - a[0]), v => { edit({ type: 'rect', pts: [a, [a[0] + sx * v, b[1]]] }); setTimeout(() => { const s2 = sh.strokes.find(x => x.id === s.id); ask('Height', Math.abs(s2.g.pts[1][1] - a[1]), h => edit({ type: 'rect', pts: [a, [s2.g.pts[1][0], a[1] + sy * h]] })); }, 60); }); }
@@ -4898,7 +5014,7 @@ function applyCorner(h, R) {
   if (!ng) { toast(R > 0 ? 'That corner is too tight for ' + fmtM(R) : 'Drag away from the corner to round it'); return false; }
   let a = h.act ? shEd.act : null;
   if (!a) { const src = h.pair ? h.pair.map(id => sh.strokes.find(x => x.id === id)) : [sh.strokes.find(x => x.id === h.id)];
-    a = shEd.act = { q: h.q, g: h.g, i: h.i, before: sh.strokes.slice(), gone: src.map(x => x.id), id: h.pair ? uid() : h.id, style: { c: src[0].c, w: src[0].w, o: src[0].o }, rec: null }; }
+    a = shEd.act = { q: h.q, g: h.g, i: h.i, before: sh.strokes.slice(), gone: src.map(x => x.id), id: h.pair ? uid() : h.id, style: { c: src[0].c, w: src[0].w, o: src[0].o, z: src[0].z }, rec: null }; }
   const ns = Object.assign(preciseStroke(ng, a.id), a.style), at = a.before.findIndex(x => a.gone.includes(x.id));
   sh.strokes = a.before.filter(x => !a.gone.includes(x.id)); sh.strokes.splice(Math.max(0, at), 0, ns);
   if (a.rec && H[H.length - 1] === a.rec) a.rec.after = sh.strokes.slice(); else { record(sh, a.before); a.rec = H[H.length - 1]; }
@@ -4932,7 +5048,7 @@ function commitOffset() {
   const sh = P.sheets.find(x => x.id === shEd.sheet), before = sh.strokes.slice(), res = offsetResults();
   if (!res.length) { toast('Too far in: nothing left at that distance'); return; }
   const keep = shEd.mode === 'wall' ? sh.strokes.filter(s => !shEd.ids.includes(s.id)) : sh.strokes;
-  sh.strokes = keep.concat(res.map(g => { const ref = edShape(shEd.ids[0]); const s = preciseStroke(g); if (ref) { s.c = ref.c; s.w = ref.w; s.o = ref.o; } return s; }));
+  sh.strokes = keep.concat(res.map(g => { const ref = edShape(shEd.ids[0]); const s = preciseStroke(g); if (ref) { s.c = ref.c; s.w = ref.w; s.o = ref.o; } return atZ(s, zOf(ref)); }));
   record(sh, before); S.offsetD = shEd.d; saveSettings(); toast(shEd.mode === 'wall' ? 'Wall ' + fmtM(shEd.d) : 'Offset ' + fmtM(shEd.d)); endShapeEdit(); need();
 }
 const fmtM = v => (Math.round(v * 100) / 100).toString() + ' m';
@@ -4942,7 +5058,7 @@ function filletAt(w, all) {
     if (!shEd.ids.includes(s.id)) return s; let g = toPath(s.g); if (!g) return s;
     const cs = cornersOf(g).filter(([, q]) => all || D(q[0] - w[0], q[1] - w[1]) * V.z < 24); if (!cs.length) return s;
     for (const [i] of cs.sort((a, b) => b[0] - a[0])) { const ng = filletCorner(g, i, R, shEd.chamfer); if (ng) { g = ng; done++; } else tight++; }
-    return done ? Object.assign(preciseStroke(g, s.id), { c: s.c, w: s.w, o: s.o }) : s;
+    return done ? Object.assign(preciseStroke(g, s.id), { c: s.c, w: s.w, o: s.o, z: s.z }) : s;
   });
   if (done) { record(sh, before); S.filletR = shEd.r; saveSettings(); toast((shEd.chamfer ? 'Chamfered ' : 'Rounded ') + (done === 1 ? '1 corner' : done + ' corners') + (tight ? ' · ' + tight + ' too tight' : '')); need(); need('live'); }
   else toast(tight || all ? 'That corner is too tight for ' + fmtM(shEd.r) : 'Tap closer to a corner');
@@ -5279,7 +5395,7 @@ function strokeAlong(s, g) {
   const circle = s.g.type === 'circle' || s.g.type === 'arc'; let ng = g;
   if (circle) { const k = arcOf(s.g.type === 'arc' ? s.g : { pts: [[s.g.c[0] + s.g.r, s.g.c[1]], [s.g.c[0], s.g.c[1] + s.g.r]], m: [s.g.c[0] + s.g.r * Math.SQRT1_2, s.g.c[1] + s.g.r * Math.SQRT1_2] }), ss = sidesOf(g), sw = ss.reduce((t, x) => t + x.k.sweep, 0), a = ss[0].k.a0 + sw / 2; ng = { type: 'arc', pts: [g.pts[0], g.pts[g.pts.length - 1]], m: [k.c[0] + Math.cos(a) * k.r, k.c[1] + Math.sin(a) * k.r] }; }
   else if (g.b.every(v => !v)) ng = g.pts.length === 2 ? { type: 'line', pts: g.pts } : { type: 'poly', pts: g.pts, closed: false };
-  return Object.assign(preciseStroke(ng), { t: s.t, c: s.c, w: s.w, o: s.o });
+  return Object.assign(preciseStroke(ng), { t: s.t, c: s.c, w: s.w, o: s.o, z: s.z });
 }
 // What a tap at w would do: the stroke, what replaces it, and the piece to show. Null when there is no line there.
 function findTrim(w, px, z) {
@@ -5371,7 +5487,7 @@ function cleanStrokes(list) {
   return new Map(fits.map(({ s, g }) => {
     const w = s.pr ? widthAt(s, s.p.reduce((t, q) => t + q[2], 0) / s.p.length) : s.w;
     if (g && g.type === 'poly' && g.closed && g.pts.length === 4 && g.pts.every((q, i) => { const r = g.pts[(i + 1) % 4]; return Math.abs(q[0] - r[0]) < 1e-6 || Math.abs(q[1] - r[1]) < 1e-6; })) g = { type: 'rect', pts: [g.pts[0], g.pts[2]] };
-    return [s.id, g ? Object.assign(preciseStroke(g, s.id), { t: s.t, c: s.c, w, o: s.o }) : canSmooth(s) ? Object.assign({}, s, { p: smoothPts(s.p, 24) }) : s];
+    return [s.id, g ? Object.assign(preciseStroke(g, s.id), { t: s.t, c: s.c, w, o: s.o, z: s.z }) : canSmooth(s) ? Object.assign({}, s, { p: smoothPts(s.p, 24) }) : s];
   }));
 }
 function cleanSel() {
