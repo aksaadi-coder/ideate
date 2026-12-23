@@ -166,13 +166,14 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #selbar.open{display:flex}
 #selbar .ib{color:var(--ink)}
 #selbar .xfv{display:flex;align-items:center;gap:4px}#selbar .xfv .xl{font-size:13px;color:var(--sub)}#selbar .xfv input{width:58px;height:40px;border-radius:10px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}#selbar .xfv>span:last-child{font-size:13px;color:var(--sub)}
-#selbar .ib.on{background:var(--ink);color:var(--onInk);border-radius:12px}
-#selbar .pill.tg{white-space:nowrap}#selbar .pill.tg.on{background:var(--ink);color:var(--onInk)}
+#selbar .ib.on,.shapeBar .ib.on,#selbar .ib.go,.ib.go{background:var(--ink);color:var(--onInk);border-radius:12px}
+.shapeBar .ib:disabled{opacity:.3}
+#holdTip{position:fixed;z-index:40;padding:7px 11px;border-radius:10px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
+#holdTip.show{opacity:1}
 #selbar .selArea{font-weight:600;font-variant-numeric:tabular-nums;padding:0 8px;white-space:nowrap}
 #selbar .sdiv{width:1px;height:28px;background:var(--hair);margin:0 2px}
 #selFilter{height:44px;padding:0 10px 0 10px;border-radius:13px;background:var(--soft);display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 #selFilter .gl{display:flex;align-items:center}
-#selDone{height:44px;padding:0 18px;border-radius:13px;background:var(--ink);color:var(--onInk);font-size:14px;font-weight:600}
 #selPop{position:fixed;display:none;flex-direction:column;gap:2px;padding:6px;border-radius:16px;width:230px}
 #selPop.open{display:flex}
 #selPop .it{display:flex;align-items:center;gap:10px;height:42px;padding:0 10px;border-radius:10px;text-align:left;width:100%}
@@ -1303,6 +1304,28 @@ const KIND_IC = {
   all: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
   shapes: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="9" width="10" height="10" rx="1"/><circle cx="15.5" cy="8.5" r="5"/></svg>'
 };
+const toolIc = inner => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+// Tool icons: what is there now is faint, what the tool makes is solid.
+const TOOL_IC = {
+  offset: toolIc('<path d="M10 20V10h10" opacity=".4"/><path d="M4 20V4h16"/>'),
+  fillet: toolIc('<path d="M4 11V4h7" opacity=".4" stroke-dasharray="1.5 2.8"/><path d="M4 20v-3A13 13 0 0117 4h3"/>'),
+  chamfer: toolIc('<path d="M4 11V4h7" opacity=".4" stroke-dasharray="1.5 2.8"/><path d="M4 20v-5L15 4h5"/>'),
+  in: toolIc('<rect x="3" y="3" width="18" height="18" rx="1" opacity=".4"/><rect x="7.5" y="7.5" width="9" height="9" rx=".5"/>'),
+  out: toolIc('<rect x="3" y="3" width="18" height="18" rx="1"/><rect x="7.5" y="7.5" width="9" height="9" rx=".5" opacity=".4"/>'),
+  side: toolIc('<path d="M12 4v16" opacity=".4"/><path d="M9 12H3M5.5 9.5L3 12l2.5 2.5M15 12h6M18.5 9.5L21 12l-2.5 2.5"/>'),
+  wall: toolIc('<path d="M3 7.5h18M3 16.5h18"/><path d="M4.5 16.5l5-9M9.5 16.5l5-9M14.5 16.5l5-9" stroke-width="1.1" opacity=".6"/>'),
+  allFil: toolIc('<path d="M10 4h4M20 10v4M14 20h-4M4 14v-4" opacity=".4"/><path d="M4 10a6 6 0 016-6M14 4a6 6 0 016 6M20 14a6 6 0 01-6 6M10 20a6 6 0 01-6-6"/>'),
+  allCha: toolIc('<path d="M10 4h4M20 10v4M14 20h-4M4 14v-4" opacity=".4"/><path d="M4 10l6-6M14 4l6 6M20 14l-6 6M10 20l-6-6"/>'),
+  lines: toolIc('<path d="M12 2.5l5.5 3v6L12 14.5l-5.5-3v-6zM6.5 5.5l5.5 3 5.5-3M12 8.5v6" opacity=".4"/><path d="M6 13.8L2.5 16l9.5 5.5 9.5-5.5-3.5-2.2"/>'),
+  close: toolIc('<path d="M5 18L4 8l8-4 8 6-3 8"/><path d="M8 18h6" stroke-dasharray="1.5 2.8"/><circle cx="5" cy="18" r="1.4" fill="currentColor"/><circle cx="17" cy="18" r="1.4" fill="currentColor"/>'),
+  through: toolIc('<path d="M8.5 9V3.5M8.5 15v5.5M14.5 9V3.5M14.5 15v5.5" opacity=".4"/><path d="M2.5 12h19M18 8.5l3.5 3.5-3.5 3.5"/>'),
+  floor: toolIc('<path d="M5 9V3.5h14V9M5 15v5.5h14V15" opacity=".4"/><rect x="5" y="9" width="14" height="6" fill="currentColor"/>'),
+  done: toolIc('<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="2"/>'),
+  cancel: toolIc('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>')
+};
+// An icon button. Its name shows on hover, or on the iPad while it is held (see the hold tip below).
+const toolBtn = (ic, name, attrs, on) => `<button class="ib${on ? ' on' : ''}" ${attrs} aria-label="${name}" title="${name}"${on === undefined ? '' : ` aria-pressed="${!!on}"`}>${ic}</button>`;
+const doneBtn = (name, attrs) => `<button class="ib go" ${attrs} aria-label="${name}" title="${name}">${TOOL_IC.done}</button>`;
 const SEL_IC = {
   move: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>',
   smooth: '<svg width="24" height="22" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l2-2 1.5 2.5L8.5 6l1.5 3 2-2.5" opacity=".45"/><path d="M3 18c3-5 6-5 9-2s7 2 11-4"/></svg>',
@@ -1327,8 +1350,8 @@ function renderSelbar() {
   const label = (all ? 'All' : one ? KINDS.find(k => k[0] === one)[1] : cutKinds.length + ' kinds') + ' · ' + n + (nb ? ' · ' + bl : '');
   const fromBlock = !sel.loop, xf = !!sel.xf;
   // Moving and turning: the handle in 3D, or typed distances and angles; Copy leaves the original.
-  const xfRow = xf ? `<button class="pill tg${sel.copy ? ' on' : ''}" style="height:40px" data-act="selCopy" aria-pressed="${!!sel.copy}">Copy</button>
-  ${fromBlock && nb === 1 ? `<button class="pill tg${sel.lines ? ' on' : ''}" style="height:40px" data-act="selLines" aria-pressed="${!!sel.lines}">With its lines</button>` : ''}
+  const xfRow = xf ? `${toolBtn(LINE.copy, 'Copy', 'data-act="selCopy"', !!sel.copy)}
+  ${fromBlock && nb === 1 ? toolBtn(TOOL_IC.lines, 'With its lines', 'data-act="selLines"', !!sel.lines) : ''}
   <span class="sdiv"></span>` : '';
   $('#selbar').innerHTML = `${fromBlock ? `<span class="selArea">${[n ? n + (n === 1 ? ' line' : ' lines') : '', bl].filter(Boolean).join(' · ')}</span>` : `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>`}
   <span class="sdiv"></span>
@@ -1336,13 +1359,13 @@ function renderSelbar() {
   ${(() => { const sa = selShapesArea(); return sa.n ? `<span class="selArea" aria-label="Area of the closed shape${sa.n > 1 ? 's' : ''}: ${fmtArea(sa.a)}">${sa.n > 1 ? sa.n + ' shapes · ' : ''}${fmtArea(sa.a)}</span><span class="sdiv"></span>` : ''; })()}
   ${(() => { const sh = P.sheets.find(x => x.id === sel.sheet), pr = sh ? [...sel.ids].map(id => sh.strokes.find(x => x.id === id)).filter(s => s && s.g) : []; const ln = sh ? [...sel.ids].map(id => sh.strokes.find(x => x.id === id)).filter(Boolean).map(chainOf).filter(Boolean) : [], far = joinReach(ln), pairs = ln.some((a, i) => ln.some((b, j) => j > i && pairCorners(a, b, far).length));
     const fil = pr.some(s => cornersOf(s.g).length) || pairs;
-    return pr.length || fil ? `${pr.length ? `<button class="pill" style="height:40px" data-act="selOffset">Offset</button>` : ''}${fil ? `<button class="pill" style="height:40px" data-act="selFillet">Fillet</button>` : ''}<span class="sdiv"></span>` : ''; })()}
+    return pr.length || fil ? `${pr.length ? toolBtn(TOOL_IC.offset, 'Offset', 'data-act="selOffset"') : ''}${fil ? toolBtn(TOOL_IC.fillet, 'Fillet', 'data-act="selFillet"') : ''}<span class="sdiv"></span>` : ''; })()}
   ${xf ? '' : `<button class="ib" data-act="selDup" aria-label="Duplicate" title="Duplicate">${LINE.copy}</button>
   ${n ? `<button class="ib" data-act="selSmooth" aria-label="Smooth" title="Smooth">${SEL_IC.smooth}</button>` : ''}
   <button class="ib" data-act="selFlip" aria-label="Flip" title="Flip">${SEL_IC.flip}</button>
   <button class="ib" data-act="selPopSheet" aria-label="Move to another sheet" title="To sheet">${SEL_IC.sheet}</button>`}
   <button class="ib" data-act="selDel" aria-label="Delete" title="Delete">${LINE.trash}</button>
-  <button id="selDone" data-act="selDone">Done</button>`;
+  ${doneBtn('Done', 'id="selDone" data-act="selDone"')}`;
   const pop = $('#selPop'); if (pop.classList.contains('open')) renderSelPop(pop.dataset.kind);
 }
 let smoothSess = null;
@@ -1897,7 +1920,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.10 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.11 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -1928,6 +1951,23 @@ function confirmBox(title, text, verb) {
 let toastT = 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); }
 function setChrome(on) { chrome = on; document.body.classList.toggle('hide', !on); if (!on) closePops(); }
+
+/* ---------- Names of icon buttons ----------
+   Touch and Pencil have no hover, so holding an icon button shows its name; letting go then does nothing. */
+let holdT = 0, held = false;
+const holdEnd = () => { clearTimeout(holdT); const t = $('#holdTip'); if (t) t.classList.remove('show'); };
+document.addEventListener('pointerdown', e => {
+  holdEnd(); held = false;
+  const b = e.pointerType !== 'mouse' && e.target.closest && e.target.closest('.ib[aria-label],.sb2[aria-label]'); if (!b) return;
+  const r = b.getBoundingClientRect(), name = b.getAttribute('aria-label');
+  holdT = setTimeout(() => {
+    held = true; let t = $('#holdTip'); if (!t) { t = document.createElement('div'); t.id = 'holdTip'; t.setAttribute('aria-hidden', 'true'); document.body.appendChild(t); }
+    t.textContent = name; t.style.left = clamp(r.left + r.width / 2 - t.offsetWidth / 2, 8, innerWidth - t.offsetWidth - 8) + 'px';
+    t.style.top = (r.top - t.offsetHeight - 10 > 8 ? r.top - t.offsetHeight - 10 : r.bottom + 10) + 'px'; t.classList.add('show');
+  }, 450);
+}, true);
+for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, holdEnd, true);
+document.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
 /* ---------- Clicks ---------- */
 document.addEventListener('click', async e => {
@@ -2772,7 +2812,7 @@ function renderFloorPill(b) {
   el.innerHTML = `<span class="fl">Floor ${i + 1} of ${fl.length}</span>
   <label class="hv"><input id="flH" type="number" inputmode="decimal" step="0.1" min="1" value="${f.h}" aria-label="Height of this floor in metres"><span>m</span></label>
   <select id="flUse" aria-label="Use of this floor" class="usel">${USES.map(u => `<option value="${u}" ${u === f.use ? 'selected' : ''}>${u || 'No use'}</option>`).join('')}</select>
-  <span class="sdiv"></span><button class="pill" style="height:40px" data-act="floorDone">Whole block</button>`;
+  <span class="sdiv"></span>${toolBtn(LINE.cube, 'Whole block', 'data-act="floorDone"')}`;
   const apply = props => {
     const before = blocks().slice(), cur = before.find(k => k.id === b.id), all = expandStack(stackOf(cur));
     const nf = all.map((x, k) => k === i ? Object.assign({}, x, props, { name: props.h !== undefined && props.h !== x.h ? 'Floor ' + (k + 1) : x.name, rep: props.h !== undefined && props.h !== x.h ? false : x.rep }) : x);
@@ -3593,10 +3633,10 @@ function renderFacePill(el) {
   <span class="fl">${d > 0 ? 'Out' : d < 0 ? 'In' : what}</span>
   <span class="sdiv"></span>
   ${FACE_DRAW ? `<div class="seg ftool"><button data-act="fTool" data-v="rect" class="${f.tool === 'rect' ? 'on' : ''}" aria-label="Draw rectangles">▭</button><button data-act="fTool" data-v="line" class="${f.tool === 'line' ? 'on' : ''}" aria-label="Draw lines">╱</button></div>` : ''}
-  <button class="pill" style="height:40px" data-act="fThrough" aria-label="Cut right through">Through</button>
-  ${reg && reg.band !== undefined ? `<button class="pill" style="height:40px" data-act="fFloor" aria-label="Height and use of floor ${reg.band + 1}">Floor ${reg.band + 1} ›</button>` : ''}
+  ${toolBtn(TOOL_IC.through, 'Cut right through', 'data-act="fThrough"')}
+  ${reg && reg.band !== undefined ? toolBtn(TOOL_IC.floor, `Height and use of floor ${reg.band + 1}`, 'data-act="fFloor"') : ''}
   <span class="sdiv"></span>
-  <button class="pill dark" style="height:40px" data-act="fDone">Done</button>`;
+  ${doneBtn('Done', 'data-act="fDone"')}`;
   $('#fpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(clamp(v, -500, 500)); saveFaceStep(); refreshPill(); });
 
 }
@@ -4567,7 +4607,7 @@ function renderShapeBar() {
   if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'shapeBar'; el.className = 'panel shapeBar'; document.body.appendChild(el);
     el.addEventListener('click', e => { const b = e.target.closest('[data-sb]'); if (!b) return; e.stopPropagation(); if (b.dataset.sb === 'finish') finishPoly(); else if (b.dataset.sb === 'close') { if (draft.pts.length >= 3) { commitShape({ type: 'poly', pts: draft.pts, closed: true }); draft = null; renderShapeBar(); } } else { draft = null; renderShapeBar(); need('live'); } }); }
   el.style.display = on ? 'flex' : 'none'; if (!on) return;
-  el.innerHTML = `<span class="sub" style="padding:0 6px">${draft.pts.length} points</span><button class="pill" data-sb="close"${draft.pts.length < 3 ? ' disabled' : ''}>Close</button><button class="pill dark" data-sb="finish">Finish</button><button class="pill" data-sb="cancel" aria-label="Cancel">✕</button>`;
+  el.innerHTML = `<span class="sub" style="padding:0 6px">${draft.pts.length} points</span>${toolBtn(TOOL_IC.close, 'Close the shape', 'data-sb="close"' + (draft.pts.length < 3 ? ' disabled' : ''))}${toolBtn(TOOL_IC.cancel, 'Cancel', 'data-sb="cancel"')}${doneBtn('Finish', 'data-sb="finish"')}`;
 }
 // Leaving precise drawing finishes a polyline in progress.
 function leavePrecise() { if (draft && draft.type === 'poly') finishPoly(); draft = null; renderShapeBar(); placeShapeChip(); }
@@ -4836,14 +4876,14 @@ function renderEditBar() {
   let el = $('#editBar'); if (!shEd) { if (el) el.style.display = 'none'; return; }
   if (!el) { el = document.createElement('div'); el.id = 'editBar'; el.className = 'panel shapeBar'; document.body.appendChild(el); el.addEventListener('click', editBarClick); }
   el.style.display = 'flex';
-  const on = (k, t) => `<button class="pill${shEd.mode === k ? ' dark' : ''}" data-eb="${k}">${t}</button>`;
+  const on = (k, t) => toolBtn(TOOL_IC[k], t, `data-eb="${k}"`, shEd.mode === k);
   el.innerHTML = shEd.kind === 'offset'
-    ? `<span class="sub" style="padding:0 6px;font-weight:600;color:var(--ink)">Offset</span>${shEd.closed ? on('in', 'In') + on('out', 'Out') : on('side', 'Either side')}${on('wall', 'Wall')}
-       <button class="pill" data-eb="val" style="min-width:86px;justify-content:center">${shEd.mode === 'wall' ? 'Wall ' : ''}${fmtM(shEd.d)}</button><span class="sdiv"></span>
-       <button class="pill" data-eb="cancel">Cancel</button><button class="pill dark" data-eb="apply">Apply</button>`
-    : `<span class="sub" style="padding:0 6px;font-weight:600;color:var(--ink)">Corners</span><button class="pill${!shEd.chamfer ? ' dark' : ''}" data-eb="fil">Fillet</button><button class="pill${shEd.chamfer ? ' dark' : ''}" data-eb="cha">Chamfer</button>
-       <button class="pill" data-eb="val" style="min-width:86px;justify-content:center">${shEd.chamfer ? '' : 'R '}${fmtM(shEd.r)}</button><button class="pill" data-eb="all">All corners</button><span class="sdiv"></span>
-       <button class="pill dark" data-eb="done">Done</button>`;
+    ? `${shEd.closed ? on('in', 'Offset in') + on('out', 'Offset out') : on('side', 'Offset to either side')}${on('wall', 'Wall')}
+       <button class="pill" data-eb="val" style="min-width:86px;justify-content:center">${fmtM(shEd.d)}</button><span class="sdiv"></span>
+       ${toolBtn(TOOL_IC.cancel, 'Cancel', 'data-eb="cancel"')}${doneBtn('Apply', 'data-eb="apply"')}`
+    : `${toolBtn(TOOL_IC.fillet, 'Fillet', 'data-eb="fil"', !shEd.chamfer)}${toolBtn(TOOL_IC.chamfer, 'Chamfer', 'data-eb="cha"', shEd.chamfer)}
+       <button class="pill" data-eb="val" style="min-width:86px;justify-content:center">${shEd.chamfer ? '' : 'R '}${fmtM(shEd.r)}</button>${toolBtn(shEd.chamfer ? TOOL_IC.allCha : TOOL_IC.allFil, 'All corners', 'data-eb="all"')}<span class="sdiv"></span>
+       ${doneBtn('Done', 'data-eb="done"')}`;
 }
 function editBarClick(e) {
   const b = e.target.closest('[data-eb]'); if (!b || !shEd) return; e.stopPropagation(); const k = b.dataset.eb;
