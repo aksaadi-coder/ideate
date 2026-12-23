@@ -444,7 +444,7 @@ function applyTheme() {
   dark = S.theme === 'dark' || (S.theme === 'auto' && mq.matches);
   document.documentElement.classList.toggle('dark', dark);
   document.querySelector('meta[name=theme-color]').content = dark ? '#17171A' : '#F6F4EF';
-  inkCache.clear(); grainCache.clear(); need(); if (typeof v3d !== 'undefined' && v3d) build3D();
+  inkCache.clear(); grainCache.clear(); need(); if (T) build3D();
 }
 mq.addEventListener && mq.addEventListener('change', applyTheme);
 
@@ -547,10 +547,14 @@ function resize() {
 function need(live) { if (live !== 'live') needMain = true; needLive = true; if (!raf) raf = requestAnimationFrame(frame); }
 function frame() {
   raf = 0;
-  if (v3d && T) { if (needMain) { needMain = false; if (S3) S3.dirty = true; sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
+  if (v3d && T) {
+    // Lines changed since the scene was built: the fills of closed shapes and the dial are rebuilt with them, once the
+    // Pencil lifts or the slider is let go.
+    if (needMain) { needMain = false; if (S3) S3.dirty = true; if (P && !penDown && !selBefore && !smoothSess && builtKey !== sketchKey()) build3D(); else sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
   // In plan, the blocks under the drawing follow edits to their lines too, and a moving selection's blocks with it.
+  // At once for an edit to a selection; after a short pause while drawing, so the Pencil never waits for them.
   if (T && sel && sel.blocks && sel.blocks.size) render3D();
-  if (T && needMain && P) { prepSheets(); const k = P.sheets.map(x => strokesKey(x.strokes)).join('/'); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, 250); } }
+  if (T && needMain && P) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
   if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
   if (needLive) { needLive = false; drawLive(); }
 }
@@ -574,7 +578,7 @@ function drawScene(ctx, w, h, dpr, v, opt) {
     const moving = opt.sel && sel && sel.sheet === sh.id && selMoving(), mm = moving ? selMat() : null;
     for (const s of sh.strokes) {
       const b = geom(s).bbox;
-      if (moving && sel.ids.has(s.id)) { ctx.save(); ctx.transform(mm.a, mm.b, mm.c, mm.d, mm.e, mm.f); drawStroke(ctx, s, a); ctx.restore(); continue; }
+      if (moving && sel.ids.has(s.id)) { if (sel.copy) drawStroke(ctx, s, a); ctx.save(); ctx.transform(mm.a, mm.b, mm.c, mm.d, mm.e, mm.f); drawStroke(ctx, s, a); ctx.restore(); continue; }
       if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue;
       drawStroke(ctx, s, a);
     }
@@ -607,8 +611,9 @@ function drawGrid(ctx, w, h, v, dpr) {
 /* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
 function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
-function drawLiveTo(lx, DPR, V, W, Hh) {
-  lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.clearRect(0, 0, W, Hh);
+// keep: draw over what is there already (in 3D, the selected lines), rather than start afresh.
+function drawLiveTo(lx, DPR, V, W, Hh, keep) {
+  lx.setTransform(DPR, 0, 0, DPR, 0, 0); if (!keep) lx.clearRect(0, 0, W, Hh);
   if (!P) return;
   lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y);
   if (live && live.kind === 'ink' && live.stroke.p.length) {
@@ -1446,10 +1451,10 @@ function applyEntry(e, key) {
   if (e.blk) {
     // Undoing a push or pull made on the face you're editing keeps you on that face.
     if (faceEd && e.face === faceEd.sid) { P.blocks = e[key].slice(); const b = blocks().find(k => k.id === faceEd.id), op = b && (b.ops || []).find(o => o.id === faceEd.opId); faceEd.d = op ? op.d : 0; if (!op) faceEd.opId = null; build3D(); renderAreas(); refreshPill(); return; }
-    faceEd = null; fdraw = null; P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (v3d) { build3D(); refreshPill(); renderStack(); } renderAreas(); return; }
+    faceEd = null; fdraw = null; P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (T) build3D(); if (v3d) { refreshPill(); renderStack(); } renderAreas(); return; }
   for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); }
   if (e.blocks) { P.blocks = e.blocks[key].slice(); renderAreas(); }
-  if (v3d) build3D();
+  if (T && (v3d || e.blocks)) build3D();
 }
 function undo() {
   // While editing a face: a shape or line drawn since the last push or pull comes off first.
@@ -1634,7 +1639,7 @@ function topAction(k) {
   const item = TOPBAR.find(t => t[0] === k);
   if (item[2]) { toast(item[2]); return; }
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
-  if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (v3d) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
+  if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (T) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
@@ -1685,7 +1690,7 @@ function selLive(fn) {
 function selCommit() {
   if (!selBefore) return;
   const sh = P.sheets.find(x => x.id === sel.sheet); if (sh) record(sh, selBefore);
-  selBefore = null; renderRail();
+  selBefore = null; renderRail(); need();
 }
 function renderRail() {
   const editing = selEditing(), p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
@@ -1822,7 +1827,7 @@ function renderSheets() {
   <button class="addrow" data-act="addSheet">${LINE.plus}New sheet at ${nextLevel(Math.max(...P.sheets.map(s => s.height))).toFixed(1)} m</button>`;
   el.querySelectorAll('[data-h]').forEach(inp => inp.addEventListener('change', e => {
     const s = P.sheets.find(x => x.id === inp.dataset.h), v = parseFloat(e.target.value);
-    if (s && isFinite(v)) { s.height = Math.round(v * 100) / 100; dirty(); need(); renderSheets(); if (v3d) build3D(); }
+    if (s && isFinite(v)) { s.height = Math.round(v * 100) / 100; dirty(); need(); renderSheets(); if (T) build3D(); }
   }));
 }
 function openSheetMenu(id, btn) {
@@ -1892,10 +1897,10 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.9 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.10 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
-  for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (v3d) build3D(); } });
+  for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
 }
 function closeModals() { document.querySelectorAll('.modal.open').forEach(m => { if (m.id !== 'dialog') m.classList.remove('open'); }); }
@@ -2020,7 +2025,7 @@ document.addEventListener('click', async e => {
       const s = P.sheets.find(x => x.id === v); s.visible = !s.visible;
       if (!s.visible) { const b = blocks().find(k => k.id === blkSel); if (b && b.sheet === s.id) { blkSel = null; floorSel = null; stkOpen = false; renderStack(); refreshPill(); } if (faceSel && faceSel.sheet === s.id) faceSel = null; }
       if (!s.visible && s.id === P.active && !v3d) toast(s.name + ' is hidden in 3D. In plan it shows while you draw on it');
-      dirty(); need(); renderSheets(); renderAreas(); if (v3d) build3D(); break;
+      dirty(); need(); renderSheets(); renderAreas(); if (T) build3D(); break;
     }
     case 'sheetMenu': closePops(); openSheetMenu(v, b); break;
     case 'addSheet': { const top = Math.max(...P.sheets.map(s => s.height)); const s = { id: uid(), name: 'L' + P.sheets.length, height: nextLevel(top), visible: true, strokes: [] }; P.sheets.push(s); P.active = s.id; dirty(); need(); renderSheets(); toast(s.name + ' at ' + s.height.toFixed(1) + ' m'); break; }
@@ -2030,7 +2035,7 @@ document.addEventListener('click', async e => {
       closePops(); if (P.sheets.length < 2) { toast('A project keeps at least one sheet'); break; }
       const s = P.sheets.find(x => x.id === v);
       if (s.strokes.length && !(await confirmBox('Delete ' + s.name + '?', 'Its drawing goes with it.', 'Delete'))) break;
-      P.sheets = P.sheets.filter(x => x.id !== v); if (P.blocks) P.blocks = P.blocks.filter(b => b.sheet !== v); if (v3d) build3D(); renderAreas(); if (P.active === v) P.active = P.sheets[0].id; H = H.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); F = F.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); renderTL(); dirty(); need(); renderSheets(); break;
+      P.sheets = P.sheets.filter(x => x.id !== v); if (P.blocks) P.blocks = P.blocks.filter(b => b.sheet !== v); if (T) build3D(); renderAreas(); if (P.active === v) P.active = P.sheets[0].id; H = H.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); F = F.filter(h => h.id !== v && !(h.multi && h.multi.some(x => x.id === v))); renderTL(); dirty(); need(); renderSheets(); break;
     }
     case 'selDel': { const nb = sel.blocks ? sel.blocks.size : 0; if (!sel.ids.size && !nb) break; commitMove(); const sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice();
       sh.strokes = sh.strokes.filter(s => !sel.ids.has(s.id)); if (nb) P.blocks = blocks().filter(b => !sel.blocks.has(b.id)); sel = null;
@@ -2078,7 +2083,7 @@ document.addEventListener('click', async e => {
       const bb = blocks().slice(), here = new Set(closedShapes(from).map(c => c.src)), there = new Set(closedShapes(to).map(c => c.src));
       let nb = 0; P.blocks = bb.map(k => k.sheet === from.id && ((!here.has(k.src) && there.has(k.src)) || (sel.blocks && sel.blocks.has(k.id))) ? (nb++, Object.assign({}, k, { sheet: to.id })) : k);
       H.push({ multi: [{ id: from.id, before: fb, after: from.strokes.slice() }, { id: to.id, before: tb, after: to.strokes.slice() }], blocks: nb ? { before: bb, after: P.blocks.slice() } : null }); F = []; dirty(); renderTL(); renderAreas();
-      $('#selPop').classList.remove('open'); sel = null; P.active = to.id; renderSheets(); renderRail(); need();
+      $('#selPop').classList.remove('open'); sel = null; P.active = to.id; renderSheets(); renderRail(); need(); if (nb && T) build3D();
       toast('Moved ' + moving.length + ' stroke' + (moving.length > 1 ? 's' : '') + (nb ? ' and ' + nb + ' block' + (nb > 1 ? 's' : '') : '') + ' to ' + to.name); break;
     }
     case 'close': closeModals(); break;
@@ -2291,9 +2296,9 @@ function init3D() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.13 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
-  const gGizmo = new THREE.Group(); gGizmo.visible = false; const gXf = new THREE.Group(); gXf.visible = false;
-  scene.add(gBlocks, gSketch, gCand, gGizmo, gXf);
-  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gXf, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
+  const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false; const gXf = new THREE.Group(); gXf.visible = false;
+  scene.add(gBlocks, gSketch, gCand, gGizmo, gXf, gCopy);
+  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gXf, gCopy, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
   c.addEventListener('pointerdown', d3Down, { passive: false });
   c.addEventListener('wheel', e => { e.preventDefault(); T.cam.d = clamp(T.cam.d * Math.exp(e.deltaY * 0.0015), 2, 4000); render3D(); }, { passive: false });
   frameAll(); document.body.classList.add('under');
@@ -2311,9 +2316,10 @@ function shapeOf(THREE, pts, holes) {
 function clearGroup(g) { while (g.children.length) { const o = g.children.pop(); o.geometry && o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } }
 function build3D() {
   if (!T) return;
+  followSketch();   // first, so blocks are drawn with the outline their lines have now
   const { THREE, gBlocks, gSketch, gCand, scene } = T, pc = pal3();
   scene.background = new THREE.Color(pc.bg);
-  clearGroup(gBlocks); clearGroup(gSketch); clearGroup(gCand);
+  T.gCopy.clear(); clearGroup(gBlocks); clearGroup(gSketch); clearGroup(gCand);
   const showFloors = P.showFloors !== false;
   const selB = sel && sel.blocks ? sel.blocks : null; let tagFrom = 0, tagId = null;
   const tag = () => { if (tagId) for (let i = tagFrom; i < gBlocks.children.length; i++) gBlocks.children[i].userData.bid = tagId; };
@@ -2362,7 +2368,6 @@ function build3D() {
   }
   tag(); tagId = null;
   drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE); buildXf(THREE);
-  followSketch();
   // Sketches lie on their sheet's level; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
   const used = new Set(blocks().filter(b => !b.free).map(b => b.src));
@@ -2381,7 +2386,7 @@ function build3D() {
       gCand.add(m);
     }
   }
-  placeSun(); T.built = true;
+  placeSun(); T.built = true; builtKey = sketchKey();
   if (v3d) sheets3Update();
   render3D();
 }
@@ -2458,6 +2463,9 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
   if (S3) S3.g.visible = v3d; T.gCand.visible = v3d; T.gSketch.visible = v3d; if (!v3d) T.gGizmo.visible = false;
   // Blocks in a selection being moved follow it on screen until the move is applied.
   { const mv = selMoving() && sel.blocks && sel.blocks.size, m = mv ? selMat() : null, r = m ? Math.atan2(m.b, m.a) : 0;
+    // Copying: the originals stay where they are, as stand-ins that share the blocks' own geometry.
+    if (!mv || !sel.copy) T.gCopy.clear();
+    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); k.rotation.y = 0; k.position.x = k.position.z = 0; T.gCopy.add(k); }
     for (const o of T.gBlocks.children) { if (o.userData.bid === undefined) continue;
       if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
       if (mv && sel.blocks.has(o.userData.bid)) { o.rotation.y = -r; o.position.x = m.e / PXM; o.position.z = m.f / PXM; o.userData.xfm = 1; }
@@ -2683,7 +2691,7 @@ function followSketch() {
     changed = true;
     const nb = Object.assign({}, b, { src: best.src, pts: fitFootprint(best.pts, b.sheet), clean: true, fit: true }); if (best.holes && best.holes.length) nb.holes = best.holes.map(h => fitFootprint(h, b.sheet)); else delete nb.holes; return nb;
   });
-  if (changed) { renderAreas(); dirty(true); }
+  if (changed) { renderAreas(); dirty(true); need(); }
 }
 // Turn the selected surface into a block; nothing is saved to history until the height is set.
 function blockFromFace(h) {
@@ -3111,7 +3119,7 @@ function viewThumb() {
 let MF = null, mfLoading = null;
 function ensureManifold() {
   if (MF) return Promise.resolve(MF);
-  if (!mfLoading) mfLoading = import(new URL('manifold.js', location.href).href).then(m => m.default()).then(M => { M.setup(); MF = M; if (v3d) { build3D(); renderAreas(); } return M; }).catch(e => { mfLoading = null; toast("The modelling engine couldn't load. Check your connection and try again"); throw e; });
+  if (!mfLoading) mfLoading = import(new URL('manifold.js', location.href).href).then(m => m.default()).then(M => { M.setup(); MF = M; if (T) { build3D(); renderAreas(); } return M; }).catch(e => { mfLoading = null; toast("The modelling engine couldn't load. Check your connection and try again"); throw e; });
   return mfLoading;
 }
 const V3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
@@ -3711,7 +3719,9 @@ function enterUnified(anim, quick) {
   renderAreas();
   if (anim) glide({ ph: 0.95, th: -0.55 }, () => { renderTop(); });
 }
-let goingPlan = false, planSketchKey = '', planBuild = 0;
+let goingPlan = false, planSketchKey = '', planBuild = 0, builtKey = '';
+// The lines on every sheet, as one key: it changes whenever any of them does.
+const sketchKey = () => P.sheets.map(x => strokesKey(x.strokes)).join('/');
 function backToPlan() {
   if (!T || !v3d || goingPlan) return;
   if (faceEd) commitFace();
@@ -3762,7 +3772,7 @@ function paintSheet(cv, reg, k, dpr, sh, opt) {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.rect(hx0, hy0, hx1 - hx0, hy1 - hy0); ctx.clip('evenodd');
   }
   if (opt.grid) drawGrid(ctx, w / dpr, h / dpr, { z: v.z / dpr, x: v.x / dpr, y: v.y / dpr }, dpr);
-  const a = 1, skip = sel && sel.sheet === sh.id ? sel.ids : null;
+  const a = 1, skip = sel && sel.sheet === sh.id && !selCopying() ? sel.ids : null;
   const vx0 = reg[0], vy0 = reg[1], vx1 = reg[2], vy1 = reg[3];
   ctx.setTransform(k, 0, 0, k, v.x, v.y);
   for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(ctx, s, a); }
@@ -3786,7 +3796,7 @@ function sheets3Update(force, prep) {
   if (!T || !P || (!v3d && !prep)) return;
   if (!S3) sheets3Init();
   const THREE = T.THREE, dpr = PR3(), seen = new Set();
-  const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',').length + ':' + sel.ids.size : '';
+  const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',') + (selCopying() ? ':copy' : '') : '';
   for (const sh of P.sheets) {
     if (!sh.visible) continue; seen.add(sh.id);
     let e = S3.sheets.get(sh.id);
@@ -3977,6 +3987,8 @@ function drawFootprints(ctx, v, dpr) {
    handle in 3D: two arrows (along and across), a centre pad for free moves, and a ring to turn. Each drag is one
    step in the history; Copy leaves the original where it was. */
 const selMoving = () => !!(sel && (sel.dx || sel.dy || sel.rot));
+// A copy being dragged or turned: the original stays on screen where it is.
+const selCopying = () => !!(sel && sel.copy && selMoving());
 // The selection's move as one map on plan points (px): turn about the pivot, then shift.
 function selMat() {
   const r = sel.rot || 0, c = Math.cos(r), s = Math.sin(r), p = sel.pv || [0, 0];
