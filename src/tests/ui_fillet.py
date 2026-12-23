@@ -6,6 +6,7 @@
     corner). Such a stroke is now dropped, and the three in AK's file go when it opens.
  3. Two lines (Sketch or Precise) that meet, or nearly meet: Fillet joins them into one shape with the corner rounded,
     trimmed or extended to the corner; a drag sets the radius; R 0 just joins them. Lines that don't meet offer no Fillet.
+ 5. (0.9.9) Lines that already have corners or rounded corners join too, and can be closed at their other ends.
 Pictures: /tmp/fi*.png."""
 import asyncio, math, os, subprocess, sys, time
 from playwright.async_api import async_playwright
@@ -16,7 +17,10 @@ window.__rect = (x0, y0, x1, y1) => { activeSheet().strokes.push(preciseStroke({
 window.__sketch = (a, b, wob) => { const n = 30, p = []; for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, w = Math.sin(t * 9) * (wob || 0);
   p.push([(x + (b[1] - a[1] ? w : 0)) * PXM, (y + (b[0] - a[0] ? w : 0)) * PXM, 0.5]); } const s = { id: uid(), t: 'fineliner', c: '#222', w: 1, o: 1, pr: false, k: 'line', p }; activeSheet().strokes.push(s); need(); return s.id; };
 window.__pline = (a, b) => { const s = preciseStroke({ type: 'line', pts: [[a[0] * PXM, a[1] * PXM], [b[0] * PXM, b[1] * PXM]] }); activeSheet().strokes.push(s); need(); return s.id; };
-window.__selAll = () => { const sh = activeSheet(); sel = { sheet: sh.id, ids: new Set(sh.strokes.map(s => s.id)), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre(); renderSelbar(); need(); };
+window.__selAll = only => { const sh = activeSheet(); sel = { sheet: sh.id, ids: new Set(only || sh.strokes.map(s => s.id)), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre(); renderSelbar(); need(); };
+window.__flip = f => { const sh = activeSheet(); sh.strokes = sh.strokes.map((s, i) => f[i] ? preciseStroke({ type: 'path', pts: s.g.pts.slice().reverse(), b: s.g.b.map(x => -x).reverse(), closed: false }, s.id) : s); __selAll(); };
+window.__poly = q => { activeSheet().strokes.push(preciseStroke({ type: 'poly', pts: q.map(v => v.map(x => x * PXM)), closed: false })); __selAll(); };
+window.__copyOff = d => { const sh = activeSheet(); sh.strokes.push(preciseStroke(offsetShape(sh.strokes[0].g, d * PXM, 1))); __selAll(); };
 window.__load = p => load(p);
 window.__last = () => { const x = activeSheet().strokes.slice(-1)[0]; return { t: x.t, crisp: x.crisp, fit: x.fit, n: x.p.length, span: fitSpan(x.p), tool }; };
 window.__tinyFit = () => { const c = [2 * PXM, 8 * PXM], st = { id: uid(), t: 'fineliner', c: '#222', w: 1, o: 1, pr: false, k: 'line', p: [[c[0], c[1], 0.5], [c[0] + 3, c[1], 0.5], [c[0] + 6, c[1] + 6, 0.5], [c[0] + 1, c[1], 0.5]] };
@@ -108,6 +112,53 @@ async def main():
             # Parallel lines: nothing to round
             await pg.evaluate("__clear()"); await pg.evaluate("__pline([2, 2], [10, 2])"); await pg.evaluate("__pline([2, 4], [10, 4])"); await pg.evaluate("__selAll()"); await pg.wait_for_timeout(300)
             check('parallel lines offer no Fillet', not await pg.is_visible('[data-act=selFillet]'))
+            # 5. AK's drawing of 23 Dec: two lines that each already have a rounded corner, crossing at the top right, with a
+            # gap at the bottom left. Made with the same steps: draw four lines, round two pairs, then pick both results.
+            async def fillet_pair(a, c, R, at):
+                i1 = await pg.evaluate(f"__pline({a[0]}, {a[1]})"); i2 = await pg.evaluate(f"__pline({c[0]}, {c[1]})")
+                await pg.evaluate(f"__selAll(['{i1}', '{i2}'])"); await pg.click('[data-act=selFillet]'); await pg.wait_for_timeout(150)
+                await typeval(R); await m.click(*W(*at)); await pg.wait_for_timeout(300); await done()
+            async def ak():
+                await pg.evaluate("__clear()")
+                await fillet_pair([[2, 9.4], [2, 2]], [[2, 2], [7.7, 2]], 1.3, (2, 2))
+                await fillet_pair([[7, 1.6], [7, 9.2]], [[7, 9.2], [3.4, 9.2]], 1.75, (7, 9.2))
+            closedA = 5 * 7.2 - k * (1.3 ** 2 + 1.75 ** 2)
+            await ak(); st = await pg.evaluate("__P()"); check('two lines, each with one rounded corner', len(st['strokes']) == 2 and all(x['g']['type'] == 'path' for x in st['strokes']), st['strokes'])
+            await pg.click('[data-act=quick][data-v=cutter]'); await pg.wait_for_timeout(150)
+            loop = [(1, 0.8), (8.4, 0.8), (8.4, 10), (1, 10), (1, 1)]; await m.move(*W(*loop[0])); await m.down()
+            for q in loop[1:]: await m.move(*W(*q), steps=10)
+            await m.up(); await pg.wait_for_timeout(400); st = await pg.evaluate("__P()"); await pg.screenshot(path='/tmp/fi_ak0.png')
+            offered = await pg.is_visible('[data-act=selFillet]'); check('a loop picks both and offers Fillet', st['sel'] == 2 and offered, (st['sel'], offered))
+            if offered:
+                await pg.click('[data-act=selFillet]'); await pg.wait_for_timeout(200); st = await pg.evaluate("__P()"); await pg.screenshot(path='/tmp/fi_ak1.png')
+                check('a dot at the crossing and one at the gap', st['shEd'] and st['shEd']['n'] == 2, st['shEd'])
+                await typeval(1); await m.click(*W(7, 2)); await pg.wait_for_timeout(400); st = await pg.evaluate("__P()"); ss = st['strokes']; await pg.screenshot(path='/tmp/fi_ak2.png')
+                L = 7.4 + 5 + 7.2 + 3.6 - 2 * (1.3 + 1.75 + 1) + math.pi / 2 * (1.3 + 1.75 + 1)
+                check('tapping the crossing joins them, all three corners round, tails trimmed', len(ss) == 1 and near(await pg.evaluate(f"__len('{ss[0]['id']}')"), L, 0.01), len(ss))
+                await typeval(0.5); st = await pg.evaluate("__P()"); ss = st['strokes']
+                check('typing 0.5 re-rounds only that corner', len(ss) == 1 and near(await pg.evaluate(f"__len('{ss[0]['id']}')"), L + 0.5 * (2 - math.pi / 2), 0.01), len(ss))
+                await m.click(*W(2, 9.2)); await pg.wait_for_timeout(400); st = await pg.evaluate("__P()"); ss = st['strokes']; await pg.screenshot(path='/tmp/fi_ak3.png')
+                check('tapping the gap closes the shape', len(ss) == 1 and ss[0]['g']['closed'] and near(await pg.evaluate(f"__A('{ss[0]['id']}')"), closedA - k * 0.5, 0.01), ss[0]['g'])
+                await done(); await pg.click("[data-act=undo]"); await pg.click("[data-act=undo]"); st = await pg.evaluate("__P()"); check('two undos give back the two lines', len(st['strokes']) == 2, len(st['strokes']))
+                await pg.evaluate("__selAll()"); await pg.click('[data-act=selFillet]'); await typeval(1); await pg.click('#editBar [data-eb=all]'); await pg.wait_for_timeout(300); st = await pg.evaluate("__P()"); ss = st['strokes']
+                check('All corners does both at once', len(ss) == 1 and ss[0]['g']['closed'] and near(await pg.evaluate(f"__A('{ss[0]['id']}')"), closedA - k * 2, 0.01), len(ss)); await done()
+                await m.click(*W(4.5, 5.5)); await pg.wait_for_timeout(400); await pg.screenshot(path='/tmp/fi_ak4.png')
+                bar = await pg.inner_text('#selbar'); check('the closed shape picks as one, with an area', '1 line' in bar and 'm²' in bar, bar)
+                # Every drawing direction gives the same result (the curves must not flip when a line is turned round).
+                for f1 in (0, 1):
+                    for f2 in (0, 1):
+                        await ak(); await pg.evaluate(f"__flip([{f1}, {f2}])")
+                        await pg.click('[data-act=selFillet]'); await typeval(1); await pg.click('#editBar [data-eb=all]'); await pg.wait_for_timeout(200); st = await pg.evaluate("__P()"); ss = st['strokes']
+                        check(f'same shape whichever way they were drawn ({f1}{f2})', len(ss) == 1 and near(await pg.evaluate(f"__A('{ss[0]['id']}')"), closedA - k * 2, 0.01), len(ss)); await done()
+                # A line with a rounded corner against a plain Sketch line
+                await pg.evaluate("__clear()"); await fillet_pair([[2, 9], [2, 2]], [[2, 2], [8, 2]], 1.3, (2, 2)); await pg.evaluate("__sketch([7, 1.5], [7, 8], 0.02)"); await pg.evaluate("__selAll()")
+                await pg.click('[data-act=selFillet]'); await typeval(1); await m.click(*W(7, 2)); await pg.wait_for_timeout(300); st = await pg.evaluate("__P()")
+                check('a rounded line and a Sketch line join', len(st['strokes']) == 1 and st['strokes'][0]['g']['type'] == 'path', len(st['strokes'])); await done()
+                # One open polyline whose ends are far apart gets no closing dot; two parallel copies (an offset) offer none.
+                await pg.evaluate("__clear()"); await pg.evaluate("__poly([[2, 2], [8, 2], [8, 8], [5, 7]])")
+                await pg.click('[data-act=selFillet]'); st = await pg.evaluate("__P()"); check('an open polyline shows only its own corners', st['shEd']['n'] == 2, st['shEd']); await done()
+                await pg.evaluate("__clear()"); await fillet_pair([[2, 9], [2, 2]], [[2, 2], [8, 2]], 1.3, (2, 2)); await pg.evaluate("__copyOff(0.5)")
+                check('a line and its offset copy offer no Fillet', not await pg.is_visible('[data-act=selFillet]'))
             # 4. Holding the pen on a corner
             await pg.evaluate("__clear()"); await pg.evaluate("__pline([2, 2], [2, 8])"); await pg.evaluate("__pline([2, 8], [10, 8])")
             await pg.click('[data-act=drawMode][data-v=sketch]'); await pg.wait_for_timeout(150); await pg.click('[data-act=penBtn]'); await pg.wait_for_timeout(150); await pg.evaluate("closePops()")
