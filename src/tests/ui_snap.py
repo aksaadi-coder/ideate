@@ -84,7 +84,11 @@ async def main():
             sc = [[4, 4, 6, 5, 9], [14, 7, 5, 4, 6]]
             async def three(kind, want, off=(0, 0), shot=None):   # drags a mark of the control by want metres (x, y, z) seen from its place
                 await ev('([r,o]) => __scene(r,o)', [sc, {'blocks': True, 'in3d': True}]); await pg.wait_for_timeout(900); await ev("__pick('B')"); await pg.wait_for_timeout(300)
-                k = await ev('k => __mark(k)', kind)
+                k = None
+                for _ in range(40):   # until the camera has settled, however busy the machine
+                    was, k = k, await ev('k => __mark(k)', kind)
+                    if was and k and math.dist(was, k) < 0.05: break
+                    await pg.wait_for_timeout(150)
                 p0 = await ev('([x,y,z]) => __at(x,y,z)', [16.5, 9, 3]); p1 = await ev('([x,y,z]) => __at(x,y,z)', [16.5 + want[0], 9 + want[1], 3 + want[2]]); return await drag(k, (k[0] + p1[0] - p0[0], k[1] + p1[1] - p0[1]), shot)
             await ev('([r,o]) => __scene(r,o)', [sc, {'blocks': True, 'in3d': True}]); await pg.wait_for_timeout(900); await ev("__pick('B')"); await pg.wait_for_timeout(300); ways = await ev('__ways()'); ky = next(k for k, d in ways if abs(d[1]) > .9); kx = next(k for k, d in ways if abs(d[0]) > .9)
             g = await three(ky, (0, -3.1, 0), shot='3d_arrow'); B = await ev('__along("B",0)'); check('3D: an arrow stops in line with the other block', (near(B[1], 4) or near(B[3], 9) or near((B[1] + B[3]) / 2, 6.5)) and near(B[0], 14) and g and g['svg'] >= 1, (B, g))
