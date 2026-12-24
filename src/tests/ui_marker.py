@@ -79,4 +79,4 @@ async def main():
             check('no page errors', not errs, errs); await b.close()
     finally: srv.terminate()
     print(f"\n{'all passed' if not fails else str(len(fails)) + ' failed'}"); return 1 if fails else 0
-sys.exit(asyncio.run(main()))
+if __name__ == '__main__': sys.exit(asyncio.run(main()))

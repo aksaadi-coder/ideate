@@ -417,7 +417,7 @@ const PENS = {
   fineliner: { title: 'Fineliner', sub: 'Crisp ink', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: true, sm: 0.3, presets: [0.18, 0.35, 0.7] }, prLabel: 'Pressure changes width' },
   pencil: { title: 'Pencil', sub: 'Soft graphite', range: [0.2, 3], colour: true, def: { c: '#3A3A3D', s: 0.7, o: 0.9, pr: true, sm: 0.15, presets: [0.5, 0.7, 1.4] }, prLabel: 'Pressure changes width' },
   marker: { title: 'Marker', sub: 'Flat felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: true, flat: true, sm: 0.4, presets: [2, 3, 6] }, prLabel: 'Pressure changes strength' },
-  tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
+  tone: { title: 'Watercolour', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.5, pr: true, wash: true, sm: 0.5, presets: [10, 20, 40] }, prLabel: 'Pressure changes strength' },
   shape: { title: 'Precise', sub: 'Exact lines and shapes', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: false, presets: [0.18, 0.35, 0.7] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
   cutter: { title: 'Lasso', sub: 'Draw round lines to pick them', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
@@ -441,7 +441,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ideate.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('ideate.' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Tone', 'Washes and fills', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows', '', '']];
+const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Watercolour', 'Soft washes', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows', '', '']];
 const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow' };
 const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true, smart: true, dims: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
@@ -577,7 +577,7 @@ function centre(pts, crisp) {
   P2.lineTo(pts[n - 1][0], pts[n - 1][1]);
   return P2;
 }
-/* The marker's flat tip: square-cut ends, a fine grain, and ink that is faint under a light Pencil and strong under a
+/* The marker's flat tip (tip: 'flat'): square-cut ends, a fine grain, and ink that is faint under a light Pencil and strong under a
    firm one. Strokes made before it (no tip) keep their round ends. */
 const inkAt = p => clamp(0.14 + 1.05 * (p == null ? 0.5 : p), 0, 1);   // how strong the ink is at a pressure
 const INK_STEPS = 51;
@@ -593,7 +593,7 @@ function pressAlong(from, pts) {
 }
 // The stroke's middle line as short straight runs with the ink's strength at each point.
 function flatLine(s) {
-  const p = s.p, n = p.length, at = q => s.pr ? inkAt(q[2]) : 1, L = [], add = (x, y, v) => { const l = L[L.length - 1]; if (!l || D(x - l[0], y - l[1]) > 1e-3) L.push([x, y, v]); else l[2] = Math.max(l[2], v); };
+  const p = s.p, n = p.length, at = q => s.pr ? inkAt(q[2]) : s.tip === 'wash' ? 0.65 : 1, L = [], add = (x, y, v) => { const l = L[L.length - 1]; if (!l || D(x - l[0], y - l[1]) > 1e-3) L.push([x, y, v]); else l[2] = Math.max(l[2], v); };
   add(p[0][0], p[0][1], at(p[0]));
   if (s.crisp || n < 3) for (let i = 1; i < n; i++) add(p[i][0], p[i][1], at(p[i]));
   else {
@@ -606,6 +606,7 @@ function flatLine(s) {
     add(p[n - 1][0], p[n - 1][1], at(p[n - 1]));
   }
   let len = 0; for (let i = 1; i < L.length; i++) len += D(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
+  if (s.tip === 'wash') return { L, len, closed: false };
   const dab = s.w * 0.5;
   if (len < dab) {   // a dot, or barely moved: one square-ended dab of the tip
     const a = L[0], b = L[L.length - 1], v = Math.max(...L.map(q => q[2])), l = D(b[0] - a[0], b[1] - a[1]), u = l > 0.3 ? [(b[0] - a[0]) / l, (b[1] - a[1]) / l] : [1, 0], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -646,7 +647,58 @@ function tooth() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) im.data[(y * n + x) * 4 + 3] = 255 * clamp(0.1 * soft(x, y) + 0.15 * mid(x, y) + 0.13 * rnd() - 0.03, 0, 1);
   g.putImageData(im, 0, 0); return toothCv = c;
 }
-function inkFlat(c, s, f, col, k) {
+/* Watercolour: soft pools of colour laid along the stroke, cut off at a ragged, watery edge. The pools build up, so the
+   wash is deeper where the Pencil presses or goes over again. */
+let washTex = null, washEdge = null;
+function washShapes() {
+  if (washTex) return washTex;
+  let r = 90210; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, soft = v => v * v * (3 - 2 * v);
+  const paint = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) im.data[(y * n + x) * 4 + 3] = 255 * clamp(f(x, y, D(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2)), 0, 1); g.putImageData(im, 0, 0); return c; };
+  const N = 512, field = m => { const a = Array.from({ length: m * m }, rnd), k = N / (m - 1); return (x, y) => { const u = x / k, v = y / k, i = u | 0, j = v | 0, s = soft(u - i), t = soft(v - j); return (a[j * m + i] * (1 - s) + a[j * m + i + 1] * s) * (1 - t) + (a[(j + 1) * m + i] * (1 - s) + a[(j + 1) * m + i + 1] * s) * t - 0.5; }; };
+  const edges = Array.from({ length: 5 }, () => { const f = [field(6), field(15), field(38), field(90)]; return paint(N, (x, y, d) => (0.85 - d + 0.22 * f[0](x, y) + 0.16 * f[1](x, y) + 0.09 * f[2](x, y) + 0.04 * f[3](x, y)) * N / 7); });
+  return washTex = { pool: paint(128, (x, y, d) => soft(clamp(1 - d, 0, 1))), edges };
+}
+// The wash being drawn keeps what it has laid so far, on two canvases of their own, and adds only its newest part each frame.
+let washLive = null;
+function washSoFar(s, f, o, pools, edge) {
+  const key = [s.id, s.w, o.cw, o.ch, o.m.a, o.m.b, o.m.c, o.m.d, o.m.e, o.m.f].join(), p = s.p, n = p.length;
+  if (!washLive) washLive = { key: '', a: document.createElement('canvas'), b: document.createElement('canvas') };
+  const w = washLive; if (w.key !== key) { w.key = key; w.to = -1; return null; }   // the view is moving too: drawn whole
+  const to = n > 3 ? f.len - D(p[n - 1][0] - p[n - 2][0], p[n - 1][1] - p[n - 2][1]) - D(p[n - 2][0] - p[n - 3][0], p[n - 2][1] - p[n - 3][1]) - 0.01 : 0;   // the last points still shift the curve
+  if (to < s.w) return null;
+  const x = [w.a, w.b].map(v => { if (w.to < 0) { v.width = o.cw; v.height = o.ch; } const g = v.getContext('2d'); g.setTransform(o.m); return g; });
+  if (to > w.to) { pools(x[0], w.to, to); edge(x[1], w.to, to); w.to = to; }
+  return w;
+}
+function inkWash(c, s, f, col, k, o) {
+  const L = f.L, tex = washShapes(), W0 = c.canvas.width, H0 = c.canvas.height;
+  const along = (step, put, after = -1, upto = Infinity) => {   // a point every step along the stroke, always at the same places, with a number of its own
+    let i = 0, d = 0; const n = Math.floor(f.len / step) + 1;
+    for (let j = 0; j < n; j++) {
+      const at = j * step; let l = 0; while (i < L.length - 1 && d + (l = D(L[i + 1][0] - L[i][0], L[i + 1][1] - L[i][1])) < at) { d += l; i++; }
+      if (at <= after) continue; if (at > upto) break;
+      const a = L[i], b = L[Math.min(i + 1, L.length - 1)], t = l ? clamp((at - d) / l, 0, 1) : 0;
+      put(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, Math.abs(Math.sin((s.seed || 0) % 9973 + j * 12.9898) * 43758.5453) % 1);
+    }
+  };
+  const step = s.w * 0.12, few = Math.max(1, 6 / (Math.floor(f.len / step) + 1)), R = s.w * 1.75;
+  const E = s.w * 1.12, stamp = (g, x, y, h) => { g.save(); g.translate(x, y); g.rotate(h * 44); g.drawImage(tex.edges[Math.floor(h * 97) % 5], -E / 2, -E / 2, E, E); g.restore(); };
+  const pools = (g, a, b) => along(step, (x, y, v) => { g.globalAlpha = 1 - Math.pow(1 - (0.035 + 0.19 * Math.pow(v, 1.5)), few); g.drawImage(tex.pool, x - R / 2, y - R / 2, R, R); }, a, b);
+  const edge = (g, a, b) => along(s.w * 0.3, (x, y, v, h) => stamp(g, x, y, h), a, b);
+  const kept = o ? washSoFar(s, f, o, pools, edge) : null, from = kept ? kept.to : -1, lay = (g, v) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(v, -o.x, -o.y); g.restore(); };
+  c.save(); c.globalCompositeOperation = 'source-over'; if (kept) lay(c, kept.a); pools(c, from);
+  // The outline: ragged shapes run together, then the pools are kept only inside it.
+  if (!washEdge) washEdge = document.createElement('canvas');
+  const e = washEdge; if (e.width < W0 || e.height < H0) { e.width = Math.max(e.width, W0); e.height = Math.max(e.height, H0); }
+  const g = e.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W0, H0); g.setTransform(c.getTransform());
+  if (kept) lay(g, kept.b); edge(g, from); const z = L[L.length - 1]; stamp(g, z[0], z[1], 0.37);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(e, 0, 0, W0, H0, 0, 0, W0, H0); c.restore();
+  // The colour goes on last, so thin washes keep their true hue; then a little of the paper's grain.
+  const b = f.box; c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+  const u = Math.pow(2, Math.ceil(Math.log2(2 / k))); c.globalAlpha = 0.45; c.globalCompositeOperation = 'destination-out'; c.scale(u, u); c.fillStyle = c.createPattern(tooth(), 'repeat'); c.fillRect(b[0] / u, b[1] / u, (b[2] - b[0]) / u, (b[3] - b[1]) / u); c.restore();
+}
+function inkFlat(c, s, f, col, k, o) {
+  if (s.tip === 'wash') { inkWash(c, s, f, col, k, o); return; }
   c.strokeStyle = col; c.lineWidth = s.w; c.lineCap = 'butt'; c.lineJoin = s.crisp ? 'miter' : 'round'; c.miterLimit = 6;
   flatPaths(f, s.w).forEach(([a, path], i) => {
     if (i) { c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.stroke(path); }
@@ -687,7 +739,7 @@ function drawFlat(ctx, s, g, col) {
   if (!flatScratch) flatScratch = document.createElement('canvas');
   const q = flatScratch; if (q.width < rw || q.height < rh) { q.width = Math.max(q.width, rw); q.height = Math.max(q.height, rh); }
   const c = q.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, rw, rh);
-  c.save(); c.beginPath(); c.rect(0, 0, rw, rh); c.clip(); c.setTransform(m.a, m.b, m.c, m.d, m.e - rx, m.f - ry); inkFlat(c, s, f, col, k); c.restore();
+  c.save(); c.beginPath(); c.rect(0, 0, rw, rh); c.clip(); c.setTransform(m.a, m.b, m.c, m.d, m.e - rx, m.f - ry); inkFlat(c, s, f, col, k, live && live.kind === 'ink' && live.stroke.id === s.id ? { m, cw, ch, x: rx, y: ry } : null); c.restore();
   put(q, rw, rh, rx, ry);
 }
 function makeStroke(t, pts, extra) {
@@ -697,6 +749,7 @@ function makeStroke(t, pts, extra) {
   const s = Object.assign({ id: uid(), t, c: p.c, w, o: p.o, pr: !lineTools && p.pr, k: lineTools ? 'line' : (p.pr || t === 'pencil' ? 'fill' : 'line'), crisp: false, p: pts }, extra || {});
   if (s.crisp) { s.k = 'line'; s.pr = false; }
   if (t === 'marker') s.tip = 'flat';
+  if (t === 'tone') { s.tip = 'wash'; s.seed = Math.floor(Math.random() * 1e6); }
   if (t === 'arrow') Object.assign(s, { k: 'line', pr: false, dash: !!p.dash, two: !!p.two });
   return s;
 }
@@ -1786,6 +1839,7 @@ function load(p) {
   // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
   (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
   P.pens = P.pens || {}; if (P.pens.marker && !P.pens.marker.flat) Object.assign(P.pens.marker, { pr: true, flat: true });   // saved before the marker felt pressure
+  if (P.pens.tone && !P.pens.tone.wash) Object.assign(P.pens.tone, { pr: true, wash: true, o: P.pens.tone.o === 0.35 ? 0.5 : P.pens.tone.o });   // and before Tone became watercolour
   P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
@@ -2278,7 +2332,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.31 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.32 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });

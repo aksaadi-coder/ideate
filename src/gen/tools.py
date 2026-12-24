@@ -14,7 +14,7 @@ GLYPH = {
  "guides": '<path d="M13 26.5H44V5.5Z" fill="{{gBody}}" fill-opacity="0.45" stroke="{{gTip}}" stroke-width="1.5" stroke-linejoin="round"/><path d="M22.5 23.2H40.6V10.9Z" fill="{{bg}}" stroke="{{gTip}}" stroke-width="1.1" stroke-linejoin="round"/><path d="M17 26.5v-2.2M21 26.5v-1.4M25 26.5v-2.2M29 26.5v-1.4M33 26.5v-2.2M37 26.5v-1.4" stroke="{{gTip}}" stroke-width="1"/><path d="M44 21.5h-2.6v5" fill="none" stroke="{{gTip}}" stroke-width="1"/>',
 }
 NAMES = [("fineliner", "Fineliner", "Crisp ink"), ("pencil", "Pencil", "Soft graphite"), ("marker", "Marker", "Felt tip"),
-         ("tone", "Tone", "Soft wash"), ("eraser", "Eraser", "Stroke or part"), ("cutter", "Lasso", "Draw round lines"),
+         ("tone", "Watercolour", "Soft wash"), ("eraser", "Eraser", "Stroke or part"), ("cutter", "Lasso", "Draw round lines"),
          ("text", "Text", "Notes and labels"), ("dimension", "Dimension", "Measured lines"), ("arrow", "Arrow", "Diagram arrows")]
 
 def glyph(name, w=64, h=32, label=None):
