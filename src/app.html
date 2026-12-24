@@ -614,15 +614,30 @@ function flatLine(s) {
     return { L: [[m[0] - u[0] * dab / 2, m[1] - u[1] * dab / 2, v], [m[0] + u[0] * dab / 2, m[1] + u[1] * dab / 2, v]], closed: false };
   }
   const closed = L.length > 3 && D(L[0][0] - L[L.length - 1][0], L[0][1] - L[L.length - 1][1]) < 0.05;
-  // The cut at each end is square to the way the stroke runs there, not to the last wobble of the hand.
-  const square = Q => { let i = 1; while (i < Q.length - 1 && D(Q[i][0] - Q[0][0], Q[i][1] - Q[0][1]) < s.w * 0.4) i++; const a = Q[0], b = Q[i]; for (let j = 1; j < i; j++) { const t = j / i; Q[j] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Q[j][2]]; } return Q; };
-  return { L: s.crisp || closed ? L : square(square(L).reverse()).reverse(), closed };
+  if (s.crisp || closed) return { L, len, closed };
+  // A hand lands and lifts with a small hook. The part of it that doubles back is left out, and the cut is square to the
+  // way the stroke runs there, not to the last wobble.
+  const w = s.w, trim = Q => {
+    let i = 1, a = 0; while (i < Q.length - 1 && (a += D(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1])) < w * 1.2) i++;
+    if (i < 2) return Q;
+    let m = i; while (m < Q.length - 1 && D(Q[m][0] - Q[i][0], Q[m][1] - Q[i][1]) < w * 0.5) m++;
+    const ux = Q[i][0] - Q[m][0], uy = Q[i][1] - Q[m][1], ul = D(ux, uy); let k = 0;
+    if (ul > w * 0.2) for (let j = 1, best = Q[0][0] * ux + Q[0][1] * uy; j < i; j++) { const v = Q[j][0] * ux + Q[j][1] * uy; if (v > best + ul * w * 0.02) { best = v; k = j; } }
+    if (k) Q = Q.slice(k);
+    let e = 1; while (e < Q.length - 1 && D(Q[e][0] - Q[0][0], Q[e][1] - Q[0][1]) < w * 0.5) e++;
+    // The straight piece at the end takes the way the stroke runs a little further in.
+    let z = e; while (z < Q.length - 1 && D(Q[z][0] - Q[e][0], Q[z][1] - Q[e][1]) < w * 0.5) z++;
+    const A = Q[0], E = Q[e], dx = E[0] - Q[z][0], dy = E[1] - Q[z][1], dl = D(dx, dy), out = dl > w * 0.2 ? ((A[0] - E[0]) * dx + (A[1] - E[1]) * dy) / dl : 0;
+    const S = out > w * 0.1 ? [E[0] + dx / dl * out, E[1] + dy / dl * out] : A;
+    return [[S[0], S[1], A[2]], ...Q.slice(1, e).map((q, j) => { const f = (j + 1) / e; return [S[0] + (E[0] - S[0]) * f, S[1] + (E[1] - S[1]) * f, q[2]]; }), ...Q.slice(e)];
+  };
+  return { L: trim(trim(L).reverse()).reverse(), len, closed };
 }
 // The stroke cut into runs of one strength, faintest first. Each run replaces what is under it, so a stroke that crosses
 // itself is no darker there, and reaches a little way under the stronger run beside it, so no joint shows.
-function flatPaths(f, w) {
-  if (f.paths) return f.paths;
-  const L = f.L, runs = [], N = INK_STEPS, put = (lv, a, b) => { const r = runs[runs.length - 1]; if (r && r.lv === lv) r.p.push(b); else runs.push({ lv, p: [a, b] }); };
+function flatPaths(f, w, part) {
+  if (f.paths && !part) return f.paths;
+  const L = part || f.L, closed = f.closed && !part, runs = [], N = INK_STEPS, put = (lv, a, b) => { const r = runs[runs.length - 1]; if (r && r.lv === lv) r.p.push(b); else runs.push({ lv, p: [a, b] }); };
   for (let i = 1; i < L.length; i++) {
     const a = L[i - 1], b = L[i], la = Math.round(a[2] * N), lb = Math.round(b[2] * N), up = lb > la ? 1 : -1; let from = a;
     for (let lv = la; lv !== lb; lv += up) { const v = (lv + up / 2) / N, t = clamp((v - a[2]) / (b[2] - a[2]), 0, 1), c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; put(lv, from, c); from = c; }
@@ -631,12 +646,12 @@ function flatPaths(f, w) {
   const reach = (p, q, d) => { let l = p[p.length - 1]; for (const c of q) { const s = D(c[0] - l[0], c[1] - l[1]); if (s >= d) { p.push([l[0] + (c[0] - l[0]) * d / s, l[1] + (c[1] - l[1]) * d / s]); return; } if (s > 0) p.push(c); d -= s; l = c; } };
   const by = new Map(), n = runs.length, lines = runs.map((r, i) => {
     let p = r.p.slice(); const a = runs[i - 1], b = runs[i + 1];
-    if (b && b.lv > r.lv) reach(p, b.p, w * 0.15); else if (!b && f.closed && n > 1) reach(p, runs[0].p, w * 0.5);
+    if (b && b.lv > r.lv) reach(p, b.p, w * 0.15); else if (!b && closed && n > 1) reach(p, runs[0].p, w * 0.5);
     if (a && a.lv > r.lv) { p.reverse(); reach(p, a.p.slice().reverse(), w * 0.15); }
     return p;
   });
-  runs.forEach((r, i) => { let P2 = by.get(r.lv); if (!P2) by.set(r.lv, P2 = new Path2D()); lines[i].forEach((q, j) => j ? P2.lineTo(q[0], q[1]) : P2.moveTo(q[0], q[1])); if (n === 1 && f.closed) P2.closePath(); });
-  return f.paths = [...by].sort((a, b) => a[0] - b[0]).map(([lv, P2]) => [lv / N, P2]);
+  runs.forEach((r, i) => { let P2 = by.get(r.lv); if (!P2) by.set(r.lv, P2 = new Path2D()); lines[i].forEach((q, j) => j ? P2.lineTo(q[0], q[1]) : P2.moveTo(q[0], q[1])); if (n === 1 && closed) P2.closePath(); });
+  const paths = [...by].sort((a, b) => a[0] - b[0]).map(([lv, P2]) => [lv / N, P2]); if (!part) f.paths = paths; return paths;
 }
 // The paper's tooth: what the felt misses, fine specks over soft blotches. The same every time, so nothing flickers.
 let toothCv = null;
@@ -690,7 +705,7 @@ function inkWash(c, s, f, col, k, o) {
   c.save(); c.globalCompositeOperation = 'source-over'; if (kept) lay(c, kept.a); pools(c, from);
   // The outline: ragged shapes run together, then the pools are kept only inside it.
   if (!washEdge) washEdge = document.createElement('canvas');
-  const e = washEdge; if (e.width < W0 || e.height < H0) { e.width = Math.max(e.width, W0); e.height = Math.max(e.height, H0); }
+  const e = washEdge; roomFor(e, W0, H0);
   const g = e.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W0, H0); g.setTransform(c.getTransform());
   if (kept) lay(g, kept.b); edge(g, from); const z = L[L.length - 1]; stamp(g, z[0], z[1], 0.37);
   c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(e, 0, 0, W0, H0, 0, 0, W0, H0); c.restore();
@@ -698,13 +713,35 @@ function inkWash(c, s, f, col, k, o) {
   const b = f.box; c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
   const u = Math.pow(2, Math.ceil(Math.log2(2 / k))); c.globalAlpha = 0.45; c.globalCompositeOperation = 'destination-out'; c.scale(u, u); c.fillStyle = c.createPattern(tooth(), 'repeat'); c.fillRect(b[0] / u, b[1] / u, (b[2] - b[0]) / u, (b[3] - b[1]) / u); c.restore();
 }
-function inkFlat(c, s, f, col, k, o) {
-  if (s.tip === 'wash') { inkWash(c, s, f, col, k, o); return; }
-  c.strokeStyle = col; c.lineWidth = s.w; c.lineCap = 'butt'; c.lineJoin = s.crisp ? 'miter' : 'round'; c.miterLimit = 6;
-  flatPaths(f, s.w).forEach(([a, path], i) => {
-    if (i) { c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.stroke(path); }
+function layFlat(c, s, paths, col, over) {
+  c.strokeStyle = col; c.lineWidth = s.w; c.lineCap = 'butt'; c.lineJoin = s.crisp ? 'miter' : 'bevel'; c.miterLimit = 6;
+  paths.forEach(([a, path], i) => {
+    if (i || over) { c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.stroke(path); }
     c.globalAlpha = a; c.globalCompositeOperation = 'lighter'; c.stroke(path);
   });
+}
+// The marker stroke being drawn keeps the part that can no longer change, so each frame draws only its newest end. A
+// place it crosses is settled, stronger over fainter, when it is finished.
+let flatLive = null;
+// A working canvas grows in big steps, so a stroke getting longer does not mean a new one every frame.
+function roomFor(cv, w, h) { if (cv.width < w || cv.height < h) { const up = v => Math.ceil(v / 512) * 512; cv.width = Math.max(cv.width, up(w)); cv.height = Math.max(cv.height, up(h)); } }
+function flatSoFar(s, f, o, col) {
+  const L = f.L, key = [s.id, s.w, col, o.cw, o.ch, o.m.a, o.m.b, o.m.c, o.m.d, o.m.e, o.m.f].join();
+  if (!flatLive) flatLive = { key: '', cv: document.createElement('canvas') };
+  const v = flatLive; if (v.key !== key) { v.key = key; v.to = null; v.len = 0; return null; }   // the view is moving too: drawn whole
+  let to = L.length - 1, back = 0; while (to > 0 && back < s.w * 3) { back += D(L[to][0] - L[to - 1][0], L[to][1] - L[to - 1][1]); to--; }
+  if (f.closed || back < s.w * 3 || to < 2) return null;
+  // Where the last frame's part ends in this frame's line: the points before it are the same ones.
+  let from = 0; if (v.to) { from = Math.min(v.n, to); while (from > 0 && (Math.abs(L[from][0] - v.to[0]) > 1e-6 || Math.abs(L[from][1] - v.to[1]) > 1e-6)) from--; if (!from) { v.to = null; } }
+  if (!v.to) { v.cv.width = o.cw; v.cv.height = o.ch; }
+  if (to > from) { const g = v.cv.getContext('2d'); g.setTransform(o.m); layFlat(g, s, flatPaths(f, s.w, L.slice(Math.max(0, from - 1), to + 1)), col, !!from); v.n = to; v.to = [L[to][0], L[to][1]]; }
+  return v;
+}
+function inkFlat(c, s, f, col, k, o) {
+  if (s.tip === 'wash') { inkWash(c, s, f, col, k, o); return; }
+  const kept = o ? flatSoFar(s, f, o, col) : null;
+  if (kept) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(kept.cv, -o.x, -o.y); c.restore(); layFlat(c, s, flatPaths(f, s.w, f.L.slice(kept.n - 1)), col, true); }
+  else layFlat(c, s, flatPaths(f, s.w), col);
   // The grain belongs to the paper, so it stays put as the view moves; its size keeps to a screen pixel or two at any zoom.
   const u = Math.pow(2, Math.ceil(Math.log2(1 / k))); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out';
   const b = f.box; c.save(); c.scale(u, u); c.fillStyle = c.createPattern(tooth(), 'repeat'); c.fillRect(b[0] / u, b[1] / u, (b[2] - b[0]) / u, (b[3] - b[1]) / u); c.restore();
@@ -736,9 +773,11 @@ function drawFlat(ctx, s, g, col) {
     }
     if (f.pic) { flatKept.delete(f); flatKept.set(f, now); put(f.pic, f.pic.width, f.pic.height, Math.round(m.e) - f.ox, Math.round(m.f) - f.oy); return; }
   }
+  // The sheets behind the 3D view and the thumbnail borrow the plan's picture where it is sharp enough for them.
+  if (!flatView && f.pic && f.col === col && !m.b && !m.c && m.a === m.d && k <= f.k * 1.1) { const z = k / f.k; put(f.pic, f.pic.width, f.pic.height, m.e - f.ox * z, m.f - f.oy * z, z); return; }
   const rx = Math.max(0, x0), ry = Math.max(0, y0), rw = Math.min(cw, x0 + w) - rx, rh = Math.min(ch, y0 + h) - ry;
   if (!flatScratch) flatScratch = document.createElement('canvas');
-  const q = flatScratch; if (q.width < rw || q.height < rh) { q.width = Math.max(q.width, rw); q.height = Math.max(q.height, rh); }
+  const q = flatScratch; roomFor(q, rw, rh);
   const c = q.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, rw, rh);
   c.save(); c.beginPath(); c.rect(0, 0, rw, rh); c.clip(); c.setTransform(m.a, m.b, m.c, m.d, m.e - rx, m.f - ry); inkFlat(c, s, f, col, k, live && live.kind === 'ink' && live.stroke.id === s.id ? { m, cw, ch, x: rx, y: ry } : null); c.restore();
   put(q, rw, rh, rx, ry);
@@ -790,7 +829,7 @@ function frame() {
   // In plan, the blocks under the drawing follow edits to their lines too, and a moving selection's blocks with it.
   // At once for an edit to a selection; after a short pause while drawing, so the Pencil never waits for them.
   if (T && sel && sel.blocks && sel.blocks.size) render3D();
-  if (T && needMain && P) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
+  if (T && needMain && P) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); const later = () => { if (penDown) planBuild = setTimeout(later, 250); else if (!v3d) build3D(); }; planBuild = setTimeout(later, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
   if (needMain) { needMain = false; flatView = true; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); flatView = flatRest = false; }
   if (needLive) { needLive = false; drawLive(); }
 }
@@ -1821,7 +1860,7 @@ const getAll = name => new Promise(res => { if (!db) return res([]); try { const
 const getOne = (name, id) => new Promise(res => { if (!db) return res(null); try { const r = db.transaction(name).objectStore(name).get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } });
 function serial(p) { return JSON.parse(JSON.stringify(p)); }
 let saveT = 0, lastVersion = {};
-function dirty(quiet) { if (!P) return; P.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(saveNow, quiet ? 1500 : 800); }
+function dirty(quiet) { if (!P) return; P.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => { if (penDown) dirty(quiet); else saveNow(); }, quiet ? 1500 : 800); }   // never in the middle of a stroke
 async function saveNow() {
   clearTimeout(saveT); if (!P) return;
   const data = serial(P); data.thumb = thumb();
@@ -2346,7 +2385,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.33 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.34 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -4379,7 +4418,7 @@ function dropPlanes() {
 }
 // In plan, once things settle, draw the sheets for the view straight above, ready for the next tilt.
 let prepT = 0;
-function prepSheets() { clearTimeout(prepT); prepT = setTimeout(() => { if (T && !v3d && !tilt && P) {
+function prepSheets() { clearTimeout(prepT); prepT = setTimeout(() => { if (penDown || touches.size) { prepSheets(); return; } if (T && !v3d && !tilt && P) {
   camFromPlan(); const cam = placeCamera(); sheets3Update(false, true);
   // Send the new pictures to the graphics card now (drawn once with the sheets showing, then again without, in the same moment), so the tilt doesn't stall on them.
   if (S3) { S3.g.visible = true; T.r.render(T.scene, cam); S3.g.visible = false; T.r.render(T.scene, cam); }
