@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--paper:#F6F4EF;--ink:#1D1D1F;--sub:#6B6860;--panel:rgba(255,255,255,.82);--edge:rgba(0,0,0,.06);--hair:rgba(0,0,0,.08);--soft:rgba(29,29,31,.08);--field:#F6F4EF;--onInk:#fff;--gBody:#C3C6CC;--gCap:#9EA2AA;--gMetal:#6F737B;--gTip:#232427;--gLight:#E2E4E8;--gWhite:#fff;--bg:#F6F4EF;--shadow:0 10px 30px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06)}
-:root.dark{color-scheme:dark;--paper:#17171A;--ink:#ECEAE5;--sub:#A3A19B;--panel:rgba(40,40,44,.84);--edge:rgba(255,255,255,.08);--hair:rgba(255,255,255,.10);--soft:rgba(242,241,237,.14);--field:#2A2A2E;--onInk:#1C1C1E;--gBody:#6E727A;--gCap:#575A61;--gMetal:#9A9EA6;--gTip:#F2F1ED;--gLight:#4A4D53;--gWhite:#8E9198;--bg:#17171A;--shadow:0 10px 30px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3)}
+:root{color-scheme:light;--paper:#F6F4EF;--ink:#1D1D1F;--sub:#6B6860;--panel:rgba(255,255,255,.82);--edge:rgba(0,0,0,.06);--hair:rgba(0,0,0,.08);--soft:rgba(29,29,31,.08);--field:#F6F4EF;--onInk:#fff;--gBody:#C3C6CC;--gCap:#9EA2AA;--gMetal:#6F737B;--gTip:#232427;--gLight:#E2E4E8;--gWhite:#fff;--bg:#F6F4EF;--panelSolid:#fff;--shadow:0 10px 30px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06)}
+:root.dark{color-scheme:dark;--paper:#17171A;--ink:#ECEAE5;--sub:#A3A19B;--panel:rgba(40,40,44,.84);--edge:rgba(255,255,255,.08);--hair:rgba(255,255,255,.10);--soft:rgba(242,241,237,.14);--field:#2A2A2E;--onInk:#1C1C1E;--gBody:#6E727A;--gCap:#575A61;--gMetal:#9A9EA6;--gTip:#F2F1ED;--gLight:#4A4D53;--gWhite:#8E9198;--bg:#17171A;--panelSolid:#28282C;--shadow:0 10px 30px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--paper);color:var(--ink);font:15px/1.4 Inter,-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 body{position:fixed;inset:0}
@@ -47,6 +47,10 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 #numpad .npt{font-size:13px;font-weight:600;color:var(--sub);padding:0 4px;display:flex;align-items:center;gap:6px}
 .xfLab{position:fixed;transform:translate(-50%,-50%);font:600 12px/1 -apple-system,'SF Pro Text','Inter',system-ui,sans-serif;color:#1D1D1F;pointer-events:none;z-index:3;text-shadow:0 0 2px #F4F2ED,0 0 2px #F4F2ED,0 0 3px #F4F2ED;display:none}
 .dark .xfLab{color:#ECEAE5;text-shadow:0 0 2px #1C1C1E,0 0 2px #1C1C1E,0 0 3px #1C1C1E}.xfLab.on{color:#F26B1D}
+#dims,#dims svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#dims path,#dims circle{fill:none;stroke:var(--ink);stroke-width:1;opacity:.75}#dims path.ext{opacity:.3}#dims path.tk{stroke-width:1.8;stroke-linecap:round;opacity:1}#dims .tip{fill:var(--ink)}#dims .on{stroke:#F26B1D;opacity:1}#dims .tip.on{fill:#F26B1D}
+#dims button{position:fixed;height:26px;padding:0;border-radius:8px;pointer-events:auto;touch-action:none;background:var(--panelSolid);border:1px solid var(--edge);color:var(--ink);font:600 13px/24px Inter,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#dims button::before{content:"";position:absolute;inset:-7px -3px}#dims button.on{background:#F26B1D;border-color:#F26B1D;color:#fff}#dims button.held{color:var(--sub)}
 .xfIn{position:fixed;width:40px;height:40px;opacity:0;pointer-events:none;outline:none!important}
 .shapeChip{position:fixed;z-index:6;display:none;height:30px;padding:0 12px;border-radius:10px;border:0;background:var(--ink);color:var(--onInk);font:600 13px/30px Inter,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .shapeBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:28px;display:none;align-items:center;gap:8px;padding:8px;border-radius:18px}
@@ -87,6 +91,7 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 </style>
 <div id="stage"><canvas id="ink"></canvas><canvas id="live"></canvas></div>
 <svg id="guides" aria-hidden="true"></svg>
+<div id="dims"><svg aria-hidden="true"></svg></div>
 
 <div id="tl" class="panel chrome">
   <button class="ib" data-act="library" aria-label="Projects"></button>
@@ -383,7 +388,7 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 {
 'use strict';
 const GLYPH = {"fineliner": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"12\" width=\"7\" height=\"8\" rx=\"1.2\"/><path style=\"fill:var(--gMetal)\" d=\"M40 12.6L47 14.8V17.2L40 19.4Z\"/><rect style=\"fill:var(--gTip)\" x=\"47\" y=\"15.3\" width=\"11\" height=\"1.4\" rx=\"0.7\"/>", "pencil": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 14.3H34M9 17.7H34\" stroke-width=\"0.6\"/><path d=\"M34 11L52 15.1V16.9L34 21Z\" fill=\"#DCC29A\"/><path style=\"fill:var(--gTip)\" d=\"M47.6 14.1L58.5 16 47.6 17.9Z\"/>", "marker": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"10\" width=\"31\" height=\"12\" rx=\"3.5\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"10\" width=\"6\" height=\"12\" rx=\"2.5\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"10.5\" width=\"6\" height=\"11\" rx=\"1.5\"/><path style=\"fill:var(--gTip)\" d=\"M39 12H49L57.5 17.2 49 20.6H39Z\"/>", "tone": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"12.5\" width=\"29\" height=\"7\" rx=\"3.5\"/><path style=\"fill:var(--gMetal)\" d=\"M31 12L41 13.2V18.8L31 20Z\"/><path style=\"fill:var(--gTip)\" d=\"M41 13.2C50 12.6 59 14.6 61 16 59 17.4 50 19.4 41 18.8Z\"/>", "eraser": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"10.5\" width=\"4\" height=\"11\" rx=\"1\"/><rect style=\"stroke:var(--gCap)\" x=\"37\" y=\"10.5\" width=\"18\" height=\"11\" rx=\"4\" fill=\"#ECE8E1\" stroke-width=\"0.8\"/>", "cutter": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"13\" width=\"32\" height=\"6\" rx=\"3\"/><path style=\"stroke:var(--gCap)\" d=\"M9 16H30\" stroke-width=\"0.8\" stroke-dasharray=\"1.6 1.6\"/><path style=\"stroke:var(--gMetal)\" d=\"M35 13.6H49C55 13.6 60 15.4 61 17.6L35 18.4Z\" fill=\"#D5D8DD\" stroke-width=\"0.8\" stroke-linejoin=\"round\"/>", "text": "<text style=\"fill:var(--gTip)\" x=\"32\" y=\"21.5\" text-anchor=\"middle\" font-family=\"Inter, -apple-system, sans-serif\" font-size=\"15\" font-weight=\"600\">Aa</text><path style=\"stroke:var(--gCap)\" d=\"M20 25H44\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>", "dimension": "<path style=\"stroke:var(--gTip)\" d=\"M10 16H54M10 11V21M54 11V21\" stroke-width=\"1.4\"/><path style=\"stroke:var(--gTip)\" d=\"M15 13L10 16 15 19M49 13L54 16 49 19\" fill=\"none\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>", "arrow": "<path style=\"stroke:var(--gTip)\" d=\"M8 22C20 22 30 12 50 12\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-dasharray=\"4 3\"/><path style=\"stroke:var(--gTip)\" d=\"M45 7.5L52 12 45 16.5\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "guides": "<path style=\"fill:var(--gBody);stroke:var(--gTip)\" d=\"M13 26.5H44V5.5Z\" fill-opacity=\"0.45\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path style=\"fill:var(--bg);stroke:var(--gTip)\" d=\"M22.5 23.2H40.6V10.9Z\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M17 26.5v-2.2M21 26.5v-1.4M25 26.5v-2.2M29 26.5v-1.4M33 26.5v-2.2M37 26.5v-1.4\" stroke-width=\"1\"/><path style=\"stroke:var(--gTip)\" d=\"M44 21.5h-2.6v5\" fill=\"none\" stroke-width=\"1\"/>"};
-const FLAT = {"layers": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gCap)\" x=\"8.5\" y=\"2.5\" width=\"12\" height=\"14\" rx=\"1.5\"/><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"4.8\" width=\"12\" height=\"14.5\" rx=\"1.5\"/><rect style=\"fill:var(--gWhite);stroke:var(--gCap)\" x=\"3.5\" y=\"7\" width=\"12.5\" height=\"14.5\" rx=\"1.5\" stroke-width=\"0.8\"/><path style=\"stroke:var(--gTip)\" d=\"M6 17l3-3.2 2.6 2 2.5-3.4\" fill=\"none\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "floors": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"1.4\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"2.5\" width=\"3\" height=\"19\" rx=\"1.2\"/><path style=\"stroke:var(--gTip)\" d=\"M6 7h12M6 11h12M6 15h12\" stroke-width=\"1.2\"/><rect style=\"fill:var(--gTip)\" x=\"11\" y=\"17.5\" width=\"3\" height=\"4\"/></svg>", "areas": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path style=\"fill:var(--gBody)\" d=\"M5.5 5.5h8v6h5v7h-13z\"/><path style=\"stroke:var(--gTip)\" d=\"M5.5 5.5h8v6h5v7h-13z\" fill=\"none\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M8.5 15.5h4\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>", "diagram": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gBody)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gMetal)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"1\" stroke-dasharray=\"1.6 2\" stroke-linecap=\"round\"/><path style=\"fill:var(--gTip)\" d=\"M15.5 3.8L21.5 8.6 15.5 13.3Z\"/></svg>", "views": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"2.5\" y=\"7\" width=\"19\" height=\"13\" rx=\"2.6\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"4.5\" width=\"6\" height=\"3.5\" rx=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"13.5\" r=\"4.6\"/><circle style=\"fill:var(--gMetal)\" cx=\"12\" cy=\"13.5\" r=\"2\"/><rect style=\"fill:var(--gWhite)\" x=\"16.5\" y=\"9\" width=\"2.6\" height=\"1.6\" rx=\"0.6\"/></svg>", "sun": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gCap)\" d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"12\" r=\"4.6\"/></svg>", "section": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1.4\"/><path d=\"M3 15.5L21 9.5V13L3 19z\" fill=\"#F2CFC7\"/><path style=\"stroke:var(--gTip)\" d=\"M3 15.5L21 9.5\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><rect style=\"fill:var(--gCap)\" x=\"5\" y=\"3\" width=\"4\" height=\"18\" rx=\"1.2\" fill-opacity=\"0.6\"/></svg>", "site": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gLight)\" d=\"M3 6l6-2.5v15L3 21z\"/><path style=\"fill:var(--gBody)\" d=\"M9 3.5l6 2.5v15l-6-2.5z\"/><path style=\"fill:var(--gLight)\" d=\"M15 6l6-2.5v15L15 21z\"/><path style=\"fill:var(--gTip)\" d=\"M12 8.2a2.8 2.8 0 012.8 2.8c0 2.1-2.8 5-2.8 5s-2.8-2.9-2.8-5A2.8 2.8 0 0112 8.2z\"/><circle style=\"fill:var(--gWhite)\" cx=\"12\" cy=\"11\" r=\"1\"/></svg>", "grid": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 3v18M15 3v18M3 9h18M3 15h18\" stroke-width=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"15\" cy=\"9\" r=\"2\"/></svg>", "export": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gBody)\" d=\"M3.5 12.5v6.5a2 2 0 002 2h13a2 2 0 002-2v-6.5h-4v4h-9v-4z\"/><path style=\"stroke:var(--gTip)\" d=\"M12 15V4.5\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M7.8 8.2L12 3.6l4.2 4.6\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
+const FLAT = {"layers": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gCap)\" x=\"8.5\" y=\"2.5\" width=\"12\" height=\"14\" rx=\"1.5\"/><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"4.8\" width=\"12\" height=\"14.5\" rx=\"1.5\"/><rect style=\"fill:var(--gWhite);stroke:var(--gCap)\" x=\"3.5\" y=\"7\" width=\"12.5\" height=\"14.5\" rx=\"1.5\" stroke-width=\"0.8\"/><path style=\"stroke:var(--gTip)\" d=\"M6 17l3-3.2 2.6 2 2.5-3.4\" fill=\"none\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "floors": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"1.4\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"2.5\" width=\"3\" height=\"19\" rx=\"1.2\"/><path style=\"stroke:var(--gTip)\" d=\"M6 7h12M6 11h12M6 15h12\" stroke-width=\"1.2\"/><rect style=\"fill:var(--gTip)\" x=\"11\" y=\"17.5\" width=\"3\" height=\"4\"/></svg>", "dims": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"5\" y=\"3\" width=\"14\" height=\"10\" rx=\"1.2\"/><path style=\"stroke:var(--gCap)\" d=\"M5 14.5v6M19 14.5v6\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M5 18h14\" stroke-width=\"1.4\"/><path style=\"stroke:var(--gTip)\" d=\"M3.6 19.4l2.8-2.8M17.6 19.4l2.8-2.8\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>", "areas": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path style=\"fill:var(--gBody)\" d=\"M5.5 5.5h8v6h5v7h-13z\"/><path style=\"stroke:var(--gTip)\" d=\"M5.5 5.5h8v6h5v7h-13z\" fill=\"none\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M8.5 15.5h4\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>", "diagram": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gBody)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gMetal)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"1\" stroke-dasharray=\"1.6 2\" stroke-linecap=\"round\"/><path style=\"fill:var(--gTip)\" d=\"M15.5 3.8L21.5 8.6 15.5 13.3Z\"/></svg>", "views": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"2.5\" y=\"7\" width=\"19\" height=\"13\" rx=\"2.6\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"4.5\" width=\"6\" height=\"3.5\" rx=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"13.5\" r=\"4.6\"/><circle style=\"fill:var(--gMetal)\" cx=\"12\" cy=\"13.5\" r=\"2\"/><rect style=\"fill:var(--gWhite)\" x=\"16.5\" y=\"9\" width=\"2.6\" height=\"1.6\" rx=\"0.6\"/></svg>", "sun": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gCap)\" d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"12\" r=\"4.6\"/></svg>", "section": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1.4\"/><path d=\"M3 15.5L21 9.5V13L3 19z\" fill=\"#F2CFC7\"/><path style=\"stroke:var(--gTip)\" d=\"M3 15.5L21 9.5\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><rect style=\"fill:var(--gCap)\" x=\"5\" y=\"3\" width=\"4\" height=\"18\" rx=\"1.2\" fill-opacity=\"0.6\"/></svg>", "site": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gLight)\" d=\"M3 6l6-2.5v15L3 21z\"/><path style=\"fill:var(--gBody)\" d=\"M9 3.5l6 2.5v15l-6-2.5z\"/><path style=\"fill:var(--gLight)\" d=\"M15 6l6-2.5v15L15 21z\"/><path style=\"fill:var(--gTip)\" d=\"M12 8.2a2.8 2.8 0 012.8 2.8c0 2.1-2.8 5-2.8 5s-2.8-2.9-2.8-5A2.8 2.8 0 0112 8.2z\"/><circle style=\"fill:var(--gWhite)\" cx=\"12\" cy=\"11\" r=\"1\"/></svg>", "grid": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 3v18M15 3v18M3 9h18M3 15h18\" stroke-width=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"15\" cy=\"9\" r=\"2\"/></svg>", "export": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gBody)\" d=\"M3.5 12.5v6.5a2 2 0 002 2h13a2 2 0 002-2v-6.5h-4v4h-9v-4z\"/><path style=\"stroke:var(--gTip)\" d=\"M12 15V4.5\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M7.8 8.2L12 3.6l4.2 4.6\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
 const LINE = {"back": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 5l-7 7 7 7\"/></svg>", "undo": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 7L5 11l4 4\"/><path d=\"M5 11h9a5 5 0 010 10h-2\"/></svg>", "redo": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 7l4 4-4 4\"/><path d=\"M19 11h-9a5 5 0 000 10h2\"/></svg>", "settings": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 7h14M5 12h14M5 17h14\"/><circle cx=\"9\" cy=\"7\" r=\"1.8\"/><circle cx=\"15\" cy=\"12\" r=\"1.8\"/><circle cx=\"8\" cy=\"17\" r=\"1.8\"/></svg>", "plan": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"1.5\"/><path d=\"M4 12h9v8M13 4v4\"/></svg>", "image": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5\"/></svg>", "frame": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4\"/><path d=\"M8 15c2-4 5-6 8-6\"/></svg>", "file": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 3.5h7l4 4V20a.5.5 0 01-.5.5h-10.5a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5z\"/><path d=\"M14 3.5V8h4\"/></svg>", "down": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg>", "up": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 15l6-6 6 6\"/></svg>", "eye": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>", "eyeOff": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2.5 12s3.5-6 9.5-6c1.6 0 3 .4 4.2 1M21.5 12s-3.5 6-9.5 6c-1.6 0-3-.4-4.2-1\"/><path d=\"M4 20L20 4\"/></svg>", "more": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"12\" r=\"1.3\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\"/><circle cx=\"18\" cy=\"12\" r=\"1.3\"/></svg>", "plus": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>", "pencil": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 19l1-4L16 5l3 3L9 18z\"/><path d=\"M14 7l3 3\"/></svg>", "copy": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3\"/></svg>", "filter": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M7 12h10M10 18h4\"/></svg>", "check": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>", "cube": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z\"/><path d=\"M4 7.5l8 4.5 8-4.5M12 12v9\"/></svg>", "trash": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13\"/></svg>"};
 const GUIDE_IC = {"ruler": "<svg width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><rect x=\"3\" y=\"14\" width=\"34\" height=\"12\" rx=\"2\" style=\"fill:var(--gBody)\"/><path d=\"M7 14v4M11 14v2.5M15 14v4M19 14v2.5M23 14v4M27 14v2.5M31 14v4\" style=\"stroke:var(--gTip)\" stroke-width=\"1\"/></svg>", "protractor": "<svg width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M4 30a16 16 0 0132 0z\" style=\"fill:var(--gBody)\"/><path d=\"M12 30a8 8 0 0116 0\" fill=\"none\" style=\"stroke:var(--gTip)\" stroke-width=\"1\"/><circle cx=\"20\" cy=\"30\" r=\"1.6\" style=\"fill:var(--gTip)\"/></svg>", "setsquare": "<svg width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M6 33H34V7Z\" style=\"fill:var(--gBody);stroke:var(--gTip)\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M14 29.5H30.5V17Z\" style=\"fill:var(--bg)\"/></svg>"};
 const MARK = "<svg width=\"26\" height=\"26\" viewBox=\"0 0 180 180\" aria-hidden=\"true\"><path d=\"M28 128H152\" stroke=\"currentColor\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M66 128V66l26-10 24 10v62M66 66l26 9 24-9M92 75v53\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"9\" stroke-linejoin=\"round\"/></svg>";
@@ -410,7 +415,7 @@ const PENS = {
 };
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
 const TOPBAR = [
-  ['layers', 'Layers', null], ['floors', 'Floor lines', null], ['areas', 'Areas', null],
+  ['layers', 'Layers', null], ['floors', 'Floor lines', null], ['dims', 'Dimensions', null], ['areas', 'Areas', null],
   ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage'], ['views', 'Views', null],
   ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['section', 'Section cut', 'Section cuts arrive with 3D'],
   ['site', 'Site context', 'Site context arrives in a later stage'], ['grid', 'Canvas grid', null], ['export', 'Export', null]
@@ -423,7 +428,7 @@ const store = {
 };
 const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Tone', 'Washes and fills', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows', '', '']];
 const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow' };
-const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true }, store.get('settings', {})); delete S.straight;
+const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true, dims: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
 // What the knife's loop keeps. Every new loop starts with everything; the selection bar narrows it.
 const ALL_KINDS = ['lines', 'pencil', 'marker', 'tone', 'shapes', 'dims', 'text', 'arrows'];
@@ -662,7 +667,7 @@ function drawGrid(ctx, w, h, v, dpr) {
 
 /* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
-function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
+function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); if (!v3d) placeDims(); }
 // keep: draw over what is there already (in 3D, the selected lines), rather than start afresh.
 function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); if (!keep) lx.clearRect(0, 0, W, Hh);
@@ -1738,7 +1743,7 @@ function renderTL() {
 }
 function renderTop() {
   $('#top').innerHTML = TOPBAR.map(([k, label, later]) => {
-    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
+    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}" data-act="top" data-k="${k}" aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   }).join('');
   $('#tr').children[0].innerHTML = LINE.settings;
@@ -1766,6 +1771,7 @@ function topAction(k) {
   if (item[2]) { toast(item[2]); return; }
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (T) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
+  if (k === 'dims') { S.dims = !S.dims; saveSettings(); renderTop(); placeDims(); toast(S.dims ? 'Dimensions on: pick something, then tap a size to change it' : 'Dimensions off'); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
@@ -2082,7 +2088,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.17 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.19 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2334,7 +2340,7 @@ const baseOf = b => { const s = sheetOf(b); return (s ? s.height : 0) + zOf(b); 
 // Floors: a ground floor, then typical floors above. A block can have its own heights.
 const gfOf = b => (b && b.gf > 0) ? b.gf : (P.gf || P.f2f || 4.5);
 const tfOf = b => (b && b.tf > 0) ? b.tf : (P.tf || P.f2f || 4.5);
-const r2 = v => Math.round(v * 100) / 100;
+const r2 = v => Math.round(v * 100) / 100, fmtH = h => h.toFixed(Math.abs(h * 10 - Math.round(h * 10)) < 1e-6 ? 1 : 2);
 const USES = ['', 'Retail', 'Office', 'Residential', 'Hotel', 'Community', 'Parking', 'Plant'];
 const derivedFloors = b => { const g = gfOf(b), t = tfOf(b); return b.h <= g + 0.05 ? 1 : 1 + Math.ceil((b.h - g - 0.05) / t); };
 // A block's floor stack: groups of floors from the ground up, each a height × a count, with an optional use.
@@ -2693,7 +2699,7 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
       if (mv && sel.blocks.has(o.userData.bid)) { o.rotation.y = -r; o.position.x = m.e / PXM; o.position.z = m.f / PXM; o.scale.x = o.scale.z = Math.hypot(m.a, m.b); o.userData.xfm = 1; }
       else if (o.userData.xfm) { o.rotation.y = 0; o.position.x = 0; o.position.z = 0; o.scale.x = o.scale.z = 1; o.userData.xfm = 0; } }
     T.gXf.visible = v3d && !!T.gXf.userData.on; if (T.gXf.visible) placeXf(); xfLabels(); }
-  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); placePill(); renderCam();
+  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); placePill(); renderCam(); if (v3d) placeDims();
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
@@ -2979,13 +2985,13 @@ function renderPill(b) {
   const el = $('#hp'), n = b.face ? 0 : floorsOf(b);
   if (!b.face && floorSel && floorSel.id === b.id) { renderFloorPill(b); return; }
   el.innerHTML = `<button class="grip" id="hpGrip" aria-label="Drag up or down to change the height"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
-  <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${b.h.toFixed(1)}" aria-label="Height in metres"><span>m</span></label>
+  <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${fmtH(b.h)}" aria-label="Height in metres"><span>m</span></label>
   <span class="fl" id="hpFl">${b.face ? fmtArea(b.holes && b.holes.length ? regionArea(b) : polyAreaM2(cleanFootprint(b.pts))) : n + ' floor' + (n === 1 ? '' : 's')}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
   ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Layer: ${esc((sheetOf(b) || {}).name || '')}. Move to another layer">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
   $('#hpIn').addEventListener('change', e => {
     const v = parseFloat(e.target.value); if (!(v > 0 && v < 1000)) return;
-    const h = Math.round(v * 10) / 10;
+    const h = r2(v);
     if (faceSel) { const before = blocks().slice(); blockFromFace(h); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); }
     else { const cur = blocks().find(k => k.id === b.id); if (isStacked(cur)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); }
   });
@@ -3070,7 +3076,7 @@ function setFloors(id, n, rec) {
 }
 function afterHeight(id) {
   const b = blocks().find(k => k.id === id); if (!b) return;
-  const n = floorsOf(b), inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = b.h.toFixed(1);
+  const n = floorsOf(b), inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = fmtH(b.h);
   const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
   ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
 }
@@ -3080,7 +3086,7 @@ function setHeight(id, h, rec) {
   P.blocks = before.map(k => k.id === id ? dropAbove(Object.assign({}, stampOps(k), { h })) : k);
   if (rec) recordBlocks(before);
   const b = P.blocks[i], el = $('#hp'), n = floorsOf(b);
-  const inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = h.toFixed(1);
+  const inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = fmtH(h);
   const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
   ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
 }
@@ -4389,7 +4395,7 @@ function placeXf() {
    stays crisp at any zoom. */
 const PDIAL_PX = 46;   // its radius on screen
 // The app's own panels on screen (rail, bars, view cube, menus): the dial keeps clear of them too.
-function uiRects() { return [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(el => { const r = el.getBoundingClientRect(); return { x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }; }).filter(r => r.x1 - r.x0 > 10); }
+function uiRects() { return [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.id !== 'toast' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(el => { const r = el.getBoundingClientRect(); return { x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }; }).filter(r => r.x1 - r.x0 > 10); }
 const overlaps = (a, b) => !(a.x1 <= b.x0 || a.x0 >= b.x1 || a.y1 <= b.y0 || a.y0 >= b.y1);
 function planDial() {
   if (!sel || !sel.xf || tf) return null; const pts = selGroundPts(); if (!pts.length) return null;
@@ -4616,7 +4622,7 @@ function npOpen(inp) {
   NP.el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
   NP.el.style.top = (below ? r.bottom + 10 : Math.max(8, r.top - h - 10)) + 'px';
 }
-function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); }
+function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); if (dimOn !== null) { dimOn = null; placeDims(); } }
 function npApply() {
   const inp = NP.inp; if (!inp) return; let v;
   try { v = npEval(NP.expr); } catch (e) { NP.el.classList.remove('shake'); void NP.el.offsetWidth; NP.el.classList.add('shake'); return; }
@@ -5551,6 +5557,285 @@ function askNum(btn, title, unit, v, apply) {
   const r = btn.getBoundingClientRect(); Object.assign(inp.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   inp.addEventListener('change', () => { const x = parseFloat(inp.value); if (isFinite(x) && x > 0) apply(x); }); npPrep(inp); npOpen(inp);
 }
+/* ---------- Dimensions on what is picked ----------
+   A switch in the top bar. While it is on, whatever is picked shows its sizes: the length of each straight side, the radius
+   of circles, arcs and rounded corners, the width and depth of freehand shapes, and in 3D the height of blocks. Tap a size
+   to type another. Worked out from the drawing each time, so nothing is stored and nothing shows in pictures.
+   Every shape is worked on as a path (see toPath). A new length moves the fewest corners it can: the sides next to it
+   slide along rather than tilt. Lines drawn one by one but joined end to end count as one path, so they stay joined. */
+const JOIN_PX = 5;   // ends this close count as joined, as they do for closed shapes
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1]], vadd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k], vdot = (a, b) => a[0] * b[0] + a[1] * b[1], vcross = (a, b) => a[0] * b[1] - a[1] * b[0];
+const vunit = a => { const l = D(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+// The exact shape of a stroke. A held stroke that snapped keeps only its points, so its shape is read back from them;
+// a nearly straight freehand line counts as a line. Null for freehand curves and ellipses.
+const dimGeoCache = new WeakMap();
+function dimGeo(s) {
+  if (s.g) return s.g; if (dimGeoCache.has(s)) return dimGeoCache.get(s);
+  const L = lineOf(s); let g = L && { type: 'line', pts: L };
+  if (!g && s.fit && s.p.length > 3) {
+    const p = s.p.map(q => [q[0], q[1]]), n = p.length, closed = D(p[0][0] - p[n - 1][0], p[0][1] - p[n - 1][1]) < 0.5;
+    const round = c => { const r = p.reduce((t, q) => t + D(q[0] - c[0], q[1] - c[1]), 0) / n; return p.every(q => Math.abs(D(q[0] - c[0], q[1] - c[1]) - r) < 0.25) ? r : 0; };
+    if (s.crisp) { const q = rdp(p, 0.5); g = { type: 'poly', pts: closed ? q.slice(0, -1) : q, closed }; }
+    else if (closed) { const c = bboxMid(p), r = round(c); if (r) g = { type: 'circle', c, r }; }
+    else { const a = { type: 'arc', pts: [p[0], p[n - 1]], m: p[n >> 1] }, k = arcOf(a); if (k && round(k.c)) g = a; }
+  }
+  dimGeoCache.set(s, g || null); return g || null;
+}
+// A shape as a path; an arc is a path with one curved side.
+function dimPath(g) {
+  if (g.type !== 'arc') return toPath(g);
+  const k = arcOf(g); if (!k) return null; const t = k.a0 + k.sweep / 2, [a, b] = g.pts, u = vunit(vsub(b, a)), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m = [k.c[0] + Math.cos(t) * k.r, k.c[1] + Math.sin(t) * k.r];
+  return { type: 'path', pts: [a, b], b: [vdot(vsub(m, mid), [-u[1], u[0]]) / (D(b[0] - a[0], b[1] - a[1]) / 2)], closed: false };
+}
+/* The path a stroke belongs to: its own, or, when it is open, the one it makes with the lines joined to its ends.
+   parts say which corners belong to which stroke. An end where three or more lines meet is held where it is. */
+function dimChain(sh, s) {
+  const own = dimPath(dimGeo(s) || {}); if (!own) return null;
+  if (own.closed) return { path: own, at: 0, parts: [{ s, from: 0, n: own.pts.length }], hold: [false, false] };
+  const open = sh.strokes.filter(o => !isNote(o) && zOf(o) === zOf(s) && o !== s).map(o => { const g = dimGeo(o), p = g && dimPath(g); return p && !p.closed ? { s: o, p } : null; }).filter(Boolean);
+  const used = new Set(), near = (a, b) => D(a[0] - b[0], a[1] - b[1]) < JOIN_PX, last = p => p.pts[p.pts.length - 1];
+  let closed = false; const hold = [false, false];
+  const walk = (end, home) => {
+    const out = [];
+    for (;;) {
+      const hits = open.filter(o => near(o.p.pts[0], end) || near(last(o.p), end)).filter(o => !out.length || out[out.length - 1].s !== o.s), shut = out.length && near(end, home);
+      if (shut) { closed = true; return { out, held: false }; }
+      if (hits.length !== 1 || used.has(hits[0].s)) return { out, held: hits.length > 0 };
+      const o = hits[0], flip = !near(o.p.pts[0], end), p = flip ? flipPath(o.p) : o.p; used.add(o.s); out.push({ s: o.s, p, flip }); end = last(p);
+    }
+  };
+  const f = walk(last(own), own.pts[0]); hold[1] = f.held; let back = [];
+  if (!closed) { const b = walk(own.pts[0], last(own)); hold[0] = b.held; back = b.out.map(o => ({ s: o.s, p: flipPath(o.p), flip: !o.flip })).reverse(); }
+  const list = [...back, { s, p: own, flip: false }, ...f.out], pts = [], b = [], parts = []; let at = 0;
+  list.forEach((o, i) => {
+    // At a joint the corner is the end of whichever stroke is nearer the one being changed.
+    if (!i) pts.push(o.p.pts[0]); else if (i <= back.length) pts[pts.length - 1] = o.p.pts[0];
+    if (o.s === s) at = pts.length - 1;
+    parts.push({ s: o.s, from: pts.length - 1, n: o.p.pts.length, flip: o.flip }); pts.push(...o.p.pts.slice(1)); b.push(...o.p.b);
+  });
+  if (closed) pts.pop();
+  return { path: { type: 'path', pts, b, closed }, at, parts, hold };
+}
+const isStraight = (g, i) => !(Math.abs(g.b[i] || 0) > 1e-9);
+// Where a rounded corner would be if it were sharp: side i curves between two straight sides that both run smoothly into it.
+function sharpAt(g, i) {
+  const n = g.pts.length, m = segCount(g); if (m < 3 || i < 0 || i >= m || isStraight(g, i) || (!g.closed && (i === 0 || i === m - 1))) return null;
+  const p = (i - 1 + m) % m, q = (i + 1) % m; if (p === q || !isStraight(g, p) || !isStraight(g, q)) return null;
+  const a0 = g.pts[p], a = g.pts[i], c = g.pts[(i + 1) % n], c1 = g.pts[(i + 2) % n], u = vunit(vsub(a, a0)), w = vunit(vsub(c, c1)), den = vcross(u, w); if (Math.abs(den) < 0.02) return null;
+  const t = vcross(vsub(c, a), w) / den, r = vcross(vsub(c, a), u) / den; if (t < 1e-6 || r < 1e-6 || Math.abs(t - r) > 0.02 * Math.max(t, r)) return null;
+  const V = vadd(a, u, t), k = arcOf(sideArc(g, i)), h = D(k.c[0] - V[0], k.c[1] - V[1]); if (Math.abs(h * h - t * t - k.r * k.r) > 0.02 * h * h) return null;
+  return { q: V, t };
+}
+// A straight side as it is measured: to the sharp corners, where its ends are rounded.
+function sideSpan(g, i) {
+  const n = g.pts.length, m = segCount(g), a = g.pts[i], c = g.pts[(i + 1) % n], s0 = i > 0 || g.closed ? sharpAt(g, (i - 1 + m) % m) : null, s1 = i < m - 1 || g.closed ? sharpAt(g, (i + 1) % m) : null;
+  return { a: s0 ? s0.q : a, c: s1 ? s1.q : c };
+}
+// Whether a line crosses itself.
+function crosses(g) {
+  const q = pathPoints(g), n = q.length - 1, hit = (a, b, c, d) => vcross(vsub(b, a), vsub(c, a)) * vcross(vsub(b, a), vsub(d, a)) < -1e-6 && vcross(vsub(d, c), vsub(a, c)) * vcross(vsub(d, c), vsub(b, c)) < -1e-6;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) if (hit(q[i], q[i + 1], q[j], q[j + 1])) return true; return false;
+}
+// The path with straight side i made d longer (or shorter). Null when the shape has no room for it.
+function stretchSide(g, i, d, hold = [false, false]) {
+  const n = g.pts.length, m = segCount(g), at = j => g.pts[j % n], a = at(i), c = at(i + 1), u = vunit(vsub(c, a)), len = D(c[0] - a[0], c[1] - a[1]); if (len + d < 0.5) return null;
+  const move = (js, k) => { const pts = g.pts.slice(); js.forEach(j => { pts[j % n] = vadd(pts[j % n], u, k); }); return Object.assign({}, g, { pts }); }, run = (x, y) => Array.from({ length: y - x + 1 }, (_, k) => x + k);
+  // A side running the same line, either way, that can take up the change: the corners between slide along together.
+  const takes = (j, way) => { if (!isStraight(g, j % m)) return false; const v = vsub(at(j + 1), at(j)), l = D(v[0], v[1]), k = vdot(v, u); return l > 1e-6 && Math.abs(vcross(v, u)) < 0.02 * l && Math.sign(k) === way && l - way * d > 0.5; };
+  let out = null;
+  if (g.closed) {
+    for (const way of [-1, 1]) for (let j = i + 2; j < i + m - (way > 0 ? 1 : 0) && !out; j++) if (takes(j, way)) out = move(run(i + 1, j), d);
+    // None: the next side slides along, and both its corners stay on their lines, so no side turns.
+    if (!out && n > 2 && isStraight(g, (i + 1) % m) && isStraight(g, (i + 2) % m)) {
+      const c2 = vadd(c, u, d), v = vsub(at(i + 2), c), w = vsub(at(i + 3), at(i + 2)), den = vcross(v, w);
+      if (Math.abs(den) > 1e-6) { const e = vadd(c2, v, vcross(vsub(at(i + 2), c2), w) / den); if (vdot(vsub(e, c2), v) > 0 && vdot(vsub(n === 3 ? a : at(i + 3), e), w) > 0) { const pts = g.pts.slice(); pts[(i + 1) % n] = c2; pts[(i + 2) % n] = e; out = Object.assign({}, g, { pts }); } }
+    }
+  } else {
+    const fwd = run(i + 1, n - 1), back = run(0, i), opts = [];
+    if (!hold[1]) opts.push([fwd, d]); if (!hold[0]) opts.push([back, -d]); opts.sort((x, y) => x[0].length - y[0].length);
+    if (opts.length) out = move(...opts[0]);
+    else { for (let j = i + 2; j < m && !out; j++) if (takes(j, -1) || takes(j, 1)) out = move(run(i + 1, j), d); for (let j = i - 2; j >= 0 && !out; j--) if (takes(j, -1) || takes(j, 1)) out = move(run(j + 1, i), -d); if (!out && (m === 1 || isStraight(g, i + 1 < m ? i + 1 : i - 1))) out = i + 1 < m || m === 1 ? move([i + 1], d) : move([i], -d); }
+  }
+  return out && !(crosses(out) && !crosses(g)) ? out : null;
+}
+// The path with curved side i at radius R: a rounded corner is rounded again, any other curve keeps its two ends. Null when
+// it doesn't fit.
+function setSideRadius(g, i, R) {
+  const n = g.pts.length, m = segCount(g), a = g.pts[i], e = g.pts[(i + 1) % n], c = sharpAt(g, i), k0 = arcOf(sideArc(g, i));
+  if (c) {
+    const t = c.t * R / k0.r, pts = g.pts.slice(), u = vunit(vsub(a, c.q)), w = vunit(vsub(e, c.q)); pts[i] = vadd(c.q, u, t); pts[(i + 1) % n] = vadd(c.q, w, t);
+    const p = (i - 1 + m) % m, q = (i + 2) % n; return vdot(vsub(pts[p], pts[i]), u) < -1e-6 || vdot(vsub(pts[q], pts[(i + 1) % n]), w) < -1e-6 ? null : Object.assign({}, g, { pts });
+  }
+  const h = D(e[0] - a[0], e[1] - a[1]) / 2; if (R < h - 1e-6) return null;
+  const half = Math.asin(Math.min(1, h / R)), b = g.b.slice(); b[i] = Math.sign(b[i]) * Math.tan((Math.abs(b[i]) > 1 ? Math.PI - half : half) / 2); return Object.assign({}, g, { b });
+}
+// A block's outline as a path, its runs of short equal sides read back as curves; a circle when it is one.
+function ringGeo(pts) {
+  const n = pts.length, c = pts.reduce((t, q) => vadd(t, q, 1 / n), [0, 0]), r = pts.reduce((t, q) => t + D(q[0] - c[0], q[1] - c[1]), 0) / n;
+  if (n >= 24 && pts.every(q => Math.abs(D(q[0] - c[0], q[1] - c[1]) - r) < 0.05)) return { type: 'circle', c, r };
+  const v = pts.map((q, i) => vsub(pts[(i + 1) % n], q)), len = v.map(q => D(q[0], q[1])), turn = v.map((q, i) => { const p = v[(i - 1 + n) % n]; return Math.atan2(vcross(p, q), vdot(p, q)); });   // turn[i]: at corner i
+  const runs = i => Math.abs(turn[i]) > 1e-4 && Math.abs(turn[i]) < 0.25 && Math.abs(len[i] - len[(i - 1 + n) % n]) < 1e-3 * len[i] + 1e-3;   // side i goes on the curve of the side before
+  let st = 0; while (st < n && runs(st)) st++; if (st === n) st = 0; const out = [], b = [];
+  for (let i = 0; i < n;) { let k = 1; while (i + k < n && runs((st + i + k) % n)) k++; const a = pts[(st + i) % n];
+    if (k >= 6) { const p = dimPath({ type: 'arc', pts: [a, pts[(st + i + k) % n]], m: pts[(st + i + (k >> 1)) % n] }); out.push(a); b.push(p ? p.b[0] : 0); i += k; } else { out.push(a); b.push(0); i++; } }
+  return { type: 'path', pts: out, b, closed: true };
+}
+// A stroke given its new path: the same stroke, exact shapes staying their kind and freehand ones keeping their pressure.
+function restroke(s, q) {
+  const g0 = dimGeo(s), g = g0.type === 'rect' ? { type: 'rect', pts: [q.pts[0], q.pts[2]] } : g0.type === 'arc' ? { type: 'arc', pts: q.pts, m: sideArc(q, 0).m } : g0.type === 'path' ? q : Object.assign({}, g0, { pts: q.pts });
+  return regeo(s, g);
+}
+function regeo(s, g) {
+  if (s.g) return Object.assign({}, s, { g, p: geoPoints(g).map(q => [q[0], q[1], 0.55]) });
+  if (g.type === 'line' && !s.crisp) { const [a, b] = dimGeo(s).pts, [c, d] = g.pts, u = vsub(b, a), w = vsub(d, c), l = vdot(u, u), k = vdot(u, w) / l, t = vcross(u, w) / l; return Object.assign({}, s, { p: s.p.map(q => { const v = vsub(q, a); return [c[0] + v[0] * k - v[1] * t, c[1] + v[1] * k + v[0] * t, q[2]]; }) }); }
+  return Object.assign({}, s, { p: densify(geoPoints(g), 4).map(q => [q[0], q[1], s.p[0][2]]) });
+}
+// The strokes changed by a change to the path they make: new strokes by id, and where each corner went.
+function chainEdit(sh, s, change) {
+  const ch = dimChain(sh, s); if (!ch) return null; const g0 = ch.path, g1 = change(g0, ch.at, ch.hold); if (!g1) return null;
+  const N = g0.pts.length, next = new Map(), moved = g0.pts.map((q, i) => [q, g1.pts[i]]);
+  for (const p of ch.parts) {
+    const own = dimPath(dimGeo(p.s)), o = p.flip ? flipPath(own) : own, sides = segCount(own), idx = o.pts.map((_, k) => (p.from + k) % N), b = o.b.map((v, k) => g1.b[p.from + k] === g0.b[p.from + k] ? v : g1.b[p.from + k]);
+    if (idx.every(k => D(g1.pts[k][0] - g0.pts[k][0], g1.pts[k][1] - g0.pts[k][1]) < 1e-9) && b.slice(0, sides).every((v, k) => v === o.b[k])) continue;
+    const q = { type: 'path', pts: o.pts.map((v, k) => vadd(v, vsub(g1.pts[idx[k]], g0.pts[idx[k]]))), b, closed: own.closed }; next.set(p.s.id, restroke(p.s, p.flip ? flipPath(q) : q));
+  }
+  return { next, moved };
+}
+
+// What the sizes are for: the selection, or in 3D the block or closed shape that was tapped.
+function dimSubject() {
+  if (!P || !S.dims || tf || shEd || faceEd || floorSel || draft || live || tilt || selMoving()) return null;
+  const from = b => { const sh = sheetOf(b), ids = b.free ? new Set() : outlineStrokes(b); return sh ? sh.strokes.filter(s => ids.has(s.id)) : []; };
+  if (sel) { const sh = P.sheets.find(x => x.id === sel.sheet), bl = selBlocks(), st = new Set(selStrokes()), bare = []; if (!sh) return null; for (const b of bl) { const o = from(b); if (o.length) o.forEach(s => st.add(s)); else bare.push(b); } return { sh, st: [...st], bl, bare }; }
+  if (!v3d) return null; const b = blocks().find(k => k.id === blkSel);
+  if (b && sheetOf(b)) { const st = from(b); return { sh: sheetOf(b), st, bl: [b], bare: st.length ? [] : [b] }; }
+  if (!blkSel && faceSel) { const sh = P.sheets.find(x => x.id === faceSel.sheet); return sh ? { sh, st: from(faceSel), bl: [], bare: [] } : null; }
+  return null;
+}
+let dimCache = { key: '', list: [] }, dimOn = null;   // dimOn: the size being typed
+function dimList() {
+  const sheet = sel ? sel.sheet : '', sh0 = P && P.sheets.find(x => x.id === sheet), on = sel ? [...sel.ids].join() + ';' + [...(sel.blocks || [])].join() : blkSel + ';' + (faceSel ? faceSel.src : '');
+  const quiet = !P || !S.dims || tf || shEd || faceEd || floorSel || draft || live || tilt || selMoving() || (!sel && !(v3d && (blkSel || faceSel))); if (quiet) return [];
+  const key = [sheet, on, v3d, sh0 ? strokesKey(sh0.strokes) : sketchKey(), P.sheets.map(s => s.height).join(), arrKey(blocks())].join('|'); if (dimCache.key === key) return dimCache.list;
+  const sub = dimSubject(), list = []; dimCache = { key, list }; if (!sub) return list;
+  const { sh, st, bl, bare } = sub, held = new Set(); blocks().forEach(b => { if (b.sheet === sh.id && !b.free && hasOps(b)) outlineStrokes(b).forEach(id => held.add(id)); });
+  const all = st.flatMap(s => s.p).concat(bare.flatMap(b => b.pts)), mid = all.length ? bboxMid(all) : [0, 0], push = o => list.push(Object.assign({ key: list.length }, o));
+  // The sides and curves of one path. Of two equal sides facing each other only one is marked (twin: the other one). h: how
+  // tall the block on them is.
+  const sizes = (g, z, lock, set, h) => {
+    const m = segCount(g), left = g.closed ? leftIsOut(g) : 0, seen = [];
+    for (let i = 0; i < m; i++) {
+      if (!isStraight(g, i)) { const k = arcOf(sideArc(g, i)); if (k) push({ kind: 'rad', c: k.c, r: k.r, a: k.a0 + k.sweep / 2, w: Math.abs(k.sweep) * 0.35, z, h, lock, set: v => set((q, at) => setSideRadius(q, at + i, v)), v: k.r }); continue; }
+      const { a, c } = sideSpan(g, i), L = D(c[0] - a[0], c[1] - a[1]), u = vunit(vsub(c, a)); if (L < 0.02 * PXM) continue;
+      const twin = g.closed ? seen.find(o => !o.twin && Math.abs(o.L - L) < 0.01 && vdot(o.u, u) < -0.9999 && Math.abs(vdot(vsub(o.a, c), u)) < 0.05) : null; seen.push({ a, L, u, twin, key: list.length });
+      let n = [-u[1], u[0]]; if (left) n = n.map(x => x * left); else { const d = vdot(vsub([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], mid), n); if (Math.abs(d) > 1 ? d < 0 : n[1] > 1e-6 || (Math.abs(n[1]) <= 1e-6 && n[0] < 0)) n = [-n[0], -n[1]]; }
+      push({ kind: 'len', a, b: c, n, z, h, twin: twin ? twin.key : null, lock, v: L, set: twin ? list[twin.key].set : v => set((q, at, hold) => stretchSide(q, at + i, v - L, hold)) });   // either of two equal sides grows the shape the same way, whichever is marked
+    }
+  };
+  const loose = [], tall = new Map(); for (const b of bl) if (!b.free) outlineStrokes(b).forEach(id => tall.set(id, Math.max(b.h, tall.get(id) || 0)));
+  for (const s of st) {
+    if (isNote(s) || s.t === 'tone' || s.p.length < 2) continue; const g = dimGeo(s), z = sh.height + zOf(s), lock = held.has(s.id), h = tall.get(s.id) || 0, one = ng => commitDim(sh, ng && new Map([[s.id, regeo(s, ng)]]));
+    if (!g) { loose.push(s); continue; }
+    if (g.type === 'circle') push({ kind: 'rad', full: true, c: g.c, r: g.r, a: -Math.PI / 4, z, h, lock, v: g.r, set: v => one(Object.assign({}, g, { r: v })) });
+    else if (g.type === 'polygon') { const q = geoPoints(g), t = g.a0 + 2 * Math.PI / g.n, u = vunit(vsub(q[1], q[0])), L = D(q[1][0] - q[0][0], q[1][1] - q[0][1]);
+      push({ kind: 'len', a: q[0], b: q[1], n: [u[1], -u[0]], z, h, lock, v: L, set: v => one(Object.assign({}, g, { r: g.r * v / L })) }); push({ kind: 'rad', full: true, c: g.c, r: g.r, a: t, z, h, lock, v: g.r, set: v => one(Object.assign({}, g, { r: v })) }); }
+    else { const p = dimPath(g); if (p) sizes(p, z, lock, change => { const e = chainEdit(sh, s, change); return commitDim(sh, e && e.next, e && e.moved); }, h); }
+  }
+  // Freehand curves: the width and depth they take up; more than three of them are measured together.
+  for (const group of loose.length > 3 ? [loose] : loose.map(s => [s])) {
+    const p = group.flatMap(s => s.p), x0 = Math.min(...p.map(q => q[0])), x1 = Math.max(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1])), y1 = Math.max(...p.map(q => q[1])), z = sh.height + zOf(group[0]), lock = group.some(s => held.has(s.id));
+    const set = (i, o, k) => commitDim(sh, new Map(group.map(s => [s.id, Object.assign({}, s, { p: s.p.map(q => { const r = q.slice(); r[i] = o + (q[i] - o) * k; return r; }) })])));
+    if (x1 - x0 > 0.1 * PXM) push({ kind: 'len', soft: true, a: [x0, y0], b: [x1, y0], n: [0, -1], z, lock, v: x1 - x0, set: v => set(0, x0, v / (x1 - x0)) });
+    if (y1 - y0 > 0.1 * PXM) push({ kind: 'len', soft: true, a: [x1, y0], b: [x1, y1], n: [1, 0], z, lock, v: y1 - y0, set: v => set(1, y0, v / (y1 - y0)) });
+  }
+  // A block with no lines of its own is measured, and changed, by its outline.
+  for (const b of bare) {
+    const g = ringGeo(b.pts), z = baseOf(b), h = b.h, lock = hasOps(b), put = pts => pts && commitRing(b, pts);
+    if (g.type === 'circle') push({ kind: 'rad', full: true, c: g.c, r: g.r, a: -Math.PI / 4, z, h, lock, v: g.r, set: v => put(b.pts.map(q => vadd(g.c, vsub(q, g.c), v / g.r))) });
+    else sizes(g, z, lock, change => { const q = change(g, 0, [false, false]); return put(q && pathPoints(q).slice(0, -1)); }, h);
+  }
+  if (v3d) for (const b of bl) push({ kind: 'h', pts: b.pts, z: baseOf(b), h: b.h, v: b.h * PXM, set: v => { const h = r2(v / PXM); if (h < 0.1 || h >= 1000) return false; if (isStacked(b)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); refreshPill(); return true; } });
+  return list;
+}
+// Put changed strokes in place as one step, with the blocks that stand on them and the drawn dimensions that measure them.
+function commitDim(sh, next, moved) {
+  if (!next || !next.size) return false;
+  const on = blocks().filter(b => b.sheet === sh.id && !b.free).map(b => ({ b, ids: outlineStrokes(b) })).filter(x => [...x.ids].some(id => next.has(id)));
+  if (on.some(x => hasOps(x.b))) { toast(DIM_HELD); return null; }
+  const face = faceSel && faceSel.sheet === sh.id ? outlineStrokes(faceSel) : null, before = sh.strokes.slice(), bBefore = blocks().slice();
+  const went = q => { const m = (moved || []).find(([a]) => D(a[0] - q[0], a[1] - q[1]) < 0.5); return m && [q[0] + m[1][0] - m[0][0], q[1] + m[1][1] - m[0][1]]; }, z = zOf(next.values().next().value);
+  sh.strokes = before.map(s => {
+    if (next.has(s.id)) return next.get(s.id); if (s.t !== 'dimension' || zOf(s) !== z) return s;
+    const [a, a2, , b] = s.p, a1 = went(a), b1 = went(b); if (!a1 && !b1) return s;
+    const u = vunit(vsub(b, a)), off = vcross(u, vsub(a2, a)), na = a1 || a, nb = b1 || b, v = vunit(vsub(nb, na)), n = [-v[1] * off, v[0] * off]; return Object.assign({}, s, { p: [na, vadd(na, n), vadd(nb, n), nb].map(q => [q[0], q[1], 0.5]) });
+  });
+  // The closed shape the same lines make now.
+  const regions = on.length || face ? shapeRegions(sh).map(c => ({ c, ids: outlineStrokes({ sheet: sh.id, z: c.z, pts: c.pts, holes: c.holes }) })) : [];
+  const same = (ids, o) => { let best = null, bs = 0.5; for (const r of regions) { if ((r.c.holes || []).length !== (o.holes || []).length || zOf(r.c) !== zOf(o)) continue; const k = [...ids].filter(i => r.ids.has(i)).length, v = k / (ids.size + r.ids.size - k) - 1e-3 * Math.abs(Math.log(polyArea(r.c.pts) / polyArea(o.pts))); if (v > bs) { bs = v; best = r.c; } } return best; };
+  if (on.length) P.blocks = blocks().map(b => { const x = on.find(o => o.b === b), c = x && same(x.ids, b); if (!c) return b; const nb = Object.assign({}, b, { src: c.src, pts: fitFootprint(c.pts, b.sheet), clean: true, fit: true }); if (b.holes && b.holes.length) nb.holes = c.holes.map(h => fitFootprint(h, b.sheet)); return nb; });
+  if (face) { const c = same(face, faceSel); faceSel = c ? { sheet: sh.id, z: c.z, src: c.src, pts: c.pts, holes: c.holes || [] } : null; }
+  H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: on.length ? { before: bBefore, after: blocks().slice() } : undefined }); if (H.length > 300) H.shift(); F = []; dimDone(); return true;
+}
+function commitRing(b, pts) {
+  if ((b.holes || []).some(h => !h.every(q => inPoly(q, pts)))) return false;
+  const before = blocks().slice(); P.blocks = before.map(k => k.id === b.id ? Object.assign({}, k, { pts }) : k); recordBlocks(before); dimDone(); return true;
+}
+function dimDone() { if (sel) { sel.pv = selCentre(); sel.dialAt = null; } dirty(); renderTL(); renderAreas(); if (T) build3D(); if (v3d) refreshPill(); if (sel) renderSelbar(); need(); }
+const DIM_HELD = 'Pushes and pulls hold this block\'s outline, so its sides can\'t be typed';
+
+/* The marks: a fine line beside each side with ticks at its ends, or a radius from the centre, and the size on a chip to
+   tap. Chips keep clear of each other, the menus and the dial; the longest sides choose first, and one with no room waits
+   until you zoom in. */
+function placeDims() {
+  const box = $('#dims'), list = dimList(), svg = box.firstElementChild, btns = [...box.querySelectorAll('button')]; let out = '', used = 0;
+  if (list.length) {
+    const at = (q, z) => v3d ? project3(toV(T.THREE, q[0], q[1], z)) : [q[0] * V.z + V.x, q[1] * V.z + V.y, 0], X0 = 10, X1 = innerWidth - 10, Y0 = 66, Y1 = innerHeight - 10, H2 = 13;
+    const taken = uiRects(), dial = dialRect(); if (dial) taken.push(dial); const f = v => v.toFixed(1), ln = (a, b, c) => `<path class="${c || ''}" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`;
+    // In 3D a side is marked on the ground when it faces you, and along the top of its block when the block would hide it.
+    // Of two equal sides the one facing you is marked.
+    const eye = v3d ? camNow().position : null, faces = d => vdot([eye.x * PXM - (d.a[0] + d.b[0]) / 2, eye.z * PXM - (d.a[1] + d.b[1]) / 2], d.n) > 0, up = d => v3d && d.h && d.kind !== 'h' && (d.kind === 'rad' || !faces(d)) ? d.z + d.h : d.z;
+    const shown = list.filter(d => d.kind !== 'len' || (d.twin !== undefined && d.twin !== null ? v3d && d.h && faces(d) && !faces(list[d.twin]) : !(v3d && d.h && !faces(d) && list.some(o => o.twin === d.key && faces(o)))));
+    const marks = shown.map(d => {
+      const z = up(d);
+      if (d.kind === 'rad') { const k = at(d.c, z), e = at([d.c[0] + d.r * Math.cos(d.a), d.c[1] + d.r * Math.sin(d.a)], z); return { d, k, px: k[2] < 1 && e[2] < 1 ? D(e[0] - k[0], e[1] - k[1]) * (d.full ? 2 : 0.5) : 0 }; }
+      let A, B, e; if (d.kind === 'h') { let s = null; for (const q of d.pts) { const p = at(q, d.z), t = at(q, d.z + d.h); if (p[2] < 1 && t[2] < 1 && (!s || p[0] > s[0][0])) s = [p, t]; } if (!s) return { d, px: 0 }; [A, B] = s; e = [1, 0]; }
+      else { A = at(d.a, z); B = at(d.b, z); const m = [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2], p = at(m, z), q = at(vadd(m, d.n, 0.05 * D(d.b[0] - d.a[0], d.b[1] - d.a[1])), z); e = vunit(vsub(q, p)); const u = vunit(vsub(B, A)); if (Math.abs(vcross(u, e)) < 0.35) { const s = vcross(u, e) < 0 ? -1 : 1; e = [-u[1] * s, u[0] * s]; } }
+      return { d, A, B, e, px: A[2] < 1 && B[2] < 1 ? D(B[0] - A[0], B[1] - A[1]) : 0 };
+    }).sort((a, b) => (b.d.key === dimOn) - (a.d.key === dimOn) || (a.d.kind === 'rad' && !a.d.full) - (b.d.kind === 'rad' && !b.d.full) || b.px - a.px);
+    for (const k of marks) {
+      if (used >= 60) break; const d = k.d; if (!k.px || (k.px < 18 && shown.length > 2)) continue;
+      const txt = (d.kind === 'rad' ? 'R ' : '') + (d.v / PXM).toFixed(2) + ' m', w = 16 + txt.length * 7.4, on = d.key === dimOn, c = on ? 'on' : '';
+      const free = p => { const r = { x0: p[0] - w / 2 - 2, y0: p[1] - H2 - 2, x1: p[0] + w / 2 + 2, y1: p[1] + H2 + 2 }; return r.x0 > X0 && r.x1 < X1 && r.y0 > Y0 && r.y1 < Y1 && !taken.some(t => overlaps(t, r)) ? r : null; }, reach = e => 9 + Math.abs(e[0]) * w / 2 + Math.abs(e[1]) * H2;
+      let r = null, p = null, art = '';
+      if (d.kind === 'rad') {
+        for (const da of d.full ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [0, d.w, -d.w]) {
+          const t = d.a + da, q = at([d.c[0] + d.r * Math.cos(t), d.c[1] + d.r * Math.sin(t)], up(d)), e = vunit(vsub(q, k.k)); p = [q[0] + e[0] * reach(e), q[1] + e[1] * reach(e)]; if (!(r = free(p))) continue;
+          const L = D(q[0] - k.k[0], q[1] - k.k[1]), from = d.full || L < 44 ? k.k : [q[0] - e[0] * 44, q[1] - e[1] * 44], h = [-e[1], e[0]], tip = s => [q[0] - e[0] * 9 + h[0] * 3.5 * s, q[1] - e[1] * 9 + h[1] * 3.5 * s];
+          art = ln(from, p, c) + `<path class="tip ${c}" d="M${f(q[0])} ${f(q[1])}L${tip(1).map(f)}L${tip(-1).map(f)}Z"/>` + (from === k.k ? `<circle class="tip ${c}" cx="${f(from[0])}" cy="${f(from[1])}" r="2.2"/>` : ''); break;
+        }
+      } else {
+        // The part of the side in view, so a side longer than the screen still shows its size.
+        let t0 = 0, t1 = 1; const v = vsub(k.B, k.A); [[v[0], X0 - k.A[0], X1 - k.A[0]], [v[1], Y0 - k.A[1], Y1 - k.A[1]]].forEach(([q, lo, hi]) => { if (Math.abs(q) < 1e-6) { if (lo > 0 || hi < 0) t1 = -1; return; } const a = lo / q, b = hi / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }); if (t1 <= t0) continue;
+        const o = reach(k.e); find: for (const s of [1, -1]) for (const t of [0.5, 0.28, 0.72]) {
+          const q = vadd(k.A, v, t0 + (t1 - t0) * t), g = k.e.map(x => x * s); p = vadd(q, g, o); if (!(r = free(p))) continue;
+          const a = vadd(k.A, g, o), b = vadd(k.B, g, o), u = vunit(v), tick = z => ln([z[0] - (u[0] + u[1]) * 4, z[1] - (u[1] - u[0]) * 4], [z[0] + (u[0] + u[1]) * 4, z[1] + (u[1] - u[0]) * 4], 'tk ' + c);
+          art = ln(a, b, c) + ln(vadd(k.A, g, 4), vadd(a, g, 5), 'ext') + ln(vadd(k.B, g, 4), vadd(b, g, 5), 'ext') + tick(a) + tick(b); break find;
+        }
+      }
+      if (!r) continue; taken.push(r); out += art;
+      let el = btns[used]; if (!el) { el = document.createElement('button'); box.appendChild(el); btns.push(el); } used++;
+      el.dim = d; el.textContent = txt; el.className = c + (d.lock ? ' held' : ''); el.setAttribute('aria-label', { rad: 'Radius ', h: 'Height ' }[d.kind] ? { rad: 'Radius ', h: 'Height ' }[d.kind] + txt.replace('R ', '') : 'Length ' + txt); el.style.cssText = `display:block;width:${w}px;left:${f(p[0] - w / 2)}px;top:${f(p[1] - H2)}px`;
+    }
+  }
+  if (box.art !== out) { box.art = out; svg.innerHTML = out; } btns.slice(used).forEach(b => { b.style.display = 'none'; });
+}
+$('#dims').addEventListener('pointerdown', e => { if (e.target.dim) { e.preventDefault(); e.stopPropagation(); } });
+$('#dims').addEventListener('click', e => {
+  const b = e.target.closest('button'), d = b && b.dim; if (!d) return; e.stopPropagation(); closePops();
+  if (d.lock) { toast(DIM_HELD); return; }
+  askNum(b, d.kind === 'rad' ? 'Radius' : d.kind === 'h' ? 'Height' : 'Length', ', in metres', d.v / PXM, v => { if (Math.abs(v * PXM - d.v) < 1e-3 * PXM * 0.5) return; if (d.set(v * PXM) === false) toast(d.kind === 'rad' ? 'That radius doesn\'t fit here' : 'There is no room for that size here'); });
+  dimOn = d.key; placeDims();
+});
 /* ---------- Start ---------- */
 (async function start() {
   resize(); applyTheme(); placeGuides();

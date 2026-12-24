@@ -35,7 +35,7 @@ window.__diff = async (a, b) => { const p = (await __px(a)).data, q = (await __p
 // The share of the points with ink within 2 px of them.
 window.__ink = async (s, pts) => { const d = await __px(s); let hit = 0; for (const [x, y] of pts) { let lo = 765; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const k = ((Math.round(y) + j) * d.width + Math.round(x) + i) * 4; lo = Math.min(lo, d.data[k] + d.data[k + 1] + d.data[k + 2]); } if (lo < 600) hit++; } return hit / pts.length; };
 window.__rgb = async (s, [x, y]) => { const d = await __px(s), k = (Math.round(y) * d.width + Math.round(x)) * 4; return [...d.data.slice(k, k + 3)]; };"""
-HIDE = ".panel, #vcube, #toast, .xfLab, #fdim { visibility: hidden !important }"
+HIDE = ".panel, #vcube, #toast, .xfLab, #fdim, #dims { visibility: hidden !important }"
 async def main():
     src = open(os.path.join(SITE, 'index.html')).read(); mk = '/* ---------- Start ---------- */'; page = f'cp{PORT}.html'
     open(os.path.join(SITE, page), 'w').write(src.replace('<head>', '<head>' + GATE, 1).replace(mk, HOOK + mk, 1))
