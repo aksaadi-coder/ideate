@@ -32,8 +32,10 @@ svg{display:block}
 .ib.off svg{opacity:.38}
 #top [data-k=snap].on{color:#D9580F}.dark #top [data-k=snap].on{color:#FF9A5C}
 /* Upright, the bar shares its row with the corners: closer buttons, and on a small screen only those that work. */
-@media (max-width:950px){#top{gap:0}#top .ib{width:37px}}
-@media (max-width:820px){#top .ib.off{display:none}}
+#top .tgrp{display:flex;gap:2px;align-items:center}
+#top .tgrp+.tgrp::before{content:'';width:1px;height:24px;margin:0 5px;background:var(--hair)}
+@media (max-width:1040px){#top .tgrp{gap:0}#top .ib{width:37px}#top .tgrp+.tgrp::before{margin:0 3px 0 1px}}
+@media (max-width:833px){#top .ib.off{display:none}}
 .hair{height:1px;background:var(--hair)}
 .seg{display:flex;gap:2px;padding:3px;border-radius:13px;background:var(--hair)}
 .seg button{flex:1;border-radius:10px;padding:8px 6px;font-size:13px;font-weight:500;color:var(--sub);white-space:nowrap}
@@ -425,12 +427,15 @@ const PENS = {
   arrow: { title: 'Arrow', sub: 'Straight, curved', range: [0.35, 2], colour: true, def: { c: '#1D1D1F', s: 0.7, o: 1, pr: false, dash: false, two: false, presets: [0.35, 0.7, 1.4] } }
 };
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
-const TOPBAR = [
-  ['layers', 'Layers', null], ['floors', 'Floor lines', null], ['dims', 'Dimensions', null], ['areas', 'Areas', null],
-  ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage'], ['views', 'Views', null],
-  ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['section', 'Section cut', 'Section cuts arrive with 3D'],
-  ['site', 'Site context', 'Site context arrives in a later stage'], ['snap', 'Smart snapping', null], ['grid', 'Canvas grid', null], ['export', 'Export', null]
+// The top bar, in groups with a hairline between them: what is drawn, drawing aids, building and its measures, 3D, sending out.
+const TOPGROUPS = [
+  ['Layers', [['layers', 'Layers', null], ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage']]],
+  ['Drawing aids', [['snap', 'Smart snapping', null], ['grid', 'Canvas grid', null]]],
+  ['Measures', [['floors', 'Floor lines', null], ['areas', 'Areas', null], ['dims', 'Dimensions', null]]],
+  ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['site', 'Site context', 'Site context arrives in a later stage']]],
+  ['Export', [['export', 'Export', null]]]
 ];
+const TOPBAR = TOPGROUPS.flatMap(g => g[1]);
 
 /* ---------- Settings ---------- */
 const store = {
@@ -1756,10 +1761,11 @@ function renderTL() {
   b[1].classList.toggle('off', !H.length); b[2].classList.toggle('off', !F.length);
 }
 function renderTop() {
-  $('#top').innerHTML = TOPBAR.map(([k, label, later]) => {
+  const btn = ([k, label, later]) => {
     const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && S.smart) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-pressed="${!!S.smart}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
-  }).join('');
+  };
+  $('#top').innerHTML = TOPGROUPS.map(([name, items]) => `<div class="tgrp" role="group" aria-label="${name}">${items.map(btn).join('')}</div>`).join('');
   $('#tr').children[0].innerHTML = LINE.settings;
   $('#planBtn').innerHTML = v3d ? LINE.plan + '<span>Plan</span>' : LINE.cube + '<span>3D</span>';
   $('#planBtn').setAttribute('aria-label', v3d ? 'Back to plan' : 'Open the 3D view');
@@ -2110,7 +2116,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.24 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.25 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
