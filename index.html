@@ -148,7 +148,8 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 .pal button.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .preset{display:flex;gap:6px}.preset button{flex:1;height:40px;border-radius:12px;background:var(--hair);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-.preset button.on{background:var(--ink);color:var(--onInk)}.preset button.edit{outline:2px solid #F26B1D;outline-offset:1px}
+.preset button.on{background:var(--ink);color:var(--onInk)}
+.preset input{flex:1;width:0;min-width:0;height:40px;border-radius:12px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.preset input.on{background:var(--ink);color:var(--onInk)}
 .val{display:flex;align-items:center;gap:6px}
 .tog{width:51px;height:31px;border-radius:16px;background:var(--hair);position:relative;flex:none;transition:background .2s}
 .tog::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
@@ -192,6 +193,7 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #gbar .seg{min-width:168px}#gbar .seg svg{width:32px;height:32px}
 #gbar .chip{height:34px;padding:0 10px;border-radius:10px;background:var(--hair);font-size:13px;font-weight:600;white-space:nowrap}
 #gbar .chip.on{background:var(--ink);color:var(--onInk)}
+@media (max-width:1100px){#gbar{gap:7px}#gbar .chip{padding:0 7px;font-size:12px}#gbar .seg{min-width:138px}#gbar label{display:none}}
 #selbar{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:none;align-items:center;gap:6px;padding:6px;border-radius:20px}
 #selbar.open{display:flex}
 #selbar .ib{color:var(--ink)}
@@ -420,8 +422,8 @@ const D = Math.hypot;
 const PENS = {
   fineliner: { title: 'Fineliner', sub: 'Crisp ink', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: true, sm: 0.3, presets: [0.18, 0.35, 0.7] }, prLabel: 'Pressure changes width' },
   pencil: { title: 'Pencil', sub: 'Soft graphite', range: [0.2, 3], colour: true, def: { c: '#3A3A3D', s: 0.7, o: 0.9, pr: true, sm: 0.15, presets: [0.5, 0.7, 1.4] }, prLabel: 'Pressure changes width' },
-  marker: { title: 'Marker', sub: 'Felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: false, sm: 0.4, presets: [2, 3, 6] } },
-  tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
+  marker: { title: 'Marker', sub: 'Flat felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: true, flat: true, sm: 0.4, presets: [2, 3, 6] }, prLabel: 'Pressure changes strength' },
+  tone: { title: 'Watercolour', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.5, pr: true, wash: true, sm: 0.5, presets: [10, 20, 40] }, prLabel: 'Pressure changes strength' },
   shape: { title: 'Precise', sub: 'Exact lines and shapes', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: false, presets: [0.18, 0.35, 0.7] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
   cutter: { title: 'Lasso', sub: 'Draw round lines to pick them', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
@@ -445,7 +447,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ideate.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('ideate.' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Tone', 'Washes and fills', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows', '', '']];
+const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Watercolour', 'Soft washes', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows', '', '']];
 const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow' };
 const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true, smart: true, dims: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
@@ -537,7 +539,7 @@ function grain(ctx, colour) {
 /* ---------- Stroke geometry ---------- */
 const geomCache = new WeakMap();
 function widthAt(s, p) {
-  if (!s.pr) return s.w;
+  if (!s.pr || s.tip) return s.w;
   return s.t === 'pencil' ? s.w * (0.45 + 0.8 * p) : s.w * (0.22 + 1.1 * p);
 }
 function geom(s) {
@@ -546,7 +548,8 @@ function geom(s) {
   const pts = s.p; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const q of pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
   const pad = s.w;
-  g = { bbox: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], path: s.k === 'fill' ? outline(s) : centre(pts, s.crisp) };
+  g = { bbox: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], path: s.tip ? null : s.k === 'fill' ? outline(s) : centre(pts, s.crisp) };
+  if (s.tip) g.flat = flatLine(s);
   geomCache.set(s, g); return g;
 }
 function outline(s) {
@@ -580,12 +583,179 @@ function centre(pts, crisp) {
   P2.lineTo(pts[n - 1][0], pts[n - 1][1]);
   return P2;
 }
+/* The marker's flat tip (tip: 'flat'): square-cut ends, a fine grain, and ink that is faint under a light Pencil and strong under a
+   firm one. Strokes made before it (no tip) keep their round ends. */
+const inkAt = p => clamp(0.14 + 1.05 * (p == null ? 0.5 : p), 0, 1);   // how strong the ink is at a pressure
+const INK_STEPS = 51;
+// The pressures along a stroke, given to the points of a new path for it.
+function pressAlong(from, pts) {
+  const run = p => { const a = [0]; for (let i = 1; i < p.length; i++) a.push(a[i - 1] + D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return a; };
+  const A = run(from), B = run(pts), la = A[A.length - 1], lb = B[B.length - 1] || 1; let j = 0;
+  return pts.map((q, i) => {
+    const d = B[i] / lb * la; while (j < A.length - 2 && A[j + 1] < d) j++;
+    const a = from[j], b = from[Math.min(j + 1, from.length - 1)], t = clamp((d - A[j]) / ((A[j + 1] - A[j]) || 1), 0, 1);
+    return [q[0], q[1], a[2] + (b[2] - a[2]) * t];
+  });
+}
+// The stroke's middle line as short straight runs with the ink's strength at each point.
+function flatLine(s) {
+  const p = s.p, n = p.length, at = q => s.pr ? inkAt(q[2]) : s.tip === 'wash' ? 0.65 : 1, L = [], add = (x, y, v) => { const l = L[L.length - 1]; if (!l || D(x - l[0], y - l[1]) > 1e-3) L.push([x, y, v]); else l[2] = Math.max(l[2], v); };
+  add(p[0][0], p[0][1], at(p[0]));
+  if (s.crisp || n < 3) for (let i = 1; i < n; i++) add(p[i][0], p[i][1], at(p[i]));
+  else {
+    let a = p[0], av = at(a);
+    for (let i = 1; i < n - 1; i++) {
+      const c = p[i], cv = at(c), b = [(c[0] + p[i + 1][0]) / 2, (c[1] + p[i + 1][1]) / 2], bv = (cv + at(p[i + 1])) / 2, k = D(b[0] - a[0], b[1] - a[1]) > 3 ? 4 : 2;
+      for (let j = 1; j <= k; j++) { const t = j / k, u = 1 - t, f = u * u, g = 2 * u * t, h = t * t; add(f * a[0] + g * c[0] + h * b[0], f * a[1] + g * c[1] + h * b[1], f * av + g * cv + h * bv); }
+      a = b; av = bv;
+    }
+    add(p[n - 1][0], p[n - 1][1], at(p[n - 1]));
+  }
+  let len = 0; for (let i = 1; i < L.length; i++) len += D(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
+  if (s.tip === 'wash') return { L, len, closed: false };
+  const dab = s.w * 0.5;
+  if (len < dab) {   // a dot, or barely moved: one square-ended dab of the tip
+    const a = L[0], b = L[L.length - 1], v = Math.max(...L.map(q => q[2])), l = D(b[0] - a[0], b[1] - a[1]), u = l > 0.3 ? [(b[0] - a[0]) / l, (b[1] - a[1]) / l] : [1, 0], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return { L: [[m[0] - u[0] * dab / 2, m[1] - u[1] * dab / 2, v], [m[0] + u[0] * dab / 2, m[1] + u[1] * dab / 2, v]], closed: false };
+  }
+  const closed = L.length > 3 && D(L[0][0] - L[L.length - 1][0], L[0][1] - L[L.length - 1][1]) < 0.05;
+  // The cut at each end is square to the way the stroke runs there, not to the last wobble of the hand.
+  const square = Q => { let i = 1; while (i < Q.length - 1 && D(Q[i][0] - Q[0][0], Q[i][1] - Q[0][1]) < s.w * 0.4) i++; const a = Q[0], b = Q[i]; for (let j = 1; j < i; j++) { const t = j / i; Q[j] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Q[j][2]]; } return Q; };
+  return { L: s.crisp || closed ? L : square(square(L).reverse()).reverse(), closed };
+}
+// The stroke cut into runs of one strength, faintest first. Each run replaces what is under it, so a stroke that crosses
+// itself is no darker there, and reaches a little way under the stronger run beside it, so no joint shows.
+function flatPaths(f, w) {
+  if (f.paths) return f.paths;
+  const L = f.L, runs = [], N = INK_STEPS, put = (lv, a, b) => { const r = runs[runs.length - 1]; if (r && r.lv === lv) r.p.push(b); else runs.push({ lv, p: [a, b] }); };
+  for (let i = 1; i < L.length; i++) {
+    const a = L[i - 1], b = L[i], la = Math.round(a[2] * N), lb = Math.round(b[2] * N), up = lb > la ? 1 : -1; let from = a;
+    for (let lv = la; lv !== lb; lv += up) { const v = (lv + up / 2) / N, t = clamp((v - a[2]) / (b[2] - a[2]), 0, 1), c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; put(lv, from, c); from = c; }
+    put(lb, from, b);
+  }
+  const reach = (p, q, d) => { let l = p[p.length - 1]; for (const c of q) { const s = D(c[0] - l[0], c[1] - l[1]); if (s >= d) { p.push([l[0] + (c[0] - l[0]) * d / s, l[1] + (c[1] - l[1]) * d / s]); return; } if (s > 0) p.push(c); d -= s; l = c; } };
+  const by = new Map(), n = runs.length, lines = runs.map((r, i) => {
+    let p = r.p.slice(); const a = runs[i - 1], b = runs[i + 1];
+    if (b && b.lv > r.lv) reach(p, b.p, w * 0.15); else if (!b && f.closed && n > 1) reach(p, runs[0].p, w * 0.5);
+    if (a && a.lv > r.lv) { p.reverse(); reach(p, a.p.slice().reverse(), w * 0.15); }
+    return p;
+  });
+  runs.forEach((r, i) => { let P2 = by.get(r.lv); if (!P2) by.set(r.lv, P2 = new Path2D()); lines[i].forEach((q, j) => j ? P2.lineTo(q[0], q[1]) : P2.moveTo(q[0], q[1])); if (n === 1 && f.closed) P2.closePath(); });
+  return f.paths = [...by].sort((a, b) => a[0] - b[0]).map(([lv, P2]) => [lv / N, P2]);
+}
+// The paper's tooth: what the felt misses, fine specks over soft blotches. The same every time, so nothing flickers.
+let toothCv = null;
+function tooth() {
+  if (toothCv) return toothCv;
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+  let r = 20261; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, field = m => { const a = Array.from({ length: m * m }, rnd), k = n / m; return (x, y) => { const u = x / k, v = y / k, i = u | 0, j = v | 0, s = u - i, t = v - j, q = (a0, b0) => a[(b0 % m) * m + a0 % m]; return (q(i, j) * (1 - s) + q(i + 1, j) * s) * (1 - t) + (q(i, j + 1) * (1 - s) + q(i + 1, j + 1) * s) * t; }; };
+  const soft = field(32), mid = field(128);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) im.data[(y * n + x) * 4 + 3] = 255 * clamp(0.1 * soft(x, y) + 0.15 * mid(x, y) + 0.13 * rnd() - 0.03, 0, 1);
+  g.putImageData(im, 0, 0); return toothCv = c;
+}
+/* Watercolour: soft pools of colour laid along the stroke, cut off at a ragged, watery edge. The pools build up, so the
+   wash is deeper where the Pencil presses or goes over again. */
+let washTex = null, washEdge = null;
+function washShapes() {
+  if (washTex) return washTex;
+  let r = 90210; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, soft = v => v * v * (3 - 2 * v);
+  const paint = (n, f) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) im.data[(y * n + x) * 4 + 3] = 255 * clamp(f(x, y, D(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2)), 0, 1); g.putImageData(im, 0, 0); return c; };
+  const N = 512, field = m => { const a = Array.from({ length: m * m }, rnd), k = N / (m - 1); return (x, y) => { const u = x / k, v = y / k, i = u | 0, j = v | 0, s = soft(u - i), t = soft(v - j); return (a[j * m + i] * (1 - s) + a[j * m + i + 1] * s) * (1 - t) + (a[(j + 1) * m + i] * (1 - s) + a[(j + 1) * m + i + 1] * s) * t - 0.5; }; };
+  const edges = Array.from({ length: 5 }, () => { const f = [field(6), field(15), field(38), field(90)]; return paint(N, (x, y, d) => (0.85 - d + 0.22 * f[0](x, y) + 0.16 * f[1](x, y) + 0.09 * f[2](x, y) + 0.04 * f[3](x, y)) * N / 7); });
+  return washTex = { pool: paint(128, (x, y, d) => soft(clamp(1 - d, 0, 1))), edges };
+}
+// The wash being drawn keeps what it has laid so far, on two canvases of their own, and adds only its newest part each frame.
+let washLive = null;
+function washSoFar(s, f, o, pools, edge) {
+  const key = [s.id, s.w, o.cw, o.ch, o.m.a, o.m.b, o.m.c, o.m.d, o.m.e, o.m.f].join(), p = s.p, n = p.length;
+  if (!washLive) washLive = { key: '', a: document.createElement('canvas'), b: document.createElement('canvas') };
+  const w = washLive; if (w.key !== key) { w.key = key; w.to = -1; return null; }   // the view is moving too: drawn whole
+  const to = n > 3 ? f.len - D(p[n - 1][0] - p[n - 2][0], p[n - 1][1] - p[n - 2][1]) - D(p[n - 2][0] - p[n - 3][0], p[n - 2][1] - p[n - 3][1]) - 0.01 : 0;   // the last points still shift the curve
+  if (to < s.w) return null;
+  const x = [w.a, w.b].map(v => { if (w.to < 0) { v.width = o.cw; v.height = o.ch; } const g = v.getContext('2d'); g.setTransform(o.m); return g; });
+  if (to > w.to) { pools(x[0], w.to, to); edge(x[1], w.to, to); w.to = to; }
+  return w;
+}
+function inkWash(c, s, f, col, k, o) {
+  const L = f.L, tex = washShapes(), W0 = c.canvas.width, H0 = c.canvas.height;
+  const along = (step, put, after = -1, upto = Infinity) => {   // a point every step along the stroke, always at the same places, with a number of its own
+    let i = 0, d = 0; const n = Math.floor(f.len / step) + 1;
+    for (let j = 0; j < n; j++) {
+      const at = j * step; let l = 0; while (i < L.length - 1 && d + (l = D(L[i + 1][0] - L[i][0], L[i + 1][1] - L[i][1])) < at) { d += l; i++; }
+      if (at <= after) continue; if (at > upto) break;
+      const a = L[i], b = L[Math.min(i + 1, L.length - 1)], t = l ? clamp((at - d) / l, 0, 1) : 0;
+      put(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, Math.abs(Math.sin((s.seed || 0) % 9973 + j * 12.9898) * 43758.5453) % 1);
+    }
+  };
+  const step = s.w * 0.12, few = Math.max(1, 6 / (Math.floor(f.len / step) + 1)), R = s.w * 1.75;
+  const E = s.w * 1.12, stamp = (g, x, y, h) => { g.save(); g.translate(x, y); g.rotate(h * 44); g.drawImage(tex.edges[Math.floor(h * 97) % 5], -E / 2, -E / 2, E, E); g.restore(); };
+  const pools = (g, a, b) => along(step, (x, y, v) => { g.globalAlpha = 1 - Math.pow(1 - (0.035 + 0.19 * Math.pow(v, 1.5)), few); g.drawImage(tex.pool, x - R / 2, y - R / 2, R, R); }, a, b);
+  const edge = (g, a, b) => along(s.w * 0.3, (x, y, v, h) => stamp(g, x, y, h), a, b);
+  const kept = o ? washSoFar(s, f, o, pools, edge) : null, from = kept ? kept.to : -1, lay = (g, v) => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(v, -o.x, -o.y); g.restore(); };
+  c.save(); c.globalCompositeOperation = 'source-over'; if (kept) lay(c, kept.a); pools(c, from);
+  // The outline: ragged shapes run together, then the pools are kept only inside it.
+  if (!washEdge) washEdge = document.createElement('canvas');
+  const e = washEdge; if (e.width < W0 || e.height < H0) { e.width = Math.max(e.width, W0); e.height = Math.max(e.height, H0); }
+  const g = e.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W0, H0); g.setTransform(c.getTransform());
+  if (kept) lay(g, kept.b); edge(g, from); const z = L[L.length - 1]; stamp(g, z[0], z[1], 0.37);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(e, 0, 0, W0, H0, 0, 0, W0, H0); c.restore();
+  // The colour goes on last, so thin washes keep their true hue; then a little of the paper's grain.
+  const b = f.box; c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+  const u = Math.pow(2, Math.ceil(Math.log2(2 / k))); c.globalAlpha = 0.45; c.globalCompositeOperation = 'destination-out'; c.scale(u, u); c.fillStyle = c.createPattern(tooth(), 'repeat'); c.fillRect(b[0] / u, b[1] / u, (b[2] - b[0]) / u, (b[3] - b[1]) / u); c.restore();
+}
+function inkFlat(c, s, f, col, k, o) {
+  if (s.tip === 'wash') { inkWash(c, s, f, col, k, o); return; }
+  c.strokeStyle = col; c.lineWidth = s.w; c.lineCap = 'butt'; c.lineJoin = s.crisp ? 'miter' : 'round'; c.miterLimit = 6;
+  flatPaths(f, s.w).forEach(([a, path], i) => {
+    if (i) { c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.stroke(path); }
+    c.globalAlpha = a; c.globalCompositeOperation = 'lighter'; c.stroke(path);
+  });
+  // The grain belongs to the paper, so it stays put as the view moves; its size keeps to a screen pixel or two at any zoom.
+  const u = Math.pow(2, Math.ceil(Math.log2(1 / k))); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out';
+  const b = f.box; c.save(); c.scale(u, u); c.fillStyle = c.createPattern(tooth(), 'repeat'); c.fillRect(b[0] / u, b[1] / u, (b[2] - b[0]) / u, (b[3] - b[1]) / u); c.restore();
+}
+// In plan, finished strokes keep their picture, up to a set amount of memory. Ones not drawn for a while make room for
+// new ones; when all are in use, the rest are simply drawn each time. During a pinch the pictures are stretched, then
+// drawn afresh once the zoom rests.
+const flatKept = new Map(), FLAT_MAX = 24e6; let flatPx = 0, flatScratch = null, flatView = false, flatRest = false, flatTimer = 0;
+function dropFlat(f) { if (!f.pic) return; flatPx -= f.pic.width * f.pic.height; f.pic.width = f.pic.height = 0; f.pic = null; flatKept.delete(f); }
+function drawFlat(ctx, s, g, col) {
+  const f = g.flat, m = ctx.getTransform(), k = D(m.a, m.b), b = f.box = g.bbox, cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const xs = [], ys = []; for (const x of [b[0], b[2]]) for (const y of [b[1], b[3]]) { xs.push(m.a * x + m.c * y + m.e); ys.push(m.b * x + m.d * y + m.f); }
+  const x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1, w = Math.ceil(Math.max(...xs)) + 2 - x0, h = Math.ceil(Math.max(...ys)) + 2 - y0;
+  if (x0 >= cw || y0 >= ch || x0 + w <= 0 || y0 + h <= 0) return;
+  const put = (pic, pw, ph, x, y, z = 1) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(pic, 0, 0, pw, ph, x, y, pw * z, ph * z); ctx.restore(); };
+  if (flatView && !m.b && !m.c && m.a === m.d) {
+    const now = performance.now(), size = (w + 1) * (h + 1), key = k.toFixed(5) + col, z = f.pic ? k / f.k : 0;
+    if (f.pic && f.key !== key && f.col === col && !flatRest && z > 0.3 && z < 4) {
+      flatKept.set(f, now); clearTimeout(flatTimer); flatTimer = setTimeout(() => { flatRest = true; need(); }, 140);
+      put(f.pic, f.pic.width, f.pic.height, m.e - f.ox * z, m.f - f.oy * z, z); return;
+    }
+    if (f.key !== key) dropFlat(f);
+    if (!f.pic && size <= FLAT_MAX / 6) {
+      for (const [o, at] of flatKept) { if (flatPx + size <= FLAT_MAX || now - at < 1500) break; dropFlat(o); }
+      if (flatPx + size <= FLAT_MAX) {
+        f.pic = document.createElement('canvas'); f.pic.width = w + 1; f.pic.height = h + 1; flatPx += size; f.key = key; f.col = col; f.k = k; f.ox = 1 - Math.floor(b[0] * k); f.oy = 1 - Math.floor(b[1] * k);
+        const c = f.pic.getContext('2d'); c.setTransform(k, 0, 0, k, f.ox, f.oy); inkFlat(c, s, f, col, k);
+      }
+    }
+    if (f.pic) { flatKept.delete(f); flatKept.set(f, now); put(f.pic, f.pic.width, f.pic.height, Math.round(m.e) - f.ox, Math.round(m.f) - f.oy); return; }
+  }
+  const rx = Math.max(0, x0), ry = Math.max(0, y0), rw = Math.min(cw, x0 + w) - rx, rh = Math.min(ch, y0 + h) - ry;
+  if (!flatScratch) flatScratch = document.createElement('canvas');
+  const q = flatScratch; if (q.width < rw || q.height < rh) { q.width = Math.max(q.width, rw); q.height = Math.max(q.height, rh); }
+  const c = q.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, rw, rh);
+  c.save(); c.beginPath(); c.rect(0, 0, rw, rh); c.clip(); c.setTransform(m.a, m.b, m.c, m.d, m.e - rx, m.f - ry); inkFlat(c, s, f, col, k, live && live.kind === 'ink' && live.stroke.id === s.id ? { m, cw, ch, x: rx, y: ry } : null); c.restore();
+  put(q, rw, rh, rx, ry);
+}
 function makeStroke(t, pts, extra) {
   const p = pen(t);
   const w = p.s * 2.835;
   const lineTools = t === 'marker' || t === 'tone';
   const s = Object.assign({ id: uid(), t, c: p.c, w, o: p.o, pr: !lineTools && p.pr, k: lineTools ? 'line' : (p.pr || t === 'pencil' ? 'fill' : 'line'), crisp: false, p: pts }, extra || {});
   if (s.crisp) { s.k = 'line'; s.pr = false; }
+  if (t === 'marker') s.tip = 'flat';
+  if (t === 'tone') { s.tip = 'wash'; s.seed = Math.floor(Math.random() * 1e6); }
   if (t === 'arrow') Object.assign(s, { k: 'line', pr: false, dash: !!p.dash, two: !!p.two });
   return s;
 }
@@ -595,7 +765,8 @@ function drawStroke(ctx, s, alpha) {
   ctx.globalAlpha = s.o * alpha;
   const col = inkOf(s.c);
   ctx.globalCompositeOperation = s.t === 'marker' ? (dark ? 'screen' : 'multiply') : 'source-over';
-  if (s.k === 'fill') { ctx.fillStyle = s.t === 'pencil' ? grain(ctx, col) : col; ctx.fill(g.path); }
+  if (s.tip) drawFlat(ctx, s, g, col);
+  else if (s.k === 'fill') { ctx.fillStyle = s.t === 'pencil' ? grain(ctx, col) : col; ctx.fill(g.path); }
   else {
     ctx.strokeStyle = s.t === 'pencil' ? grain(ctx, col) : col; ctx.lineWidth = s.w;
     ctx.lineCap = s.crisp ? 'round' : 'round'; ctx.lineJoin = s.crisp ? 'miter' : 'round'; ctx.miterLimit = 6;
@@ -625,7 +796,7 @@ function frame() {
   // At once for an edit to a selection; after a short pause while drawing, so the Pencil never waits for them.
   if (T && sel && sel.blocks && sel.blocks.size) render3D();
   if (T && needMain && P) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
-  if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
+  if (needMain) { needMain = false; flatView = true; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); flatView = flatRest = false; }
   if (needLive) { needLive = false; drawLive(); }
 }
 // Draw with a layer's opacity: on a canvas of its own first, so lines that cross on it don't show darker where they do.
@@ -848,7 +1019,18 @@ function unrot(v, r) { const c = Math.cos(-r), s = Math.sin(-r); return [v[0] * 
 const RULER_H = 76;
 function rulerEdges() { const g = G.ruler, L = 2600; return [[rot([-L / 2, -RULER_H / 2], g), rot([L / 2, -RULER_H / 2], g)], [rot([-L / 2, RULER_H / 2], g), rot([L / 2, RULER_H / 2], g)]]; }
 function rulerPoly() { const g = G.ruler, L = 2600, h = RULER_H / 2; return [[-L / 2, -h], [L / 2, -h], [L / 2, h], [-L / 2, h]].map(p => rot(p, g)); }
-const protR = () => 190 * G.protractor.s;
+// Its radius on screen. One that was typed (m, in metres) is kept at that size on the drawing at any zoom, until it is resized by hand.
+const protR = () => { const g = G.protractor; if (g.m) g.s = g.m * PXM * V.z / 190; return 190 * g.s; };
+const PROT_R = [0.1, 100];   // metres that can be typed
+const protMetres = () => { const v = G.protractor.m || protR() / (PXM * V.z); return String(Math.round(v * 1000) / 1000); };
+function setProtR(txt) {
+  const v = parseFloat(txt); if (!isFinite(v)) { renderGuideBar(); return; }
+  const g = G.protractor, m = clamp(v, ...PROT_R); if (m !== v) toast(`This goes from ${PROT_R[0]} to ${PROT_R[1]} m`);
+  g.m = m; const R = protR(), far = Math.max(...[[0, 0], [W, 0], [0, Hh], [W, Hh]].map(q => D(q[0] - g.x, q[1] - g.y)));
+  // Too big or too small to see here: the view zooms about its centre until the whole of it shows.
+  if (R * Math.min(1, g.k) > far || R * Math.max(1, g.k) < 36) { zoomAt(g.x, g.y, Math.min(W, Hh) * 0.36 / (R * Math.max(1, g.k))); viewChanged(); toast('Zoomed to show the whole circle'); }
+  renderGuides(); renderGuideBar();
+}
 // The protractor can be squashed into an ellipse (k = minor ÷ major). Angles are measured on the circle it is drawn from.
 function protPoint(deg, r) { const g = G.protractor, a = deg * Math.PI / 180; return rot([r * Math.cos(a), -r * g.k * Math.sin(a)], g); }
 function protLocal(p) { const g = G.protractor, l = unrot([p[0] - g.x, p[1] - g.y], g.r); return [l[0], l[1] / g.k]; }
@@ -889,7 +1071,7 @@ function edgeLock(p) {
   }
   if (guide === 'protractor') {
     const r = protR(), d = protNorm(p);
-    if (Math.abs(d - r) * Math.min(1, G.protractor.k * 1.4) < 26 && Math.abs(d - r) < 60) best = { type: 'rim', r: r + 2 };
+    if (Math.abs(d - r) * Math.min(1, G.protractor.k * 1.4) < 26 && Math.abs(d - r) < 60) best = { type: 'rim', r };
   }
   return best;
 }
@@ -912,7 +1094,7 @@ function placeGuides() {
   G.setsquare.x = W * 0.55; G.setsquare.y = Hh * 0.55;
 }
 function renderGuides() {
-  const svg = $('#guides');
+  const svg = $('#guides'), rf = $('#protN'); if (rf && NP.inp !== rf) rf.value = protMetres();
   if (!guide) { svg.innerHTML = ''; return; }
   const mat = dark ? 'rgba(150,150,156,' : 'rgba(112,112,118,', tick = dark ? '#D8D6D0' : '#3A3A3D';
   let out = '';
@@ -934,11 +1116,11 @@ function renderGuides() {
   }
   if (guide === 'protractor') {
     const g = G.protractor, r = protR(), band = 26 * clamp(g.s, 0.6, 1.2), deg = (g.r * 180 / Math.PI).toFixed(2), tf = `transform="rotate(${deg} ${g.x} ${g.y})"`;
-    out += `<ellipse cx="${g.x}" cy="${g.y}" rx="${r}" ry="${r * g.k}" ${tf} fill="${mat}0.20)"/><ellipse cx="${g.x}" cy="${g.y}" rx="${r - band / 2}" ry="${Math.max(1, r * g.k - band / 2)}" ${tf} fill="none" stroke="${mat}0.16)" stroke-width="${band}"/>`;
+    out += `<ellipse cx="${g.x}" cy="${g.y}" rx="${r}" ry="${r * g.k}" ${tf} fill="${mat}0.20)"/><ellipse cx="${g.x}" cy="${g.y}" rx="${Math.max(1, r - band / 2)}" ry="${Math.max(1, r * g.k - band / 2)}" ${tf} fill="none" stroke="${mat}0.16)" stroke-width="${band}"/>`;
     let tk = '', lab = '';
-    for (let d = 0; d < 360; d++) { const len = d % 10 === 0 ? 15 : d % 5 === 0 ? 9 : 5; tk += `M${pt(protPoint(d, r))}L${pt(protPoint(d, r - len))}`; }
+    if (r > 36) for (let d = 0; d < 360; d++) { const len = d % 10 === 0 ? 15 : d % 5 === 0 ? 9 : 5; tk += `M${pt(protPoint(d, r))}L${pt(protPoint(d, r - len))}`; }
     const m = Math.min(g.k, 1 / g.k) * Math.min(1, g.s), every = m < 0.45 ? 30 : m < 0.75 ? 20 : 10;
-    for (let d = 0; d < 360; d += 10) { if (d % every && d % 90) continue; const p = protPoint(d, r - band - 14); lab += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${d % 90 ? 10 : 12}" font-weight="${d % 90 ? 400 : 600}" fill="${tick}">${d}</text>`; }
+    if (r > 80) for (let d = 0; d < 360; d += 10) { if (d % 90 && (d % every || (every === 20 && Math.abs(d % 90 - 45) > 30))) continue; const p = protPoint(d, r - band - 14); lab += `<text x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" text-anchor="middle" dominant-baseline="middle" font-size="${d % 90 ? 10 : 12}" font-weight="${d % 90 ? 400 : 600}" fill="${tick}">${d}</text>`; }
     out += `<path d="${tk}" stroke="${tick}" stroke-width="0.8"/>${lab}<circle cx="${g.x}" cy="${g.y}" r="20" fill="${mat}0.3)"/><circle cx="${g.x}" cy="${g.y}" r="11" fill="#fff"/><path d="M${g.x - 26} ${g.y}h52M${g.x} ${g.y - 26}v52" stroke="${tick}"/>`;
     // Shape handle: drag it towards the centre to squash the protractor into an ellipse.
     for (const [h] of protHandles()) out += `<circle cx="${h[0].toFixed(1)}" cy="${h[1].toFixed(1)}" r="11" fill="#fff" stroke="${dark ? '#ECEAE5' : '#1D1D1F'}" stroke-width="2"/><circle cx="${h[0].toFixed(1)}" cy="${h[1].toFixed(1)}" r="3" fill="#1D1D1F"/>`;
@@ -1044,7 +1226,7 @@ function moveGesture() {
   const dx = cur.mx - gest.base.mx, dy = cur.my - gest.base.my;
   if (gest.target === 'shape') {
     const g = G.protractor, t = [...touches.values()][0], l = unrot([t.x - g.x, t.y - g.y], g.r), rx = protR(), ry = rx * g.k;
-    if (gest.axis === 'x') { const nrx = clamp(Math.abs(l[0]) - 22, 50, 1200); g.s = nrx / 190; g.k = clamp(ry / nrx, 0.1, 10); }
+    if (gest.axis === 'x') { const nrx = clamp(Math.abs(l[0]) - 22, 50, 1200); g.m = 0; g.s = nrx / 190; g.k = clamp(ry / nrx, 0.1, 10); }
     else { let k = clamp((Math.abs(l[1]) - 22) / rx, 0.1, 10); for (const [v] of K_SNAPS) if (Math.abs(k - v) < 0.025) k = v; g.k = k; }
     renderGuides(); renderGuideBar(); return;
   }
@@ -1060,7 +1242,8 @@ function moveGesture() {
     if (cur.n > 1 && gest.base.d > 0) {
       let r = g0.r + (cur.ang - gest.base.ang); const st = Math.PI / 12, near = Math.round(r / st) * st;
       if (Math.abs(r - near) < 2.5 * Math.PI / 180) r = near; g.r = r;
-      if (guide !== 'ruler') g.s = clamp(g0.s * cur.d / gest.base.d, 0.4, 3);
+      // A typed radius holds while two fingers turn the protractor; a clear pinch resizes it.
+      const q = cur.d / gest.base.d; if (guide !== 'ruler' && !(g.m && Math.abs(q - 1) < 0.15)) { g.m = 0; g.s = clamp(g0.s * q, 0.4, 3); }
     }
     renderGuides(); return;
   }
@@ -1119,7 +1302,7 @@ function tapCanvas() {
 let viewTimer = 0;
 function viewChanged() {
   need(); if (T && !v3d) { camFromPlan(); render3D(); }
-  if (guide === 'ruler') renderGuides();
+  if (guide === 'ruler' || guide === 'protractor') renderGuides();
   clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z }; dirty(true); } }, 600);
 }
 
@@ -1130,6 +1313,8 @@ function predicted(e) {
   return e.getPredictedEvents().slice(-2).map(p => { const w = toWorld(p.clientX, p.clientY); return [w[0], w[1], pressOf(p)]; });
 }
 function pressOf(e) { return e.pointerType === 'pen' ? clamp(e.pressure || 0.5, 0.05, 1) : 0.5; }
+// The marker takes a touch as light as it is, and its strength changes over about the width of the tip, not in jumps.
+const tipPress = e => clamp(e.pressure || 0, 0.02, 1);
 // Drawing on a layer that is off switches it back on, so nothing is drawn unseen.
 function wakeLayer() { const s = activeSheet(); if (s.visible) return; s.visible = true; dirty(); need(); renderSheets(); renderAreas(); if (T) build3D(); toast(s.name + ' was off, so it is back on'); }
 function startPen(e, touchDraw) {
@@ -1157,6 +1342,7 @@ function startPen(e, touchDraw) {
   penDown.lock = guide ? edgeLock(sp) : null;
   const q = penDown.lock ? project(sp, penDown.lock) : sp, wq = toWorld(...q);
   live = { kind: 'ink', stroke: makeStroke(tool, [[wq[0], wq[1], pressOf(e)]]), pred: [] };
+  if (live.stroke.tip && e.pointerType === 'pen' && pen().pr) { live.stroke.pr = true; live.stroke.p[0][2] = tipPress(e); }   // a finger or a mouse has no pressure: full strength
   armHold();
   need('live');
 }
@@ -1187,8 +1373,8 @@ function applyFit(r, world) {
   const pts = (world ? r.pts : r.pts.map(q => toWorld(q[0], q[1])));
   if (fitSpan(pts) * V.z < 6) return;
   const press = s.p.reduce((a, q) => a + q[2], 0) / s.p.length;
-  const dense = densify(pts, 4).map(q => [q[0], q[1], press]);
-  const ns = Object.assign({}, s, { p: dense, crisp: r.crisp, fit: true, k: 'line', pr: false, w: s.pr ? widthAt(s, press) : s.w });
+  const felt = s.tip && s.pr, line = densify(pts, 4), dense = felt ? pressAlong(s.p, line) : line.map(q => [q[0], q[1], press]);
+  const ns = Object.assign({}, s, { p: dense, crisp: r.crisp, fit: true, k: 'line', pr: !!felt, w: s.pr ? widthAt(s, press) : s.w });
   live.stroke = ns; live.pred = [];
   penDown && (penDown.snapped = true);
   toast(r.label); need('live');
@@ -1208,6 +1394,7 @@ function movePen(e) {
   if (penDown.snapped) return;
   // Smoothing: the ink follows a steadied copy of the Pencil's path; more smoothing, steadier line.
   const sm = penDown.lock ? 0 : (pen(penDown.t).sm || 0), k = Math.max(0.06, 1 - 0.94 * Math.pow(sm, 0.6));
+  const felt = live.stroke.tip && live.stroke.pr;
   for (const c of list) {
     let sp = [c.clientX, c.clientY];
     penDown.screen.push(sp);
@@ -1215,10 +1402,11 @@ function movePen(e) {
     let w = toWorld(...sp); const arr = live.stroke.p, l = arr[arr.length - 1];
     penDown.raw = w;
     if (sm > 0) { const f = penDown.sm || [l[0], l[1]]; w = [f[0] + (w[0] - f[0]) * k, f[1] + (w[1] - f[1]) * k]; penDown.sm = w; }
-    if (D(w[0] - l[0], w[1] - l[1]) * V.z < 0.6) { l[2] = Math.max(l[2], pressOf(c)); continue; }
-    arr.push([w[0], w[1], pressOf(c)]);
+    if (D(w[0] - l[0], w[1] - l[1]) * V.z < 0.6) { l[2] = Math.max(l[2], felt ? tipPress(c) : pressOf(c)); continue; }
+    arr.push([w[0], w[1], felt ? l[2] + (tipPress(c) - l[2]) * (1 - Math.exp(-D(w[0] - l[0], w[1] - l[1]) / live.stroke.w)) : pressOf(c)]);
   }
   live.pred = penDown.lock || sm > 0 ? [] : predicted(e);
+  if (felt) { const a = live.stroke.p; live.pred.forEach(q => { q[2] = a[a.length - 1][2]; }); }
   const sp = [e.clientX, e.clientY];
   if (D(sp[0] - penDown.last[0], sp[1] - penDown.last[1]) > 4) { penDown.last = sp; armHold(); }
   need('live');
@@ -1668,7 +1856,9 @@ function load(p) {
   P = p;
   // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
   (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
-  P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
+  P.pens = P.pens || {}; if (P.pens.marker && !P.pens.marker.flat) Object.assign(P.pens.marker, { pr: true, flat: true });   // saved before the marker felt pressure
+  if (P.pens.tone && !P.pens.tone.wash) Object.assign(P.pens.tone, { pr: true, wash: true, o: P.pens.tone.o === 0.35 ? 0.5 : P.pens.tone.o });   // and before Tone became watercolour
+  P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
   if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
@@ -1893,14 +2083,31 @@ function typedIn(txt, a, b, unit) {
   const v = parseFloat(txt); if (!isFinite(v)) return null; const r = Math.round(clamp(v, a, b) * 100) / 100;
   if (v < a || v > b) toast(`This goes from ${fmtSize(a)} to ${fmtSize(b)}${unit}`); return r;
 }
-// Type a preset's own number: it is kept in that place and used straight away.
-function presetPad(bt) {
-  let inp = $('#psIn'); if (inp) inp.remove(); inp = document.createElement('input'); inp.type = 'number'; inp.id = 'psIn'; inp.className = 'xfIn'; document.body.appendChild(inp);
-  const i = +bt.dataset.i, k = tool, box = bt.getBoundingClientRect(); inp.value = fmtSize(pen().presets[i]); inp.step = '0.01'; inp.dataset.beside = 'rp'; inp.dataset.title = `Preset ${i + 1}`;
-  inp.setAttribute('aria-label', `Preset ${i + 1}, in millimetres`); Object.assign(inp.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
-  inp.addEventListener('change', () => { const r = typedIn(inp.value, ...PENS[k].range, ' mm'); if (r === null) return; const pr = pen(k).presets.slice(); pr[i] = r; setPen(k, { presets: pr, s: r }); });
-  npPrep(inp); npOpen(inp); bt.classList.add('edit');
+// The preset a pen is on: the one picked last, else one of that size, else -1.
+const presetOn = p => isSize(p.presets[p.slot], p.s) ? p.slot : p.presets.findIndex(v => isSize(v, p.s));
+// A new size for a pen goes into the preset it is on, so the slider and the size at the top change that number too. A size
+// that is in no preset (from an older version) goes into the nearest one.
+function sizeInto(r) {
+  const p = pen(), far = v => Math.abs(Math.log(v / p.s)); let slot = presetOn(p); if (slot < 0) slot = p.presets.reduce((m, v, i) => far(v) < far(p.presets[m]) ? i : m, 0);
+  return { s: r, slot, presets: p.presets.map((v, i) => i === slot ? r : v) };
 }
+// The row of presets: number boxes like the size above them. A tap uses that size and opens the pad to type over it;
+// a typed number is kept in that place and used straight away.
+const isSize = (a, b) => Math.abs(a - b) < 1e-6;
+const presetRow = (list, on) => `<div class="preset">${list.map((v, i) => `<input class="${i === on ? 'on' : ''}" type="number" inputmode="decimal" step="0.01" value="${fmtSize(v)}" aria-label="Preset ${i + 1} in millimetres" data-title="Preset ${i + 1}" data-beside="rp">`).join('')}</div>`;
+function bindPresets(list, [a, b], use, keep) {
+  const all = [...$('#rp').querySelectorAll('.preset input')];
+  all.forEach((inp, i) => {
+    // The panel is brought up to date in place: drawing it again would take away the box the pad is typing into.
+    inp.addEventListener('pointerdown', () => {
+      const v = list[i]; use(v, i); all.forEach((x, k) => x.classList.toggle('on', k === i));
+      $('#szN').value = fmtSize(v); $('#sz').value = Math.round(Math.log(clamp(v, a, b) / a) / Math.log(b / a) * 1000);
+      const line = $('#szLine'); if (line) line.setAttribute('stroke-width', clamp(v * 2.835, 0.6, 30));
+    });
+    inp.addEventListener('change', () => { const r = typedIn(inp.value, a, b, ' mm'); if (r !== null) keep(list.map((x, k) => k === i ? r : x), r, i); renderPanel(); });
+  });
+}
+const SEL_SIZES = { line: [0.18, 0.35, 0.7, 1.4, 3], text: [2.5, 3.5, 5, 7, 10] };
 function renderPanel() {
   const rp = $('#rp');
   rp.classList.toggle('open', !!panel);
@@ -1940,36 +2147,34 @@ function renderPanel() {
   }
   if (panel === 'size' && editing) {
     rp.style.width = '300px';
-    const [a, b] = def.range;
+    const [a, b] = def.range, kind = selStrokes().every(lettered) ? 'text' : 'line', sizes = store.get('selSizes', {})[kind] || SEL_SIZES[kind];
     rp.innerHTML = `<div class="row"><span class="lbl">${selStrokes().every(lettered) ? 'Text size' : 'Line size'}</span>${valField('szN', fmtSize(p.s), 'Size of the selection in millimetres', 'mm', 0.01)}</div>
-    <div class="preset">${(selStrokes().every(lettered) ? [2.5, 3.5, 5, 7, 10] : [0.18, 0.35, 0.7, 1.4, 3]).map(v => `<button data-act="selSize" data-v="${v}" class="${Math.abs(v - p.s) < 1e-6 ? 'on' : ''}">${fmtSize(v)}</button>`).join('')}</div>
+    ${presetRow(sizes, sizes.findIndex(v => isSize(v, p.s)))}
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(clamp(p.s, a, b) / a) / Math.log(b / a) * 1000)}" aria-label="Line size of the selection">
     <div class="sub">${selStrokes().every(lettered) ? 'Sets the lettering of every selected text and dimension.' : 'Sets every selected line to this size. Pressure strokes keep their light and heavy parts; text keeps its own size.'}</div>`;
     $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000), r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; selSize(r); $('#szN').value = fmtSize(r); });
     $('#sz').addEventListener('change', () => { selCommit(); renderPanel(); });
     $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r !== null && selEditing()) { selSize(r); selCommit(); } renderPanel(); });
+    const put = v => { if (selEditing()) { selSize(v); selCommit(); } };
+    bindPresets(sizes, def.range, put, (l, v) => { store.set('selSizes', Object.assign({}, store.get('selSizes', {}), { [kind]: l })); put(v); });
   } else if (panel === 'size') {
     rp.style.width = '300px';
     const [a, b] = def.range;
-    const prev = def.sizeLabel ? '' : `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="round"/></svg>`;
+    const prev = def.sizeLabel ? '' : `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path id="szLine" d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="${tool === 'marker' ? 'butt' : 'round'}"/></svg>`;
     rp.innerHTML = `<div class="row"><span class="lbl">${def.sizeLabel || 'Line size'}</span>${valField('szN', fmtSize(p.s), (def.sizeLabel || 'Line size') + ' in millimetres', 'mm', 0.01)}</div>${prev}
-    <div class="preset">${p.presets.map((v, i) => `<button data-act="preset" data-i="${i}" class="${Math.abs(v - p.s) < 1e-6 ? 'on' : ''}">${fmtSize(v)}</button>`).join('')}</div>
-    <div class="sub">Tap a preset to use it. Tap it again, or press and hold, to type your own number.</div>
+    ${presetRow(p.presets, presetOn(p))}
+    <div class="sub">Tap a size to use it. Type a new number, or move the slider, to change it.</div>
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(p.s / a) / Math.log(b / a) * 1000)}" aria-label="Line size">
     ${def.prLabel ? `<div class="row"><span style="font-size:14px">${def.prLabel}</span><button class="tog${p.pr ? ' on' : ''}" data-act="pr" aria-label="${def.prLabel}" aria-pressed="${p.pr}"></button></div>` : ''}
     ${p.sm !== undefined ? `<div class="hair"></div><div style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Smoothing</span>${valField('smN', Math.round(p.sm * 100), 'Smoothing in percent', '%', 1)}</span><input type="range" id="smIn" min="0" max="100" step="5" value="${Math.round(p.sm * 100)}" aria-label="Smoothing"><span class="sub">Steadies the line as you draw. Higher is smoother, with the ink trailing a little behind the tip.</span></div>` : ''}`;
-    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000); const r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; P.pens[tool] = Object.assign(pen(), { s: r }); dirty(true); renderRail(); $('#szN').value = fmtSize(r); });
+    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000); const r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; const to = sizeInto(r); P.pens[tool] = Object.assign(pen(), to); dirty(true); renderRail(); $('#szN').value = fmtSize(r);
+      rp.querySelectorAll('.preset input').forEach((x, i) => { x.classList.toggle('on', i === to.slot); if (i === to.slot) x.value = fmtSize(r); }); const line = $('#szLine'); if (line) line.setAttribute('stroke-width', clamp(r * 2.835, 0.6, 30)); });
     $('#sz').addEventListener('change', () => renderPanel());
-    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r === null) renderPanel(); else setPen(tool, { s: r }); });
+    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r === null) renderPanel(); else setPen(tool, sizeInto(r)); });
     const smIn = $('#smIn'); if (smIn) smIn.addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { sm: e.target.value / 100 }); $('#smN').value = e.target.value; dirty(true); });
     if (smIn) $('#smN').addEventListener('change', e => { const r = typedIn(e.target.value, 0, 100, '%'); if (r === null) renderPanel(); else setPen(tool, { sm: Math.round(r) / 100 }); });
-    rp.querySelectorAll('[data-act=preset]').forEach(bt => {
-      let t = 0;
-      bt.addEventListener('pointerdown', () => { t = setTimeout(() => { t = -1; presetPad(bt); }, 550); });
-      const stop = () => { if (t > 0) clearTimeout(t); };
-      for (const k of ['pointerup', 'pointerleave', 'pointercancel']) bt.addEventListener(k, stop);
-      bt.addEventListener('click', e => { if (t === -1) { e.stopPropagation(); t = 0; return; } if (bt.classList.contains('on')) presetPad(bt); else setPen(tool, { s: pen().presets[+bt.dataset.i] }); }, true);
-    });
+    const keep = v => { P.pens[tool] = Object.assign(pen(), v); dirty(); renderRail(); };
+    bindPresets(p.presets, def.range, (v, slot) => keep({ s: v, slot }), (l, v, slot) => keep({ presets: l, s: v, slot }));
   }
   if (panel === 'opacity') {
     rp.style.width = '280px';
@@ -2004,10 +2209,11 @@ function renderGuideBar() {
   const gb = $('#gbar'); if (!guide) { gb.innerHTML = ''; return; }
   const g = G.setsquare;
   gb.innerHTML = `<div class="seg">${[['ruler', 'Ruler'], ['protractor', 'Protractor'], ['setsquare', 'Set square']].map(([k, t]) => `<button data-act="guide" data-v="${k}" class="${guide === k ? 'on' : ''}" aria-label="${t}" data-tip>${GUIDE_IC[k]}</button>`).join('')}</div>
-  ${guide === 'protractor' ? K_SNAPS.map(([k, t]) => `<button class="chip${Math.abs(G.protractor.k - k) < 0.004 ? ' on' : ''}" data-act="protK" data-v="${k}">${t}</button>`).join('') : ''}
+  ${guide === 'protractor' ? `<label class="sub" for="protN">Radius</label><span class="val"><input class="num" id="protN" type="number" inputmode="decimal" step="0.001" value="${protMetres()}" aria-label="Protractor radius in metres" data-title="Radius"><span class="sub">m</span></span>` + K_SNAPS.map(([k, t]) => `<button class="chip${Math.abs(G.protractor.k - k) < 0.004 ? ' on' : ''}" data-act="protK" data-v="${k}">${t}</button>`).join('') : ''}
   ${guide === 'setsquare' ? `<input class="num" id="ssA" type="number" inputmode="numeric" min="10" max="80" value="${g.a}" aria-label="Set square angle in degrees"><span class="sub">°</span>${[15, 30, 45, 60].map(a => `<button class="chip" data-act="ssA" data-v="${a}">${a}°</button>`).join('')}${toolBtn(SEL_IC.flip, 'Flip', 'data-act="ssFlip"')}` : ''}
   ${toolBtn(TOOL_IC.reset, 'Reset', 'data-act="gReset"')}
   ${doneBtn('Done', 'data-act="guideOff"')}`;
+  const rad = $('#protN'); if (rad) rad.addEventListener('change', e => setProtR(e.target.value));
   const inp = $('#ssA'); if (inp) inp.addEventListener('change', e => { const v = clamp(Math.round(+e.target.value || 30), 10, 80); G.setsquare.a = v; renderGuides(); renderGuideBar(); });
 }
 
@@ -2145,7 +2351,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.29 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.33 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2276,11 +2482,10 @@ document.addEventListener('click', async e => {
     case 'pr': setPen(tool, { pr: !pen().pr }); break;
     case 'eraseMode': setPen('eraser', { pr: v === 'part' }); toast(v === 'part' ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break;
     case 'kind': toggleKind(v); break;
-    case 'selSize': if (selEditing()) { const r = +v; selSize(r); selCommit(); renderPanel(); } break;
     case 'kindAll': cutKinds = ALL_KINDS.slice(); reselect(); break;
     case 'guide': setGuide(guide === v && b.closest('#rp') ? null : v); break;
     case 'guideOff': setGuide(null); break;
-    case 'gReset': placeGuides(); G[guide].r = 0; G[guide].s = 1; if (guide === 'protractor') G.protractor.k = 1; renderGuides(); renderGuideBar(); break;
+    case 'gReset': placeGuides(); G[guide].r = 0; G[guide].s = 1; if (guide === 'protractor') Object.assign(G.protractor, { k: 1, m: 0 }); renderGuides(); renderGuideBar(); break;
     case 'protK': G.protractor.k = +v; renderGuides(); renderGuideBar(); break;
     case 'ssA': G.setsquare.a = +v; renderGuides(); renderGuideBar(); break;
     case 'ssFlip': G.setsquare.flip = !G.setsquare.flip; renderGuides(); break;
@@ -4813,7 +5018,7 @@ function npOpen(inp) {
   const side = inp.dataset.beside && $('#' + inp.dataset.beside).getBoundingClientRect();   // beside its panel where there is room, so the panel stays in view
   if (side && side.right + 10 + w < innerWidth - 8) { NP.el.style.left = side.right + 10 + 'px'; NP.el.style.top = clamp(r.top - 10, 8, Math.max(8, innerHeight - h - 8)) + 'px'; }
 }
-function npClose() { if (NP.inp) { NP.inp.classList.remove('npOn'); document.querySelectorAll('.preset .edit').forEach(b => b.classList.remove('edit')); } NP.inp = null; if (NP.el) NP.el.classList.remove('open'); if (dimOn !== null) { dimOn = null; placeDims(); } }
+function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); if (dimOn !== null) { dimOn = null; placeDims(); } }
 function npApply() {
   const inp = NP.inp; if (!inp) return; let v;
   try { v = npEval(NP.expr); } catch (e) { NP.el.classList.remove('shake'); void NP.el.offsetWidth; NP.el.classList.add('shake'); return; }
@@ -5629,7 +5834,7 @@ function strokeAlong(s, g) {
   const circle = s.g.type === 'circle' || s.g.type === 'arc'; let ng = g;
   if (circle) { const k = arcOf(s.g.type === 'arc' ? s.g : { pts: [[s.g.c[0] + s.g.r, s.g.c[1]], [s.g.c[0], s.g.c[1] + s.g.r]], m: [s.g.c[0] + s.g.r * Math.SQRT1_2, s.g.c[1] + s.g.r * Math.SQRT1_2] }), ss = sidesOf(g), sw = ss.reduce((t, x) => t + x.k.sweep, 0), a = ss[0].k.a0 + sw / 2; ng = { type: 'arc', pts: [g.pts[0], g.pts[g.pts.length - 1]], m: [k.c[0] + Math.cos(a) * k.r, k.c[1] + Math.sin(a) * k.r] }; }
   else if (g.b.every(v => !v)) ng = g.pts.length === 2 ? { type: 'line', pts: g.pts } : { type: 'poly', pts: g.pts, closed: false };
-  return Object.assign(preciseStroke(ng), { t: s.t, c: s.c, w: s.w, o: s.o, z: s.z });
+  return Object.assign(preciseStroke(ng), { t: s.t, tip: s.tip, c: s.c, w: s.w, o: s.o, z: s.z });
 }
 // What a tap at w would do: the stroke, what replaces it, and the piece to show. Null when there is no line there.
 function findTrim(w, px, z) {
@@ -5721,7 +5926,8 @@ function cleanStrokes(list) {
   return new Map(fits.map(({ s, g }) => {
     const w = s.pr ? widthAt(s, s.p.reduce((t, q) => t + q[2], 0) / s.p.length) : s.w;
     if (g && g.type === 'poly' && g.closed && g.pts.length === 4 && g.pts.every((q, i) => { const r = g.pts[(i + 1) % 4]; return Math.abs(q[0] - r[0]) < 1e-6 || Math.abs(q[1] - r[1]) < 1e-6; })) g = { type: 'rect', pts: [g.pts[0], g.pts[2]] };
-    return [s.id, g ? Object.assign(preciseStroke(g, s.id), { t: s.t, c: s.c, w, o: s.o, z: s.z }) : canSmooth(s) ? Object.assign({}, s, { p: smoothPts(s.p, 24) }) : s];
+    const o = s.tip && s.pr ? s.o * inkAt(s.p.reduce((t, q) => t + q[2], 0) / s.p.length) : s.o;   // a marker line keeps its average strength
+    return [s.id, g ? Object.assign(preciseStroke(g, s.id), { t: s.t, tip: s.tip, c: s.c, w, o, z: s.z }) : canSmooth(s) ? Object.assign({}, s, { p: smoothPts(s.p, 24) }) : s];
   }));
 }
 function cleanSel() {
@@ -5894,6 +6100,7 @@ function restroke(s, q) {
 function regeo(s, g) {
   if (s.g) return Object.assign({}, s, { g, p: geoPoints(g).map(q => [q[0], q[1], 0.55]) });
   if (g.type === 'line' && !s.crisp) { const [a, b] = dimGeo(s).pts, [c, d] = g.pts, u = vsub(b, a), w = vsub(d, c), l = vdot(u, u), k = vdot(u, w) / l, t = vcross(u, w) / l; return Object.assign({}, s, { p: s.p.map(q => { const v = vsub(q, a); return [c[0] + v[0] * k - v[1] * t, c[1] + v[1] * k + v[0] * t, q[2]]; }) }); }
+  if (s.tip) return Object.assign({}, s, { p: pressAlong(s.p, densify(geoPoints(g), 4)) });
   return Object.assign({}, s, { p: densify(geoPoints(g), 4).map(q => [q[0], q[1], s.p[0][2]]) });
 }
 // The strokes changed by a change to the path they make: new strokes by id, and where each corner went.
