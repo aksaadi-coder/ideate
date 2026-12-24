@@ -416,7 +416,7 @@ const D = Math.hypot;
 const PENS = {
   fineliner: { title: 'Fineliner', sub: 'Crisp ink', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: true, sm: 0.3, presets: [0.18, 0.35, 0.7] }, prLabel: 'Pressure changes width' },
   pencil: { title: 'Pencil', sub: 'Soft graphite', range: [0.2, 3], colour: true, def: { c: '#3A3A3D', s: 0.7, o: 0.9, pr: true, sm: 0.15, presets: [0.5, 0.7, 1.4] }, prLabel: 'Pressure changes width' },
-  marker: { title: 'Marker', sub: 'Felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: false, sm: 0.4, presets: [2, 3, 6] } },
+  marker: { title: 'Marker', sub: 'Flat felt tip', range: [1, 8], colour: true, def: { c: '#8C8A85', s: 3, o: 0.6, pr: true, flat: true, sm: 0.4, presets: [2, 3, 6] }, prLabel: 'Pressure changes strength' },
   tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
   shape: { title: 'Precise', sub: 'Exact lines and shapes', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: false, presets: [0.18, 0.35, 0.7] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
@@ -533,7 +533,7 @@ function grain(ctx, colour) {
 /* ---------- Stroke geometry ---------- */
 const geomCache = new WeakMap();
 function widthAt(s, p) {
-  if (!s.pr) return s.w;
+  if (!s.pr || s.tip) return s.w;
   return s.t === 'pencil' ? s.w * (0.45 + 0.8 * p) : s.w * (0.22 + 1.1 * p);
 }
 function geom(s) {
@@ -542,7 +542,8 @@ function geom(s) {
   const pts = s.p; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const q of pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
   const pad = s.w;
-  g = { bbox: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], path: s.k === 'fill' ? outline(s) : centre(pts, s.crisp) };
+  g = { bbox: [x0 - pad, y0 - pad, x1 + pad, y1 + pad], path: s.tip ? null : s.k === 'fill' ? outline(s) : centre(pts, s.crisp) };
+  if (s.tip) g.flat = flatLine(s);
   geomCache.set(s, g); return g;
 }
 function outline(s) {
@@ -576,12 +577,126 @@ function centre(pts, crisp) {
   P2.lineTo(pts[n - 1][0], pts[n - 1][1]);
   return P2;
 }
+/* The marker's flat tip: square-cut ends, a fine grain, and ink that is faint under a light Pencil and strong under a
+   firm one. Strokes made before it (no tip) keep their round ends. */
+const inkAt = p => clamp(0.14 + 1.05 * (p == null ? 0.5 : p), 0, 1);   // how strong the ink is at a pressure
+const INK_STEPS = 51;
+// The pressures along a stroke, given to the points of a new path for it.
+function pressAlong(from, pts) {
+  const run = p => { const a = [0]; for (let i = 1; i < p.length; i++) a.push(a[i - 1] + D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return a; };
+  const A = run(from), B = run(pts), la = A[A.length - 1], lb = B[B.length - 1] || 1; let j = 0;
+  return pts.map((q, i) => {
+    const d = B[i] / lb * la; while (j < A.length - 2 && A[j + 1] < d) j++;
+    const a = from[j], b = from[Math.min(j + 1, from.length - 1)], t = clamp((d - A[j]) / ((A[j + 1] - A[j]) || 1), 0, 1);
+    return [q[0], q[1], a[2] + (b[2] - a[2]) * t];
+  });
+}
+// The stroke's middle line as short straight runs with the ink's strength at each point.
+function flatLine(s) {
+  const p = s.p, n = p.length, at = q => s.pr ? inkAt(q[2]) : 1, L = [], add = (x, y, v) => { const l = L[L.length - 1]; if (!l || D(x - l[0], y - l[1]) > 1e-3) L.push([x, y, v]); else l[2] = Math.max(l[2], v); };
+  add(p[0][0], p[0][1], at(p[0]));
+  if (s.crisp || n < 3) for (let i = 1; i < n; i++) add(p[i][0], p[i][1], at(p[i]));
+  else {
+    let a = p[0], av = at(a);
+    for (let i = 1; i < n - 1; i++) {
+      const c = p[i], cv = at(c), b = [(c[0] + p[i + 1][0]) / 2, (c[1] + p[i + 1][1]) / 2], bv = (cv + at(p[i + 1])) / 2, k = D(b[0] - a[0], b[1] - a[1]) > 3 ? 4 : 2;
+      for (let j = 1; j <= k; j++) { const t = j / k, u = 1 - t, f = u * u, g = 2 * u * t, h = t * t; add(f * a[0] + g * c[0] + h * b[0], f * a[1] + g * c[1] + h * b[1], f * av + g * cv + h * bv); }
+      a = b; av = bv;
+    }
+    add(p[n - 1][0], p[n - 1][1], at(p[n - 1]));
+  }
+  let len = 0; for (let i = 1; i < L.length; i++) len += D(L[i][0] - L[i - 1][0], L[i][1] - L[i - 1][1]);
+  const dab = s.w * 0.5;
+  if (len < dab) {   // a dot, or barely moved: one square-ended dab of the tip
+    const a = L[0], b = L[L.length - 1], v = Math.max(...L.map(q => q[2])), l = D(b[0] - a[0], b[1] - a[1]), u = l > 0.3 ? [(b[0] - a[0]) / l, (b[1] - a[1]) / l] : [1, 0], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return { L: [[m[0] - u[0] * dab / 2, m[1] - u[1] * dab / 2, v], [m[0] + u[0] * dab / 2, m[1] + u[1] * dab / 2, v]], closed: false };
+  }
+  const closed = L.length > 3 && D(L[0][0] - L[L.length - 1][0], L[0][1] - L[L.length - 1][1]) < 0.05;
+  // The cut at each end is square to the way the stroke runs there, not to the last wobble of the hand.
+  const square = Q => { let i = 1; while (i < Q.length - 1 && D(Q[i][0] - Q[0][0], Q[i][1] - Q[0][1]) < s.w * 0.4) i++; const a = Q[0], b = Q[i]; for (let j = 1; j < i; j++) { const t = j / i; Q[j] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, Q[j][2]]; } return Q; };
+  return { L: s.crisp || closed ? L : square(square(L).reverse()).reverse(), closed };
+}
+// The stroke cut into runs of one strength, faintest first. Each run replaces what is under it, so a stroke that crosses
+// itself is no darker there, and reaches a little way under the stronger run beside it, so no joint shows.
+function flatPaths(f, w) {
+  if (f.paths) return f.paths;
+  const L = f.L, runs = [], N = INK_STEPS, put = (lv, a, b) => { const r = runs[runs.length - 1]; if (r && r.lv === lv) r.p.push(b); else runs.push({ lv, p: [a, b] }); };
+  for (let i = 1; i < L.length; i++) {
+    const a = L[i - 1], b = L[i], la = Math.round(a[2] * N), lb = Math.round(b[2] * N), up = lb > la ? 1 : -1; let from = a;
+    for (let lv = la; lv !== lb; lv += up) { const v = (lv + up / 2) / N, t = clamp((v - a[2]) / (b[2] - a[2]), 0, 1), c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; put(lv, from, c); from = c; }
+    put(lb, from, b);
+  }
+  const reach = (p, q, d) => { let l = p[p.length - 1]; for (const c of q) { const s = D(c[0] - l[0], c[1] - l[1]); if (s >= d) { p.push([l[0] + (c[0] - l[0]) * d / s, l[1] + (c[1] - l[1]) * d / s]); return; } if (s > 0) p.push(c); d -= s; l = c; } };
+  const by = new Map(), n = runs.length, lines = runs.map((r, i) => {
+    let p = r.p.slice(); const a = runs[i - 1], b = runs[i + 1];
+    if (b && b.lv > r.lv) reach(p, b.p, w * 0.15); else if (!b && f.closed && n > 1) reach(p, runs[0].p, w * 0.5);
+    if (a && a.lv > r.lv) { p.reverse(); reach(p, a.p.slice().reverse(), w * 0.15); }
+    return p;
+  });
+  runs.forEach((r, i) => { let P2 = by.get(r.lv); if (!P2) by.set(r.lv, P2 = new Path2D()); lines[i].forEach((q, j) => j ? P2.lineTo(q[0], q[1]) : P2.moveTo(q[0], q[1])); if (n === 1 && f.closed) P2.closePath(); });
+  return f.paths = [...by].sort((a, b) => a[0] - b[0]).map(([lv, P2]) => [lv / N, P2]);
+}
+// The paper's tooth: what the felt misses, fine specks over soft blotches. The same every time, so nothing flickers.
+let toothCv = null;
+function tooth() {
+  if (toothCv) return toothCv;
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n);
+  let r = 20261; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, field = m => { const a = Array.from({ length: m * m }, rnd), k = n / m; return (x, y) => { const u = x / k, v = y / k, i = u | 0, j = v | 0, s = u - i, t = v - j, q = (a0, b0) => a[(b0 % m) * m + a0 % m]; return (q(i, j) * (1 - s) + q(i + 1, j) * s) * (1 - t) + (q(i, j + 1) * (1 - s) + q(i + 1, j + 1) * s) * t; }; };
+  const soft = field(32), mid = field(128);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) im.data[(y * n + x) * 4 + 3] = 255 * clamp(0.1 * soft(x, y) + 0.15 * mid(x, y) + 0.13 * rnd() - 0.03, 0, 1);
+  g.putImageData(im, 0, 0); return toothCv = c;
+}
+function inkFlat(c, s, f, col, k) {
+  c.strokeStyle = col; c.lineWidth = s.w; c.lineCap = 'butt'; c.lineJoin = s.crisp ? 'miter' : 'round'; c.miterLimit = 6;
+  flatPaths(f, s.w).forEach(([a, path], i) => {
+    if (i) { c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out'; c.stroke(path); }
+    c.globalAlpha = a; c.globalCompositeOperation = 'lighter'; c.stroke(path);
+  });
+  // The grain belongs to the paper, so it stays put as the view moves; its size keeps to a screen pixel or two at any zoom.
+  const u = Math.pow(2, Math.ceil(Math.log2(1 / k))); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-out';
+  const b = f.box; c.save(); c.scale(u, u); c.fillStyle = c.createPattern(tooth(), 'repeat'); c.fillRect(b[0] / u, b[1] / u, (b[2] - b[0]) / u, (b[3] - b[1]) / u); c.restore();
+}
+// In plan, finished strokes keep their picture, up to a set amount of memory. Ones not drawn for a while make room for
+// new ones; when all are in use, the rest are simply drawn each time. During a pinch the pictures are stretched, then
+// drawn afresh once the zoom rests.
+const flatKept = new Map(), FLAT_MAX = 24e6; let flatPx = 0, flatScratch = null, flatView = false, flatRest = false, flatTimer = 0;
+function dropFlat(f) { if (!f.pic) return; flatPx -= f.pic.width * f.pic.height; f.pic.width = f.pic.height = 0; f.pic = null; flatKept.delete(f); }
+function drawFlat(ctx, s, g, col) {
+  const f = g.flat, m = ctx.getTransform(), k = D(m.a, m.b), b = f.box = g.bbox, cw = ctx.canvas.width, ch = ctx.canvas.height;
+  const xs = [], ys = []; for (const x of [b[0], b[2]]) for (const y of [b[1], b[3]]) { xs.push(m.a * x + m.c * y + m.e); ys.push(m.b * x + m.d * y + m.f); }
+  const x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1, w = Math.ceil(Math.max(...xs)) + 2 - x0, h = Math.ceil(Math.max(...ys)) + 2 - y0;
+  if (x0 >= cw || y0 >= ch || x0 + w <= 0 || y0 + h <= 0) return;
+  const put = (pic, pw, ph, x, y, z = 1) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(pic, 0, 0, pw, ph, x, y, pw * z, ph * z); ctx.restore(); };
+  if (flatView && !m.b && !m.c && m.a === m.d) {
+    const now = performance.now(), size = (w + 1) * (h + 1), key = k.toFixed(5) + col, z = f.pic ? k / f.k : 0;
+    if (f.pic && f.key !== key && f.col === col && !flatRest && z > 0.3 && z < 4) {
+      flatKept.set(f, now); clearTimeout(flatTimer); flatTimer = setTimeout(() => { flatRest = true; need(); }, 140);
+      put(f.pic, f.pic.width, f.pic.height, m.e - f.ox * z, m.f - f.oy * z, z); return;
+    }
+    if (f.key !== key) dropFlat(f);
+    if (!f.pic && size <= FLAT_MAX / 6) {
+      for (const [o, at] of flatKept) { if (flatPx + size <= FLAT_MAX || now - at < 1500) break; dropFlat(o); }
+      if (flatPx + size <= FLAT_MAX) {
+        f.pic = document.createElement('canvas'); f.pic.width = w + 1; f.pic.height = h + 1; flatPx += size; f.key = key; f.col = col; f.k = k; f.ox = 1 - Math.floor(b[0] * k); f.oy = 1 - Math.floor(b[1] * k);
+        const c = f.pic.getContext('2d'); c.setTransform(k, 0, 0, k, f.ox, f.oy); inkFlat(c, s, f, col, k);
+      }
+    }
+    if (f.pic) { flatKept.delete(f); flatKept.set(f, now); put(f.pic, f.pic.width, f.pic.height, Math.round(m.e) - f.ox, Math.round(m.f) - f.oy); return; }
+  }
+  const rx = Math.max(0, x0), ry = Math.max(0, y0), rw = Math.min(cw, x0 + w) - rx, rh = Math.min(ch, y0 + h) - ry;
+  if (!flatScratch) flatScratch = document.createElement('canvas');
+  const q = flatScratch; if (q.width < rw || q.height < rh) { q.width = Math.max(q.width, rw); q.height = Math.max(q.height, rh); }
+  const c = q.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, rw, rh);
+  c.save(); c.beginPath(); c.rect(0, 0, rw, rh); c.clip(); c.setTransform(m.a, m.b, m.c, m.d, m.e - rx, m.f - ry); inkFlat(c, s, f, col, k); c.restore();
+  put(q, rw, rh, rx, ry);
+}
 function makeStroke(t, pts, extra) {
   const p = pen(t);
   const w = p.s * 2.835;
   const lineTools = t === 'marker' || t === 'tone';
   const s = Object.assign({ id: uid(), t, c: p.c, w, o: p.o, pr: !lineTools && p.pr, k: lineTools ? 'line' : (p.pr || t === 'pencil' ? 'fill' : 'line'), crisp: false, p: pts }, extra || {});
   if (s.crisp) { s.k = 'line'; s.pr = false; }
+  if (t === 'marker') s.tip = 'flat';
   if (t === 'arrow') Object.assign(s, { k: 'line', pr: false, dash: !!p.dash, two: !!p.two });
   return s;
 }
@@ -591,7 +706,8 @@ function drawStroke(ctx, s, alpha) {
   ctx.globalAlpha = s.o * alpha;
   const col = inkOf(s.c);
   ctx.globalCompositeOperation = s.t === 'marker' ? (dark ? 'screen' : 'multiply') : 'source-over';
-  if (s.k === 'fill') { ctx.fillStyle = s.t === 'pencil' ? grain(ctx, col) : col; ctx.fill(g.path); }
+  if (s.tip) drawFlat(ctx, s, g, col);
+  else if (s.k === 'fill') { ctx.fillStyle = s.t === 'pencil' ? grain(ctx, col) : col; ctx.fill(g.path); }
   else {
     ctx.strokeStyle = s.t === 'pencil' ? grain(ctx, col) : col; ctx.lineWidth = s.w;
     ctx.lineCap = s.crisp ? 'round' : 'round'; ctx.lineJoin = s.crisp ? 'miter' : 'round'; ctx.miterLimit = 6;
@@ -621,7 +737,7 @@ function frame() {
   // At once for an edit to a selection; after a short pause while drawing, so the Pencil never waits for them.
   if (T && sel && sel.blocks && sel.blocks.size) render3D();
   if (T && needMain && P) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); planBuild = setTimeout(() => { if (!v3d) build3D(); }, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
-  if (needMain) { needMain = false; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); }
+  if (needMain) { needMain = false; flatView = true; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); flatView = flatRest = false; }
   if (needLive) { needLive = false; drawLive(); }
 }
 // Draw with a layer's opacity: on a canvas of its own first, so lines that cross on it don't show darker where they do.
@@ -1126,6 +1242,8 @@ function predicted(e) {
   return e.getPredictedEvents().slice(-2).map(p => { const w = toWorld(p.clientX, p.clientY); return [w[0], w[1], pressOf(p)]; });
 }
 function pressOf(e) { return e.pointerType === 'pen' ? clamp(e.pressure || 0.5, 0.05, 1) : 0.5; }
+// The marker takes a touch as light as it is, and its strength changes over about the width of the tip, not in jumps.
+const tipPress = e => clamp(e.pressure || 0, 0.02, 1);
 // Drawing on a layer that is off switches it back on, so nothing is drawn unseen.
 function wakeLayer() { const s = activeSheet(); if (s.visible) return; s.visible = true; dirty(); need(); renderSheets(); renderAreas(); if (T) build3D(); toast(s.name + ' was off, so it is back on'); }
 function startPen(e, touchDraw) {
@@ -1153,6 +1271,7 @@ function startPen(e, touchDraw) {
   penDown.lock = guide ? edgeLock(sp) : null;
   const q = penDown.lock ? project(sp, penDown.lock) : sp, wq = toWorld(...q);
   live = { kind: 'ink', stroke: makeStroke(tool, [[wq[0], wq[1], pressOf(e)]]), pred: [] };
+  if (live.stroke.tip && e.pointerType === 'pen' && pen().pr) { live.stroke.pr = true; live.stroke.p[0][2] = tipPress(e); }   // a finger or a mouse has no pressure: full strength
   armHold();
   need('live');
 }
@@ -1183,8 +1302,8 @@ function applyFit(r, world) {
   const pts = (world ? r.pts : r.pts.map(q => toWorld(q[0], q[1])));
   if (fitSpan(pts) * V.z < 6) return;
   const press = s.p.reduce((a, q) => a + q[2], 0) / s.p.length;
-  const dense = densify(pts, 4).map(q => [q[0], q[1], press]);
-  const ns = Object.assign({}, s, { p: dense, crisp: r.crisp, fit: true, k: 'line', pr: false, w: s.pr ? widthAt(s, press) : s.w });
+  const felt = s.tip && s.pr, line = densify(pts, 4), dense = felt ? pressAlong(s.p, line) : line.map(q => [q[0], q[1], press]);
+  const ns = Object.assign({}, s, { p: dense, crisp: r.crisp, fit: true, k: 'line', pr: !!felt, w: s.pr ? widthAt(s, press) : s.w });
   live.stroke = ns; live.pred = [];
   penDown && (penDown.snapped = true);
   toast(r.label); need('live');
@@ -1204,6 +1323,7 @@ function movePen(e) {
   if (penDown.snapped) return;
   // Smoothing: the ink follows a steadied copy of the Pencil's path; more smoothing, steadier line.
   const sm = penDown.lock ? 0 : (pen(penDown.t).sm || 0), k = Math.max(0.06, 1 - 0.94 * Math.pow(sm, 0.6));
+  const felt = live.stroke.tip && live.stroke.pr;
   for (const c of list) {
     let sp = [c.clientX, c.clientY];
     penDown.screen.push(sp);
@@ -1211,10 +1331,11 @@ function movePen(e) {
     let w = toWorld(...sp); const arr = live.stroke.p, l = arr[arr.length - 1];
     penDown.raw = w;
     if (sm > 0) { const f = penDown.sm || [l[0], l[1]]; w = [f[0] + (w[0] - f[0]) * k, f[1] + (w[1] - f[1]) * k]; penDown.sm = w; }
-    if (D(w[0] - l[0], w[1] - l[1]) * V.z < 0.6) { l[2] = Math.max(l[2], pressOf(c)); continue; }
-    arr.push([w[0], w[1], pressOf(c)]);
+    if (D(w[0] - l[0], w[1] - l[1]) * V.z < 0.6) { l[2] = Math.max(l[2], felt ? tipPress(c) : pressOf(c)); continue; }
+    arr.push([w[0], w[1], felt ? l[2] + (tipPress(c) - l[2]) * (1 - Math.exp(-D(w[0] - l[0], w[1] - l[1]) / live.stroke.w)) : pressOf(c)]);
   }
   live.pred = penDown.lock || sm > 0 ? [] : predicted(e);
+  if (felt) { const a = live.stroke.p; live.pred.forEach(q => { q[2] = a[a.length - 1][2]; }); }
   const sp = [e.clientX, e.clientY];
   if (D(sp[0] - penDown.last[0], sp[1] - penDown.last[1]) > 4) { penDown.last = sp; armHold(); }
   need('live');
@@ -1664,7 +1785,8 @@ function load(p) {
   P = p;
   // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
   (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
-  P.pens = P.pens || {}; P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
+  P.pens = P.pens || {}; if (P.pens.marker && !P.pens.marker.flat) Object.assign(P.pens.marker, { pr: true, flat: true });   // saved before the marker felt pressure
+  P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
   if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
@@ -1966,7 +2088,7 @@ function renderPanel() {
   } else if (panel === 'size') {
     rp.style.width = '300px';
     const [a, b] = def.range;
-    const prev = def.sizeLabel ? '' : `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path id="szLine" d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="round"/></svg>`;
+    const prev = def.sizeLabel ? '' : `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path id="szLine" d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="${tool === 'marker' ? 'butt' : 'round'}"/></svg>`;
     rp.innerHTML = `<div class="row"><span class="lbl">${def.sizeLabel || 'Line size'}</span>${valField('szN', fmtSize(p.s), (def.sizeLabel || 'Line size') + ' in millimetres', 'mm', 0.01)}</div>${prev}
     ${presetRow(p.presets, presetOn(p))}
     <div class="sub">Tap a size to use it. Type a new number, or move the slider, to change it.</div>
@@ -2156,7 +2278,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.30 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.31 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -5639,7 +5761,7 @@ function strokeAlong(s, g) {
   const circle = s.g.type === 'circle' || s.g.type === 'arc'; let ng = g;
   if (circle) { const k = arcOf(s.g.type === 'arc' ? s.g : { pts: [[s.g.c[0] + s.g.r, s.g.c[1]], [s.g.c[0], s.g.c[1] + s.g.r]], m: [s.g.c[0] + s.g.r * Math.SQRT1_2, s.g.c[1] + s.g.r * Math.SQRT1_2] }), ss = sidesOf(g), sw = ss.reduce((t, x) => t + x.k.sweep, 0), a = ss[0].k.a0 + sw / 2; ng = { type: 'arc', pts: [g.pts[0], g.pts[g.pts.length - 1]], m: [k.c[0] + Math.cos(a) * k.r, k.c[1] + Math.sin(a) * k.r] }; }
   else if (g.b.every(v => !v)) ng = g.pts.length === 2 ? { type: 'line', pts: g.pts } : { type: 'poly', pts: g.pts, closed: false };
-  return Object.assign(preciseStroke(ng), { t: s.t, c: s.c, w: s.w, o: s.o, z: s.z });
+  return Object.assign(preciseStroke(ng), { t: s.t, tip: s.tip, c: s.c, w: s.w, o: s.o, z: s.z });
 }
 // What a tap at w would do: the stroke, what replaces it, and the piece to show. Null when there is no line there.
 function findTrim(w, px, z) {
@@ -5731,7 +5853,8 @@ function cleanStrokes(list) {
   return new Map(fits.map(({ s, g }) => {
     const w = s.pr ? widthAt(s, s.p.reduce((t, q) => t + q[2], 0) / s.p.length) : s.w;
     if (g && g.type === 'poly' && g.closed && g.pts.length === 4 && g.pts.every((q, i) => { const r = g.pts[(i + 1) % 4]; return Math.abs(q[0] - r[0]) < 1e-6 || Math.abs(q[1] - r[1]) < 1e-6; })) g = { type: 'rect', pts: [g.pts[0], g.pts[2]] };
-    return [s.id, g ? Object.assign(preciseStroke(g, s.id), { t: s.t, c: s.c, w, o: s.o, z: s.z }) : canSmooth(s) ? Object.assign({}, s, { p: smoothPts(s.p, 24) }) : s];
+    const o = s.tip && s.pr ? s.o * inkAt(s.p.reduce((t, q) => t + q[2], 0) / s.p.length) : s.o;   // a marker line keeps its average strength
+    return [s.id, g ? Object.assign(preciseStroke(g, s.id), { t: s.t, tip: s.tip, c: s.c, w, o, z: s.z }) : canSmooth(s) ? Object.assign({}, s, { p: smoothPts(s.p, 24) }) : s];
   }));
 }
 function cleanSel() {
@@ -5904,6 +6027,7 @@ function restroke(s, q) {
 function regeo(s, g) {
   if (s.g) return Object.assign({}, s, { g, p: geoPoints(g).map(q => [q[0], q[1], 0.55]) });
   if (g.type === 'line' && !s.crisp) { const [a, b] = dimGeo(s).pts, [c, d] = g.pts, u = vsub(b, a), w = vsub(d, c), l = vdot(u, u), k = vdot(u, w) / l, t = vcross(u, w) / l; return Object.assign({}, s, { p: s.p.map(q => { const v = vsub(q, a); return [c[0] + v[0] * k - v[1] * t, c[1] + v[1] * k + v[0] * t, q[2]]; }) }); }
+  if (s.tip) return Object.assign({}, s, { p: pressAlong(s.p, densify(geoPoints(g), 4)) });
   return Object.assign({}, s, { p: densify(geoPoints(g), 4).map(q => [q[0], q[1], s.p[0][2]]) });
 }
 // The strokes changed by a change to the path they make: new strokes by id, and where each corner went.
