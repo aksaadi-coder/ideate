@@ -1,6 +1,6 @@
 # Ideate
 
-A sketching app for iPad: draw with Apple Pencil, snap strokes into clean shapes, stack trace sheets as levels, and (later) pull them up into 3D massing.
+A sketching app for iPad: draw with Apple Pencil, snap strokes into clean shapes, work in layers, and pull shapes up into 3D massing.
 
 Open it at https://aksaadi-coder.github.io/ideate/ in Safari on iPad, then Share › Add to Home Screen.
 

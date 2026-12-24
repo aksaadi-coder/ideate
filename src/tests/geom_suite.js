@@ -420,6 +420,22 @@ window.__suite = async function (only, foot) {
         check('moved and turned ' + deg + '°', m1, { vol: m0.vol, fa: m0.fa.map(x => Math.round(x * 100) / 100) });
       }
     },
+    // Scaled and mirrored in plan: floors stay as high as they were, areas and volumes go with the square of the size.
+    scaled_and_flipped(f) {
+      const c = Math.cos(f.rot), s = Math.sin(f.rot);
+      for (const [name, m, k, rot] of [
+        ['scaled to 1.5', { a: 1.5, b: 0, c: 0, d: 1.5, e: 40, f: -25 }, 1.5, f.rot],
+        ['scaled to 0.5', { a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0 }, 0.5, f.rot],
+        ['flipped left to right', { a: -1, b: 0, c: 0, d: 1, e: 300, f: 0 }, 1, -f.rot],
+        ['flipped top to bottom', { a: 1, b: 0, c: 0, d: -1, e: 0, f: 90 }, 1, -f.rot],
+        ['flipped along its own wall', { a: c * c - s * s, b: 2 * c * s, c: 2 * c * s, d: s * s - c * c, e: 0, f: 0 }, 1, f.rot]]) {
+        makeBlock(f, 3); let w = wallPoint(f, 'S', 3, 2 * FH + 2); tap(w.p, w.n); push(3);
+        w = wallPoint(f, 'E', 4, 2); tap(w.p, w.n); push(-2); const m0 = measure(), kk = k * k;
+        P.blocks = [mapBlock(blk(), m)]; solidCache.clear && solidCache.clear(); build3D();
+        const saved = FOOT[cur]; FOOT[cur] = Object.assign({}, saved, { rot }); const m1 = measure(); FOOT[cur] = saved;
+        check('pulled and pushed, then ' + name, m1, { vol: m0.vol * kk, planes: m0.planes, fa: m0.fa.map(x => x * kk) });
+      }
+    },
     sketch_moves(f) {
       makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
       const before = JSON.stringify(blk().pts); blk().src = 'gone'; followSketch(); build3D();
