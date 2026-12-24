@@ -47,11 +47,13 @@ async def main():
             g = await ev("__m()"); check('in 3D the full set shows: 3 arrows, 3 squares, 3 arcs and the dot', len(g) == 11 and all(k in g for k in ['z', 'free', 'sx', 'sy', 'turn', 'tx', 'ty', 'dot']), sorted(g)); await pg.screenshot(path='/tmp/tl1.png')
             b0 = await ev("__b()"); n0 = await ev("__n()")
             check('no Stand upright button on an upright block', not await pg.is_visible('#gizUp'))
-            # The upright squares: up and along together, and nothing across
+            # The upright squares: up and along together, and nothing across. The magnet is off, so the steps show and nothing catches
+            await pg.click('#top [data-k=snap]')
             for k in ['sx', 'sy']:
                 b1 = await ev("__b()"); g = await ev("__m()"); u, v = await ev(f"__plane('{k}')"); a = g[k]; await drag(m, a, (a[0] + 70, a[1] - 90)); await pg.wait_for_timeout(500); b2 = await ev("__b()")
                 d = [b2['foot'][i] - b1['foot'][i] for i in range(3)]; along = d[0] * u[0] + d[1] * u[1]; across = -d[0] * u[1] + d[1] * u[0]
                 check(f'the upright square {k} moves it along and up, never across', abs(along) > 0.5 and d[2] > 0.5 and abs(across) < 1e-6, d); check(f'in 0.1 m steps ({k})', all(abs(x * 10 - round(x * 10)) < 1e-6 for x in (along, d[2])), (along, d[2]))
+            await pg.click('#top [data-k=snap]')
             g = await ev("__m()"); a = g['sx']; pz = (await ev("__b()"))['z']; q = await ev("[__at(__pivot()), __at([__pivot()[0], __pivot()[1], __pivot()[2] - 1])]"); one = [q[1][i] - q[0][i] for i in (0, 1)]
             await drag(m, a, (a[0] + one[0] * (pz + 0.25), a[1] + one[1] * (pz + 0.25))); await pg.wait_for_timeout(500); check('brought down near the ground, it lands on it', (await ev("__b()"))['z'] == 0, await ev("__b()"))
             for _ in range(3): await pg.click('[data-act=undo]'); await pg.wait_for_timeout(150)
