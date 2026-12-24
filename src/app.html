@@ -453,6 +453,9 @@ const INK_TOOLS = ['fineliner', 'pencil', 'marker', 'tone'];
 // Text, dimensions and arrows are kept with the strokes, so they move, copy, change sheet and undo like them, but they
 // never count as lines of the drawing: they close no shapes, cut nothing and are not snapped to.
 const NOTE_TOOLS = ['text', 'dimension', 'arrow'], isNote = s => NOTE_TOOLS.includes(s.t);
+// Dimensions placed on the drawing show only while the Dimensions switch is on. Hidden, they can't be tapped, rubbed out or
+// restyled, but a lasso round their shape still takes them, so they move, copy and delete with it.
+const unseen = s => s.t === 'dimension' && !S.dims;
 let lastNote = (() => { const v = store.get('lastNote', 'dimension'); return NOTE_TOOLS.includes(v) ? v : 'dimension'; })();
 let lastPen = (() => { const v = store.get('lastPen', 'fineliner'); return INK_TOOLS.includes(v) ? v : 'fineliner'; })();
 let P = null;              // open project
@@ -1253,6 +1256,7 @@ function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * 
 function eraseAt(w) {
   const sh = activeSheet(), r = live.r, partial = pen('eraser').pr; let changed = false; const out = [];
   for (const s of sh.strokes) {
+    if (unseen(s)) { out.push(s); continue; }
     const b = geom(s).bbox;
     if (w[0] < b[0] - r || w[0] > b[2] + r || w[1] < b[1] - r || w[1] > b[3] + r) { out.push(s); continue; }
     const reach = r + (isNote(s) ? 0 : s.w / 2), p = s.p;
@@ -1300,7 +1304,7 @@ function finishCut(pts) {
   if (from !== sh) { P.active = from.id; renderSheets(); need(); }
   sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
   if (T) build3D();
-  selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active layer');
+  selToast(); if (from !== sh) toast((selCount() === 1 ? '1 stroke' : selCount() + ' strokes') + ' selected on ' + from.name + ', now the active layer');
   renderSelbar(); renderRail(); renderPanel();
 }
 /* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
@@ -1310,7 +1314,7 @@ function tapSelect(w, quiet) {
   for (const sh of order) {
     // A tap right on a line picks that line alone (one side of a ring, say, to offset it).
     { const reach = 5 / V.z; let best = null, bd = reach;
-      for (const st of sh.strokes) { const p = st.p; if (st.t === 'text' && inPoly(w, p)) { bd = 0; best = st; break; } for (let i = 1; i < p.length; i++) { const d = segDist(w, p[i - 1], p[i]); if (d < bd) { bd = d; best = st; } } }
+      for (const st of sh.strokes) { if (unseen(st)) continue; const p = st.p; if (st.t === 'text' && inPoly(w, p)) { bd = 0; best = st; break; } for (let i = 1; i < p.length; i++) { const d = segDist(w, p[i - 1], p[i]); if (d < bd) { bd = d; best = st; } } }
       if (best) { if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
         clearSel(); faceSel = null; blkSel = null; lastSelTap = null;
         sel = { sheet: sh.id, ids: new Set([best.id]), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre();
@@ -1350,6 +1354,8 @@ function pickInLoop(sh, loop, mode) {
     if (mode === 'inside') { const inside = s.p.filter(q => inPoly(q, loop)).length / s.p.length; if (inside > 0.92 || (s.k === 'line' && inside >= 0.6)) ids.add(s.id); continue; }   // straight lines drawn past a corner still count
     if (s.p.some(q => inPoly(q, loop)) || touchesLoop(s, loop)) ids.add(s.id);
   }
+  // Hidden dimensions never make a selection on their own.
+  if (!S.dims && sh.strokes.every(s => !ids.has(s.id) || unseen(s))) ids.clear();
   return ids;
 }
 function touchesLoop(s, loop) {
@@ -1361,7 +1367,7 @@ function touchesLoop(s, loop) {
   if (p.length === 1) return loop.some((q, j) => segDist(p[0], q, loop[(j + 1) % loop.length]) < reach + 1);
   return false;
 }
-function selToast() { const n = sel.ids.size, nb = sel.blocks ? sel.blocks.size : 0, how = sel.mode === 'touch' ? ' · touching' : ' · inside', bl = nb ? (n ? ' and ' : '') + (nb === 1 ? '1 block' : nb + ' blocks') : ''; toast(n || nb ? (n ? (n === 1 ? '1 stroke' : n + ' strokes') : '') + bl + ' selected' + how : (cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop')); }
+function selToast() { const n = selCount(), nb = sel.blocks ? sel.blocks.size : 0, how = sel.mode === 'touch' ? ' · touching' : ' · inside', bl = nb ? (n ? ' and ' : '') + (nb === 1 ? '1 block' : nb + ' blocks') : ''; toast(n || nb ? (n ? (n === 1 ? '1 stroke' : n + ' strokes') : '') + bl + ' selected' + how : (cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop')); }
 function reselect() {
   if (!sel || !sel.loop) return;
   if (sel.dx || sel.dy) commitMove();
@@ -1430,13 +1436,13 @@ function selShapesArea() {
 }
 function renderSelbar() {
   if (!sel || !P) return;
-  const all = cutKinds.length === ALL_KINDS.length, n = sel.ids.size;
+  const all = cutKinds.length === ALL_KINDS.length, n = selCount();
   const one = !all && cutKinds.length === 1 ? cutKinds[0] : null;
   const icon = all ? KIND_IC.all : one === 'shapes' ? KIND_IC.shapes : one ? glyph(GLYPH_OF[one], 34, 17) : KIND_IC.all;
   const nb = sel.blocks ? sel.blocks.size : 0, bl = nb ? (nb === 1 ? '1 block' : nb + ' blocks') : '';
   const label = (all ? 'All' : one ? KINDS.find(k => k[0] === one)[1] : cutKinds.length + ' kinds') + ' · ' + n + (nb ? ' · ' + bl : '');
   const fromBlock = !sel.loop;
-  const words = !nb && n === 1 && selStrokes()[0] && selStrokes()[0].t === 'text';
+  const words = !nb && n === 1 && seenStrokes()[0].t === 'text';
   $('#selbar').innerHTML = `${fromBlock ? `<span class="selArea">${[n ? n + (n === 1 ? ' line' : ' lines') : '', bl].filter(Boolean).join(' · ')}</span>` : `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>`}
   <span class="sdiv"></span>
   ${toolBtn(LINE.copy, 'Copy: moves leave the original', 'data-act="selCopy"', !!sel.copy)}
@@ -1517,7 +1523,7 @@ function smoothPts(p, iters = 10) {
 function selBox() {
   const sh = P.sheets.find(s => s.id === sel.sheet); if (!sh) return null;
   let b = null;
-  for (const s of sh.strokes) if (sel.ids.has(s.id)) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
+  for (const s of sh.strokes) if (sel.ids.has(s.id) && !unseen(s)) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
   for (const k of selBlocks()) for (const q of planRing(k)) b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])] : [q[0], q[1], q[0], q[1]];
   if (!b && sel.loop) { const xs = sel.loop.map(q => q[0]), ys = sel.loop.map(q => q[1]); b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   return b;
@@ -1668,7 +1674,7 @@ function quickName() { const d = new Date(); return 'Sketch ' + d.toLocaleDateSt
 /* Pictures of the drawing */
 function extents(p) {
   let b = null;
-  for (const sh of p.sheets) if (sh.visible) for (const s of sh.strokes) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
+  for (const sh of p.sheets) if (sh.visible) for (const s of sh.strokes) { if (unseen(s)) continue; const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
   return b;
 }
 function renderPicture(w, h, scale, box, withGrid) {
@@ -1769,12 +1775,18 @@ function anchorUnder(pop, k) {
   const r = b.getBoundingClientRect(), w = 290;
   pop.style.left = clamp(r.left + r.width / 2 - w / 2, 12, W - w - 12) + 'px';
 }
+// The Dimensions switch: the sizes on what is picked, and the dimensions placed on the drawing.
+function setDims(on, msg) {
+  S.dims = on; saveSettings(); noteDraft = null; if (sel && !on && !selCount() && !selBlocks().length) clearSel();
+  renderTop(); if (sel) { if (selStrokes().some(s => s.t === 'dimension')) sel.pv = selCentre(); renderSelbar(); }
+  renderRail(); renderPanel(); need(); if (T) render3D(); placeDims(); toast(msg);
+}
 function topAction(k) {
   const item = TOPBAR.find(t => t[0] === k);
   if (item[2]) { toast(item[2]); return; }
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (T) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
-  if (k === 'dims') { S.dims = !S.dims; saveSettings(); renderTop(); placeDims(); toast(S.dims ? 'Dimensions on: pick something, then tap a size to change it' : 'Dimensions off'); return; }
+  if (k === 'dims') { setDims(!S.dims, S.dims ? 'Dimensions off: hidden, not deleted' : 'Dimensions on: pick something, then tap a size to change it'); return; }
   if (k === 'snap') { S.smart = !S.smart; saveSettings(); renderTop(); toast(S.smart ? 'Smart snapping on: things line up with what is around them' : 'Smart snapping off: things move freely'); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
@@ -1809,9 +1821,10 @@ function glyph(k, w, h) { return `<svg width="${w}" height="${h}" viewBox="0 0 6
 /* Editing a selection: colour, size and opacity on the rail apply to the selected strokes. */
 const selEditing = () => !!(sel && sel.ids.size);
 const SEL_DEF = { title: 'Selection', range: [0.05, 60], colour: true, def: {} };
+const seenStrokes = () => selStrokes().filter(s => !unseen(s)), selCount = () => seenStrokes().length;   // the picked strokes you can see
 function selStrokes() { const sh = P.sheets.find(x => x.id === sel.sheet); return sh ? sh.strokes.filter(x => sel.ids.has(x.id)) : []; }
 function selProps() {
-  const all = selStrokes(); if (!all.length) return pen(); const list = all.filter(sizedWith(all));
+  const all = seenStrokes(); if (!all.length) return pen(); const list = all.filter(sizedWith(all));
   const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
   const cs = new Set(all.map(x => x.c));
   return { c: all[0].c, mixed: cs.size > 1, s: Math.round(med(list.map(x => x.w / 2.835)) * 100) / 100, o: med(list.map(x => x.o)), pr: false, presets: [] };
@@ -1823,7 +1836,7 @@ let selBefore = null;
 function selLive(fn) {
   const sh = P.sheets.find(x => x.id === sel.sheet); if (!sh) return;
   if (!selBefore) { commitMove(); selBefore = sh.strokes.slice(); }
-  sh.strokes = sh.strokes.map(x => { if (!sel.ids.has(x.id)) return x; const n = Object.assign({}, x, fn(x)); return n.t === 'text' && n.w !== x.w ? fitText(n) : n; });
+  sh.strokes = sh.strokes.map(x => { if (!sel.ids.has(x.id) || unseen(x)) return x; const n = Object.assign({}, x, fn(x)); return n.t === 'text' && n.w !== x.w ? fitText(n) : n; });
   need();
 }
 function selSize(r) { const on = sizedWith(selStrokes()); selLive(x => on(x) ? { w: r * 2.835 } : {}); }
@@ -1883,7 +1896,7 @@ function renderPanel() {
     <div class="pal">${PALETTE.map(c => `<button data-act="colour" data-v="${c}" class="${c === p.c ? 'on' : ''}" style="background:${inkOf(c)}" aria-label="Colour ${c}"></button>`).join('')}</div>
     ${rec.length ? `<span class="sub">Recent</span><div class="pal">${rec.map(c => `<button data-act="colour" data-v="${c}" class="${c === p.c ? 'on' : ''}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}</div>` : ''}
     <label class="row"><span class="lbl" style="font-weight:500">Pick any colour</span><input type="color" id="cPick" value="${p.c}" style="width:52px;height:36px;border:0;background:none;padding:0"></label>
-    ${editing ? `<div class="sub">${p.mixed ? 'The selection has several colours. ' : ''}A colour you pick here repaints the ${sel.ids.size} selected stroke${sel.ids.size > 1 ? 's' : ''}.</div>` : ''}`;
+    ${editing ? `<div class="sub">${p.mixed ? 'The selection has several colours. ' : ''}A colour you pick here repaints the ${selCount()} selected stroke${selCount() > 1 ? 's' : ''}.</div>` : ''}`;
     if (editing) {
       $('#cPick').addEventListener('input', e => { const c = e.target.value.toUpperCase(); selLive(() => ({ c })); renderRail(); });
       $('#cPick').addEventListener('change', e => { addRecent(e.target.value.toUpperCase()); selCommit(); renderPanel(); });
@@ -1942,7 +1955,7 @@ function renderPanel() {
 function addRecent(c) { recent = [c].concat(recent.filter(x => x !== c)).slice(0, 10); store.set('recent', recent); }
 function useColour(c) {
   addRecent(c);
-  if (selEditing()) { selLive(() => ({ c })); selCommit(); renderPanel(); toast('Recoloured ' + sel.ids.size + ' stroke' + (sel.ids.size > 1 ? 's' : '')); return; }
+  if (selEditing()) { selLive(() => ({ c })); selCommit(); renderPanel(); toast('Recoloured ' + selCount() + ' stroke' + (selCount() > 1 ? 's' : '')); return; }
   setPen(tool, { c });
 }
 
@@ -2092,7 +2105,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.23 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.24 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2206,7 +2219,7 @@ document.addEventListener('click', async e => {
     case 'selRepeat': startTf('repeat'); break;
     case 'selTrim': startTf('trim'); break;
     case 'selClean': $('#selPop').classList.remove('open'); cleanSel(); break;
-    case 'selText': { const sh = P.sheets.find(x => x.id === sel.sheet), t = selStrokes()[0]; if (t) { commitMove(); editText(sh, selStrokes()[0]); } break; }
+    case 'selText': { const sh = P.sheets.find(x => x.id === sel.sheet), t = seenStrokes()[0]; if (t) { commitMove(); editText(sh, seenStrokes()[0]); } break; }
     case 'selOffset': startShapeEdit('offset'); break;
     case 'selFillet': startShapeEdit('fillet'); break;
     case 'drawMode': { if (v === 'precise') { if (tool === 'cutter') clearSel(); S.mode = 'precise'; tool = 'shape'; } else { leavePrecise(); if (tool === 'cutter') clearSel(); S.mode = 'sketch'; tool = lastPen; } saveSettings(); panel = null; renderRail(); renderPanel(); toast(S.mode === 'precise' ? 'Precise: exact lines and shapes' : 'Sketch: freehand pens'); break; }
@@ -2702,7 +2715,7 @@ function placeSun() {
 function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
   for (const k of blocks()) planRing(k).forEach(q => add(q[0], q[1]));
-  for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) { const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
+  for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) { if (unseen(s)) continue; const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
   return b;
 }
 function frameAll() {
@@ -4086,7 +4099,7 @@ function sheets3Update(force, prep) {
   if (!T || !P || (!v3d && !prep)) return;
   if (!S3) sheets3Init();
   const THREE = T.THREE, dpr = PR3(), seen = new Set();
-  const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',') + (selCopying() ? ':copy' : '') : '';
+  const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',') + (selCopying() ? ':copy' : '') : '', dimsOn = S.dims;
   // One plane for each height a layer has lines at, and always the active layer's own, which carries the grid.
   const planes = P.sheets.flatMap((l, i) => { if (!l.visible) return []; const on = l.id === P.active, zs = zsOf(l.strokes); if (on && !zs.includes(0)) zs.push(0);
     return zs.map(z => ({ id: l.id, i, y: l.height + z, act: on && !z, op: opOf(l), strokes: zs.length > 1 ? l.strokes.filter(s => zOf(s) === z) : l.strokes, key: l.id + '@' + z })); });
@@ -4103,13 +4116,13 @@ function sheets3Update(force, prep) {
     let k = nr.k * dpr; const mt = MAXTEX(), rw = reg[2] - reg[0], rh = reg[3] - reg[1];
     if (rw <= 0 || rh <= 0) { e.near.m.visible = false; } else {
       k = Math.min(k, mt / rw, mt / rh, Math.sqrt(14e6 / (rw * rh)));
-      const key = [strokesKey(sh.strokes), act, ink, y, dark, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100)].join('|');
+      const key = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100)].join('|');
       if (force || key !== e.key) { e.key = key; paintSheet(e.near.cv, reg, k, dpr, sh, { grid: act, op: ink }); placeTex(e.near, reg, y + 0.012); }
     }
     // The rest of the sheet, outside the sharp area, at a lower resolution.
     if (box && (box[0] < reg[0] || box[1] < reg[1] || box[2] > reg[2] || box[3] > reg[3])) {
       const fw = box[2] - box[0], fh = box[3] - box[1], fk = Math.min(2048 / fw, 2048 / fh, k);
-      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000)].join('|');
+      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000)].join('|');
       if (force || fkey !== e.fkey) { e.fkey = fkey; paintSheet(e.far.cv, box, fk, 1, sh, { hole: reg, op: ink }); placeTex(e.far, box, y + 0.008); }
     } else e.far.m.visible = false;
   }
@@ -4496,7 +4509,7 @@ function spanOf(pts, w) {
   return { a, b, m: (a + b) / 2, e };
 }
 function smartStart() {
-  const ways = selAxes(), mb = selBlocks(), own = new Set(sel.copy ? [] : sel.ids), mine = mb.length ? mb.flatMap(planRing) : selStrokes().flatMap(ptsOfLine), items = [];
+  const ways = selAxes(), mb = selBlocks(), own = new Set(sel.copy ? [] : sel.ids), mine = mb.length ? mb.flatMap(planRing) : seenStrokes().flatMap(ptsOfLine), items = [];
   if (!mine.length) return { ways, mine: null, items };
   if (!sel.copy) for (const b of mb) outlineStrokes(b).forEach(i => own.add(i));   // the lines a block stands on are no target for it
   const seen = pts => { const q = pts.map(p => gizScreen([p[0] / PXM, p[1] / PXM, 0])), x = q.map(p => p[0]), y = q.map(p => p[1]); return q.every(p => p[2] < 1) && Math.max(...x) > 0 && Math.min(...x) < innerWidth && Math.max(...y) > 0 && Math.min(...y) < innerHeight; };
@@ -5329,6 +5342,7 @@ function noteGeom(s) {
 }
 const dimText = s => (D(s.p[2][0] - s.p[1][0], s.p[2][1] - s.p[1][1]) / PXM).toFixed(2) + ' m';
 function drawNote(ctx, s, alpha) {
+  if (unseen(s)) return;
   const col = inkOf(s.c), p = s.p; ctx.save();
   ctx.globalAlpha = s.o * alpha; ctx.fillStyle = ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const line = (...q) => { ctx.beginPath(); q.forEach((r, i) => i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1])); ctx.stroke(); };
@@ -5388,6 +5402,7 @@ function dimStroke(a, b, w) {
 const dimLive = () => live && live.kind === 'dim' ? (noteDraft ? dimStroke(noteDraft.a, noteDraft.b, live.at) : live.b ? dimStroke(live.a, live.b) : null) : noteDraft ? dimStroke(noteDraft.a, noteDraft.b) : null;
 const dimLivePts = () => { const s = dimLive(); return s ? s.p : live && live.a ? [live.a] : []; };
 function dimDown(w) {
+  if (!S.dims) setDims(true, 'Dimensions were off, so they are back on');   // nothing is drawn unseen
   if (noteDraft) { live = { kind: 'dim', at: w }; need('live'); return; }
   const sn = preciseSnap(w, null, { dim: true }); live = { kind: 'dim', at: w, w0: w, a: sn.p, snap: sn, b: null }; need('live');
 }
@@ -5427,7 +5442,7 @@ function drawDimLive(lx, DPR, V) {
    until the tick, and each is one step to undo. */
 // The selection's own size, without the thickness of its lines.
 function selExtent() {
-  const pts = selStrokes().flatMap(s => s.p).concat(selBlocks().flatMap(b => b.pts)); if (!pts.length) return null;
+  const pts = seenStrokes().flatMap(s => s.p).concat(selBlocks().flatMap(b => b.pts)); if (!pts.length) return null;
   let b = [Infinity, Infinity, -Infinity, -Infinity]; for (const q of pts) b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; return b;
 }
 function startTf(kind) {
@@ -5708,6 +5723,7 @@ function askNum(btn, title, unit, v, apply) {
    A switch in the top bar. While it is on, whatever is picked shows its sizes: the length of each straight side, the radius
    of circles, arcs and rounded corners, the width and depth of freehand shapes, and in 3D the height of blocks. Tap a size
    to type another. Worked out from the drawing each time, so nothing is stored and nothing shows in pictures.
+   The same switch hides the dimensions placed on the drawing (see unseen).
    Every shape is worked on as a path (see toPath). A new length moves the fewest corners it can: the sides next to it
    slide along rather than tilt. Lines drawn one by one but joined end to end count as one path, so they stay joined. */
 const JOIN_PX = 5;   // ends this close count as joined, as they do for closed shapes
