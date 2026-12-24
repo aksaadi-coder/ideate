@@ -1,4 +1,4 @@
-"""The lasso (0.9.21): whatever is drawn with it selects, and it never cuts a line. Real strokes with the real tool, in plan
+"""The lasso (0.9.22): whatever is drawn with it selects, and it never cuts a line. Real strokes with the real tool, in plan
 and in 3D. Usage: ui_lasso.py. Pictures: /tmp/la_*.png."""
 import asyncio, math, os, subprocess, sys, time
 from playwright.async_api import async_playwright

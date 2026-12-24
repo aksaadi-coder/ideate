@@ -95,7 +95,7 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 <div id="stage"><canvas id="ink"></canvas><canvas id="live"></canvas></div>
 <svg id="guides" aria-hidden="true"></svg>
 <svg id="giz" aria-hidden="true"></svg>
-<div id="gizChips"><button id="gizCopy" data-act="selCopy" aria-label="Copy: moves leave the original" title="Copy: moves leave the original" aria-pressed="false"></button><button id="gizLev" data-act="selLevel" aria-label="Height above the ground" title="Height above the ground"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 4h10L8 11z"/><path d="M8 4v7L3 4z" fill="currentColor"/><path d="M1 13.5h14"/></svg><span></span></button></div>
+<div id="gizChips"><button id="gizCopy" data-act="selCopy" aria-label="Copy: moves leave the original" title="Copy: moves leave the original" aria-pressed="false"></button><button id="gizLev" data-act="selLevel" aria-label="Height above the ground" title="Height above the ground"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 4h10L8 11z"/><path d="M8 4v7L3 4z" fill="currentColor"/><path d="M1 13.5h14"/></svg><span></span></button><button id="gizUp" data-act="selUpright" aria-label="Stand it upright" title="Stand it upright" style="display:none"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.8 16.5l-6.5-2.4L8 4l3 1.1" opacity=".4"/><rect x="11" y="4" width="6" height="12.5"/><path d="M2 18.5h16"/></svg></button></div>
 <div id="dims"><svg aria-hidden="true"></svg></div>
 
 <div id="tl" class="panel chrome">
@@ -1513,7 +1513,7 @@ function selBox() {
   const sh = P.sheets.find(s => s.id === sel.sheet); if (!sh) return null;
   let b = null;
   for (const s of sh.strokes) if (sel.ids.has(s.id)) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
-  for (const k of selBlocks()) for (const q of k.pts) b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])] : [q[0], q[1], q[0], q[1]];
+  for (const k of selBlocks()) for (const q of planRing(k)) b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])] : [q[0], q[1], q[0], q[1]];
   if (!b && sel.loop) { const xs = sel.loop.map(q => q[0]), ys = sel.loop.map(q => q[1]); b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   return b;
 }
@@ -1525,11 +1525,19 @@ function shapeUnder(b, shapes) {
 // Blocks that moved with their lines, tied again to the closed shapes those lines now make; one that fits none is let go.
 function tieBlocks(sh, nbIds) {
   const shapes = closedShapes(sh);
-  P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const hit = shapeUnder(b, shapes);
+  P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const hit = b.tilt ? null : shapeUnder(b, shapes);   // a tilted block has left its lines
     return hit ? Object.assign({}, b, { src: hit.src, free: undefined }) : Object.assign({}, b, { free: true }); });
 }
+// The selected blocks turned over about the control's turning point, or copies of them. Lines lie flat, so they stay.
+function commitTilt() {
+  const { R, p } = sel.tl, bBefore = blocks().slice(), out = [], ids = new Set(), copy = !!sel.copy; sel.tl = null;
+  for (const b of bBefore) { if (!sel.blocks.has(b.id)) { out.push(b); continue; } const n = tiltBlock(b, R, p); if (copy) { n.id = uid(); n.name = 'Block ' + (out.length + ids.size + 2); out.push(b); } out.push(n); ids.add(n.id); }
+  P.blocks = out; sel.blocks = ids; sel.lines = false; sel.pv = [p[0] * PXM, p[1] * PXM]; sel.pvz = p[2] - (xfBase() - 0.03);
+  const sh = P.sheets.find(s => s.id === sel.sheet), st = sh.strokes.slice(); H.push({ id: sh.id, before: st, after: st, blocks: { before: bBefore, after: out.slice() } }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL();
+  need(); renderAreas(); if (v3d || T) build3D();
+}
 function commitMove() {
-  if (!selMoving()) return;
+  if (!selMoving()) return; if (sel.tl) { commitTilt(); return; }
   const nb = sel.blocks ? sel.blocks.size : 0;
   if (!sel.ids.size && !nb) { sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; return; }
   const m = selMat(), dz = sel.dz || 0, lift = o => dz ? atZ(o, zOf(o) + dz) : o, sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
@@ -1580,7 +1588,7 @@ function undo() {
   }
   if (noteDraft) { noteDraft = null; need('live'); return; }
   if (tf && tf.kind !== 'trim') { endTf(); return; }   // undo while scaling or repeating puts the tool down
-  if (sel) { sel.dx = sel.dy = 0; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } applyEntry(e, 'before'); F.push(e); need(); dirty(); renderTL(); }
+  if (sel) { sel.dx = sel.dy = 0; sel.tl = null; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } applyEntry(e, 'before'); F.push(e); need(); dirty(); renderTL(); }
 function redo() { const e = F.pop(); if (!e) { toast('Nothing to redo'); return; } applyEntry(e, 'after'); H.push(e); need(); dirty(); renderTL(); }
 
 /* ---------- Saving (IndexedDB on this iPad) ---------- */
@@ -2077,7 +2085,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.21 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.22 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2256,6 +2264,7 @@ document.addEventListener('click', async e => {
       H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); F = []; dirty(); renderTL(); need(); if (nb) { renderAreas(); if (T) build3D(); } break; }
     case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
     case 'selLevel': if (sel) xfPad('lev'); break;
+    case 'selUpright': if (sel) { commitMove(); const before = blocks().slice(); P.blocks = before.map(b => sel.blocks.has(b.id) ? uprightBlock(b) : b); recordBlocks(before); sel.pv = selCentre(); sel.pvz = undefined; renderAreas(); if (T) build3D(); renderSelbar(); need(); } break;
     case 'selCopy': sel.copy = !sel.copy; renderSelbar(); need('live'); toast(sel.copy ? 'Each move now leaves the original in place' : 'Moves move the original again'); break;
     case 'selLines': { commitMove(); const b = selBlocks()[0]; if (!b) break; sel.lines = !sel.lines; sel.ids = sel.lines ? outlineStrokes(b) : new Set(); sel.pv = selCentre(); renderSelbar(); need(); if (T) build3D();
       toast(sel.lines ? (sel.ids.size ? 'Its lines move with it' : 'No lines found along its outline') : 'Just the block'); break; }
@@ -2327,6 +2336,46 @@ const SEL_TINT = 0xF26B1D; // orange, used only to show what is selected in 3D
 const blocks = () => (P.blocks = P.blocks || []);
 const sheetOf = b => P.sheets.find(s => s.id === b.sheet);
 const baseOf = b => { const s = sheetOf(b); return (s ? s.height : 0) + zOf(b); };
+/* A tilted block keeps its upright outline, floors, and pushes and pulls, and adds one thing: how the whole of it is
+   turned about the middle of its foot (tilt: nine numbers, row by row, in plan metres with z up). Everything about its
+   shape is still worked out upright; these take a place on the block to where it stands, and back. */
+const R3 = { mul: (a, b) => a.map((_, i) => { const r = i - i % 3, c = i % 3; return a[r] * b[c] + a[r + 1] * b[c + 3] + a[r + 2] * b[c + 6]; }), inv: a => [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]],
+  at: (a, v) => [a[0] * v[0] + a[1] * v[1] + a[2] * v[2], a[3] * v[0] + a[4] * v[1] + a[5] * v[2], a[6] * v[0] + a[7] * v[1] + a[8] * v[2]],
+  // The turn that takes u towards v, two ways at right angles.
+  turn: (u, v, t) => { const s = Math.sin(t), c = Math.cos(t) - 1; return [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => { const i = (k - k % 3) / 3, j = k % 3; return (i === j ? 1 : 0) + s * (v[i] * u[j] - u[i] * v[j]) + c * (u[i] * u[j] + v[i] * v[j]); }); } };
+const footCache = new WeakMap();
+// The middle of a block's foot (its outline's centre of area), which stays the same place however the block is moved, turned or scaled.
+function footOf(b) {
+  let c = footCache.get(b.pts);
+  if (!c) { const l = b.pts, o = l[0]; let A = 0, x = 0, y = 0; for (let i = 1; i + 1 < l.length; i++) { const p = [l[i][0] - o[0], l[i][1] - o[1]], q = [l[i + 1][0] - o[0], l[i + 1][1] - o[1]], a = p[0] * q[1] - q[0] * p[1]; A += a; x += a * (p[0] + q[0]) / 3; y += a * (p[1] + q[1]) / 3; }
+    c = [(o[0] + (A ? x / A : 0)) / PXM, (o[1] + (A ? y / A : 0)) / PXM]; footCache.set(b.pts, c); }
+  return [c[0], c[1], baseOf(b)];
+}
+const toStand = (b, p) => { if (!b || !b.tilt) return p; const c = footOf(b); return V3.add(c, R3.at(b.tilt, V3.sub(p, c))); };
+const fromStand = (b, p) => { if (!b || !b.tilt) return p; const c = footOf(b); return V3.add(c, R3.at(R3.inv(b.tilt), V3.sub(p, c))); };
+const wayStand = (b, v) => b && b.tilt ? R3.at(b.tilt, v) : v;
+// The corners of its foot and roof where they stand, and its lowest and highest points (metres).
+const standPts = b => { const z = baseOf(b); return [z, z + b.h].flatMap(y => b.pts.map(q => toStand(b, [q[0] / PXM, q[1] / PXM, y]))); };
+const lowOf = b => b.tilt ? Math.min(...standPts(b).map(q => q[2])) : baseOf(b), topOf = b => b.tilt ? Math.max(...standPts(b).map(q => q[2])) : baseOf(b) + b.h;
+// What it covers seen from above, in plan px: its outline, or for a tilted block the shape round all its corners.
+function planRing(b) { return b.tilt ? hullOf(standPts(b).map(q => [q[0] * PXM, q[1] * PXM])) : b.pts; }
+function hullOf(pts) {
+  const l = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = q => { const o = []; for (const p of q) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 1e-9) o.pop(); o.push(p); } o.pop(); return o; };
+  return half(l).concat(half(l.reverse()));
+}
+// A block turned about a point (metres). Upright again, however it is turned on the level, it is an ordinary block.
+function tiltBlock(b, R, p) {
+  const c = footOf(b), c2 = V3.add(p, R3.at(R, V3.sub(c, p))), t = R3.mul(R, b.tilt || [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const x = V3.norm([t[0], t[3], t[6]]), y0 = [t[1], t[4], t[7]], y = V3.norm(V3.sub(y0, V3.mul(x, V3.dot(x, y0)))), z = V3.cross(x, y);   // kept exact over many turns
+  let n = Object.assign({}, b); delete n.tilt; if (z[2] > 1 - 1e-7) n = mapBlock(n, turnMat(Math.atan2(x[1], x[0]), [c[0] * PXM, c[1] * PXM])); else n.tilt = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+  n = mapBlock(n, { a: 1, b: 0, c: 0, d: 1, e: (c2[0] - c[0]) * PXM, f: (c2[1] - c[1]) * PXM }); n.free = true; return atZ(n, zOf(b) + c2[2] - c[2]);
+}
+const turnMat = (r, q) => { const c = Math.cos(r), s = Math.sin(r); return { a: c, b: s, c: -s, d: c, e: q[0] - c * q[0] + s * q[1], f: q[1] - s * q[0] - c * q[1] }; };
+// Stood up again over the same place, on the level its lowest point was at.
+function uprightBlock(b) {
+  if (!b.tilt) return b; const l = standPts(b), mid = k => (Math.min(...l.map(q => q[k])) + Math.max(...l.map(q => q[k]))) / 2, x = b.pts.map(q => q[0] / PXM), y = b.pts.map(q => q[1] / PXM), n = Object.assign({}, b); delete n.tilt;
+  return atZ(mapBlock(n, { a: 1, b: 0, c: 0, d: 1, e: (mid(0) - (Math.min(...x) + Math.max(...x)) / 2) * PXM, f: (mid(1) - (Math.min(...y) + Math.max(...y)) / 2) * PXM }), zOf(b) + lowOf(b) - baseOf(b));
+}
 // Floors: a ground floor, then typical floors above. A block can have its own heights.
 const gfOf = b => (b && b.gf > 0) ? b.gf : (P.gf || P.f2f || 4.5);
 const tfOf = b => (b && b.tf > 0) ? b.tf : (P.tf || P.f2f || 4.5);
@@ -2527,6 +2576,16 @@ function fadeBlocks() {
   }
   if (!grip) T.r.shadowMap.needsUpdate = true;
 }
+/* Each drawn piece of a block is made upright at its height, then put where the block stands. seat: the middle of the foot
+   and the tilt. standBlock places it: turned by R about p as well, or moved by the plan map m and lifted, while that is being done. */
+const threeTurn = R => { const s = [0, 2, 1], v = (i, j) => R[s[i] * 3 + s[j]], m = new T.THREE.Matrix4(); m.set(v(0, 0), v(0, 1), v(0, 2), 0, v(1, 0), v(1, 1), v(1, 2), 0, v(2, 0), v(2, 1), v(2, 2), 0, 0, 0, 0, 1); return new T.THREE.Quaternion().setFromRotationMatrix(m); };
+function seatBlock(o, b) { o.userData.y0 = o.position.y; o.userData.seat = { c: footOf(b), R: b.tilt || null }; if (b.tilt) standBlock(o); }
+function standBlock(o, mv) {
+  const { c, R: R0 } = o.userData.seat, y0 = o.userData.y0; let c2 = c, R = R0, k = 1; mv = mv || {};
+  if (mv.R) { c2 = V3.add(mv.p, R3.at(mv.R, V3.sub(c, mv.p))); R = R0 ? R3.mul(mv.R, R0) : mv.R; }
+  if (mv.m) { const m = mv.m, q = mapPt(m, [c[0] * PXM, c[1] * PXM]), t = Math.atan2(m.b, m.a), l = R3.turn([1, 0, 0], [0, 1, 0], t); k = Math.hypot(m.a, m.b); c2 = [q[0] / PXM, q[1] / PXM, c[2] + (mv.dz || 0)]; R = R0 ? R3.mul(R3.mul(l, R0), R3.inv(l)) : null; if (t) R = R ? R3.mul(R, l) : l; }
+  const at = V3.sub([0, 0, y0], c), a = [at[0] * k, at[1] * k, at[2]], w = V3.add(c2, R ? R3.at(R, a) : a); o.position.set(w[0], w[2], w[1]); if (R) o.quaternion.copy(threeTurn(R)); else o.quaternion.identity(); o.scale.set(k, 1, k);
+}
 function build3D() {
   if (!T) return;
   followSketch();   // first, so blocks are drawn with the outline their lines have now
@@ -2534,12 +2593,12 @@ function build3D() {
   scene.background = new THREE.Color(pc.bg);
   T.gCopy.clear(); clearGroup(gBlocks); clearGroup(gSketch); clearGroup(gCand);
   const showFloors = P.showFloors !== false;
-  const selB = sel && sel.blocks ? sel.blocks : null; let tagFrom = 0, tagId = null;
-  const tag = () => { if (tagId) for (let i = tagFrom; i < gBlocks.children.length; i++) gBlocks.children[i].userData.bid = tagId; };
+  const selB = sel && sel.blocks ? sel.blocks : null; let tagFrom = 0, tagId = null, tagOn = null;
+  const tag = () => { if (tagId) for (let i = tagFrom; i < gBlocks.children.length; i++) { const o = gBlocks.children[i]; o.userData.bid = tagId; seatBlock(o, tagOn); } };
   // An outline on one layer can match one on another, so a shape in use is known by its layer too.
   const useKey = (id, src) => id + '|' + src;
   for (const b of blocks()) {
-    tag(); tagFrom = gBlocks.children.length; tagId = b.id;
+    tag(); tagFrom = gBlocks.children.length; tagId = b.id; tagOn = b;
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
     const base = baseOf(b), sel = blkSel === b.id || !!(selB && selB.has(b.id));
     const sol = hasOps(b) ? solidOf(b) : null; if (hasOps(b) && !MF) ensureManifold();
@@ -2583,7 +2642,7 @@ function build3D() {
   }
   tag(); tagId = null;
   fadeBlocks();
-  drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE);
+  { const n = gBlocks.children.length; drawFaceOverlay(THREE, gBlocks, dark); const fb = faceBlock(); if (fb && fb.tilt) for (const o of gBlocks.children.slice(n)) seatBlock(o, fb); } buildGizmo(THREE);
   // Lines lie at their own height; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
   const used = new Set(blocks().filter(b => !b.free).map(b => useKey(b.sheet, b.src)));
@@ -2614,7 +2673,7 @@ function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); if (
 // The sun sits south-west and high over the model; its shadows are worked out again only when the model changes.
 function placeSun() {
   const { sun, r } = T, b = contentBox(), cx = b ? (b[0] + b[2]) / 2 / PXM : 0, cz = b ? (b[1] + b[3]) / 2 / PXM : 0;
-  const hmax = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  const hmax = Math.max(0, ...blocks().map(topOf));
   const box = Math.max(30, b ? Math.max(b[2] - b[0], b[3] - b[1]) / PXM * 0.75 + hmax : 30);
   sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9); sun.target.position.set(cx, 0, cz);
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6;
@@ -2623,10 +2682,10 @@ function placeSun() {
   if (list.length) {
     const m = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)); m.setPosition(sun.position); const inv = m.clone().invert();
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity; const v = new THREE.Vector3();
-    for (const k of list) { const b0 = baseOf(k); for (const q of k.pts) for (const y of [b0, b0 + k.h]) { v.set(q[0] / PXM, y, q[1] / PXM).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+    for (const k of list) { for (const q of standPts(k)) { v.set(q[0], q[2], q[1]).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
     // Shadows fall on the ground plane; take in where the lowest rays meet it as well.
     const dir = new THREE.Vector3().subVectors(sun.target.position, sun.position).normalize();
-    for (const k of list) { const b0 = baseOf(k); for (const q of k.pts) { const t = (b0 + k.h) / Math.max(0.05, -dir.y); v.set(q[0] / PXM + dir.x * t, 0, q[1] / PXM + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
+    for (const k of list) { for (const q of standPts(k)) { const t = q[2] / Math.max(0.05, -dir.y); v.set(q[0] + dir.x * t, 0, q[1] + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
     const pad = 1.5; sc.left = x0 - pad; sc.right = x1 + pad; sc.bottom = y0 - pad; sc.top = y1 + pad; sc.near = Math.max(0.1, -z1 - 5); sc.far = -z0 + 5;
   }
   sc.updateProjectionMatrix();
@@ -2635,7 +2694,7 @@ function placeSun() {
 }
 function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
-  for (const k of blocks()) k.pts.forEach(q => add(q[0], q[1]));
+  for (const k of blocks()) planRing(k).forEach(q => add(q[0], q[1]));
   for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) { const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
   return b;
 }
@@ -2643,7 +2702,7 @@ function frameAll() {
   const b = contentBox(), c = T.cam;
   if (!b) { c.tx = 0; c.tz = 0; c.ty = 0; c.d = 60; return; }
   c.tx = (b[0] + b[2]) / 2 / PXM; c.tz = (b[1] + b[3]) / 2 / PXM;
-  const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM, 10), hmax = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM, 10), hmax = Math.max(0, ...blocks().map(topOf));
   c.ty = hmax * 0.3; c.d = span * 1.6 + hmax;
 }
 const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'East' }, S: { th: 0, name: 'South' }, W: { th: -Math.PI / 2, name: 'West' }, T: { th: 0, name: 'Top', plan: true }, B: { th: 0, name: 'Bottom', plan: true } };
@@ -2680,14 +2739,13 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
   // The fill of a closed shape is out of the way while the lines round it move.
   { const ids = selMoving() ? [...sel.ids] : []; for (const o of T.gCand.children) if (o.userData.src) o.visible = !ids.some(i => o.userData.src.includes(i)); }
   // Blocks in a selection being moved follow it on screen until the move is applied.
-  { const mv = selMoving() && sel.blocks && sel.blocks.size, m = mv ? selMat() : null, r = m ? Math.atan2(m.b, m.a) : 0;
+  { const mv = selMoving() && sel.blocks && sel.blocks.size, m = mv ? selMat() : null;
     // Copying: the originals stay where they are, as stand-ins that share the blocks' own geometry.
     if (!mv || !sel.copy) T.gCopy.clear();
-    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); k.rotation.y = 0; k.position.x = k.position.z = 0; k.position.y = o.userData.y0 === undefined ? o.position.y : o.userData.y0; T.gCopy.add(k); }
+    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); standBlock(k); T.gCopy.add(k); }
     for (const o of T.gBlocks.children) { if (o.userData.bid === undefined) continue;
-      if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
-      if (mv && sel.blocks.has(o.userData.bid)) { o.rotation.y = -r; o.position.x = m.e / PXM; o.position.z = m.f / PXM; o.position.y = o.userData.y0 + (sel.dz || 0); o.scale.x = o.scale.z = Math.hypot(m.a, m.b); o.userData.xfm = 1; }
-      else if (o.userData.xfm) { o.rotation.y = 0; o.position.x = 0; o.position.z = 0; o.position.y = o.userData.y0; o.scale.x = o.scale.z = 1; o.userData.xfm = 0; } } }
+      if (mv && sel.blocks.has(o.userData.bid)) { standBlock(o, sel.tl || { m, dz: sel.dz }); o.userData.xfm = 1; }
+      else if (o.userData.xfm) { standBlock(o); o.userData.xfm = 0; } } }
   const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam(); if (v3d) placeDims();
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
@@ -2767,7 +2825,7 @@ function tap3(x, y) {
   }
   if (hit && hit.kind === 'block') {
     faceSel = null;
-    const b = blocks().find(k => k.id === hit.id), y = hit.point ? hit.point.y - baseOf(b) : b.h;
+    const b = blocks().find(k => k.id === hit.id), y = hit.point ? fromStand(b, toPlan(hit.point))[2] - baseOf(b) : b.h;
     if (blkSel === hit.id && hit.raw) { enterFace(b, hit.raw.object, hit.raw); return; }
     if (blkSel === hit.id && y < b.h - 0.08) {
       // Tap again on a side: pick the floor there.
@@ -2954,19 +3012,19 @@ function placePill() {
   const el = $('#hp');
   if (faceEd && v3d) {
     const prof = faceProfile(), pl = faceEd.plane; let cu = 0, cv = 0, n = 0, mv = -Infinity; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; mv = Math.max(mv, q[1]); })); cu /= n; cv /= n;
-    const top = project3(toThree(T.THREE, planeToWorld(pl, cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
+    const top = project3(toThree(T.THREE, faceAt(cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
     if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
 
-    const g = gizmoRect(), fr = screenRect(prof.flat().map(q => planeToWorld(pl, q[0], q[1], faceEd.d || 0)));
+    const g = gizmoRect(), fr = screenRect(prof.flat().map(q => faceAt(q[0], q[1], faceEd.d || 0)));
     placeClear(el, top, [unionRect([g, fr]), g]);
     return;
   } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, z: faceSel.z, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
-  const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
+  const top = project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h])));
   if (!el.classList.contains('open') || el.dataset.id !== b.id) { el.dataset.id = b.id; renderPill(b); el.classList.add('open'); }
   const z0 = baseOf(b), z1 = z0 + (b.h || 0), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]);
-  placeClear(el, top, [screenRect(ring.map(q => [q[0], q[1], z0]).concat(ring.map(q => [q[0], q[1], z1])))]);
+  placeClear(el, top, [screenRect(ring.map(q => [q[0], q[1], z0]).concat(ring.map(q => [q[0], q[1], z1])).map(q => toStand(b, q)))]);
 }
 let pillMore = false;
 function refreshPill() { const el = $('#hp'); el.classList.remove('open'); $('#bsPop').classList.remove('open'); el.dataset.id = ''; render3D(); }
@@ -3007,8 +3065,8 @@ function gripDown(e) {
   if (faceSel) { blockFromFace(0.1); build3D(); }
   const b = blocks().find(k => k.id === blkSel); if (!b) return;
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
-  const p0 = project3(toV(THREE, cx, cy, baseOf(b) + b.h)), p1 = project3(toV(THREE, cx, cy, baseOf(b) + b.h + 1));
-  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, Math.abs(p1[1] - p0[1])), before };
+  const at = up => project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h + up]))), p0 = at(0), p1 = at(1);
+  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, b.tilt ? D(p1[0] - p0[0], p1[1] - p0[1]) : Math.abs(p1[1] - p0[1])), before };
   try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
@@ -3029,7 +3087,7 @@ addEventListener('pointerup', e => {
 });
 // When a block outgrows the view, move the camera back so the whole block stays in sight.
 function ensureRoom() {
-  if (!T) return; const top = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  if (!T) return; const top = Math.max(0, ...blocks().map(topOf));
   const need2 = top * 1.6 + 12; if (T.cam.d < need2) T.cam.d = need2;
 }
 // Floors taken away take their side edits with them: an edit wholly above the new top is dropped, so it does not come
@@ -3092,7 +3150,7 @@ function moveBlockToSheet(id, toId) {
   const grow = (pts, k) => { const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length; return pts.map(q => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]); };
   const keep = cutKinds; cutKinds = ALL_KINDS.slice();
   const others = blocks().filter(k => k.id !== b.id && k.sheet === from.id).map(k => pickInLoop(from, grow(k.pts, 1.03), 'touch'));
-  const mine = pickInLoop(from, grow(b.pts, 1.03), 'touch'), level = new Set(from.strokes.filter(x => zOf(x) === zOf(b)).map(x => x.id)), ids = new Set([...mine].filter(i => level.has(i) && !others.some(o => o.has(i))));
+  const mine = b.tilt ? new Set() : pickInLoop(from, grow(b.pts, 1.03), 'touch'), level = new Set(from.strokes.filter(x => zOf(x) === zOf(b)).map(x => x.id)), ids = new Set([...mine].filter(i => level.has(i) && !others.some(o => o.has(i))));
   cutKinds = keep;
   const fb = from.strokes.slice(), tb = to.strokes.slice(), bb = blocks().slice();
   to.strokes = to.strokes.concat(from.strokes.filter(x => ids.has(x.id)).map(x => toLayer(x, from, to))); from.strokes = from.strokes.filter(x => !ids.has(x.id));
@@ -3119,7 +3177,7 @@ function glide(to, then) {
   camAnim = requestAnimationFrame(step);
 }
 function elevFrame(k) {
-  const b = contentBox(), hmax = Math.max(3, ...blocks().map(q => baseOf(q) + q.h)), c = T.cam, f = {};
+  const b = contentBox(), hmax = Math.max(3, ...blocks().map(topOf)), c = T.cam, f = {};
   if (!b) return f;
   f.tx = (b[0] + b[2]) / 2 / PXM; f.tz = (b[1] + b[3]) / 2 / PXM;
   if (k === 'T' || k === 'B') { f.ty = k === 'B' ? hmax * 0.3 : 0; f.d = Math.max((b[3] - b[1]) / PXM * 0.7, (b[2] - b[0]) / PXM * 0.7 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); }
@@ -3602,15 +3660,16 @@ const gfaOf = b => floorAreas(b).reduce((a, x) => a + x, 0);
 let faceEd = null;   // { id, plane: {o, U, V, N}, loops: [[u,v]...], tool, regions: [{poly, rect}], lines: [[a,b]], sel, dragD, op }
 // Collect the flat face under a hit: every triangle in the same plane, joined to the one hit, and the outline around them.
 function faceFromHit(mesh, hit) {
-  const g = mesh.geometry, pos = g.attributes.position, mw = mesh.matrixWorld, THREE = T.THREE;
+  // Worked out on the block upright, wherever it stands.
+  const THREE = T.THREE, bk = blocks().find(k => k.id === mesh.userData.id), g = mesh.geometry, pos = g.attributes.position, mw = bk && bk.tilt ? new THREE.Matrix4().makeTranslation(0, mesh.userData.y0, 0) : mesh.matrixWorld, at = toThree(THREE, fromStand(bk, toPlan(hit.point)));
   const P3 = i => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mw);
   const nTri = (g.index ? g.index.count : pos.count) / 3, idx = i => g.index ? g.index.getX(i) : i;
   const tris = [];
   for (let t = 0; t < nTri; t++) { const a = P3(idx(t * 3)), b = P3(idx(t * 3 + 1)), c = P3(idx(t * 3 + 2)); tris.push([a, b, c]); }
   const na0 = g.attributes.normal && !g.index && hit.faceIndex !== undefined ? new THREE.Vector3().fromBufferAttribute(g.attributes.normal, hit.faceIndex * 3) : hit.face.normal.clone();
-  const nh = na0.transformDirection(mw).normalize(), d0 = nh.dot(hit.point);
+  const nh = na0.transformDirection(mw).normalize(), d0 = nh.dot(at);
   // Snap to the block's exact geometry: the screen mesh only keeps about six digits.
-  const bk = blocks().find(k => k.id === mesh.userData.id), ctx = bk ? blockCtx(bk) : { normals: [], pts: [] };
+  const ctx = bk ? blockCtx(bk) : { normals: [], pts: [] };
   const snapCache = new Map(), sp = v => { const k0 = v.x + ',' + v.y + ',' + v.z; let r = snapCache.get(k0); if (!r) snapCache.set(k0, r = snapP(toPlan(v), ctx)); return r; };
   const key = v => sp(v).map(x => x.toFixed(4)).join(',');
   // Triangles in the hit face's plane. The normal attribute holds each triangle's exact face direction (see solidTris).
@@ -3619,13 +3678,13 @@ function faceFromHit(mesh, hit) {
     const n = nAt && !g.index ? new THREE.Vector3().fromBufferAttribute(nAt, t * 3).transformDirection(mw) : cr.normalize();
     return n.dot(nh) > 0.999 && Math.abs(nh.dot(a) - d0) < 0.01 && Math.abs(nh.dot(b) - d0) < 0.01 && Math.abs(nh.dot(c) - d0) < 0.01; });
   // Join triangles that share a corner, starting from the one hit.
-  const start = tris.findIndex((tr, i) => inPlane[i] && pointInTri(hit.point, tr));
+  const start = tris.findIndex((tr, i) => inPlane[i] && pointInTri(at, tr));
   const keep = new Set(); const stack = [start >= 0 ? start : tris.findIndex((t, i) => inPlane[i])];
   const vt = new Map(); tris.forEach((tr, i) => { if (!inPlane[i]) return; tr.forEach(v => { const k = key(v); if (!vt.has(k)) vt.set(k, []); vt.get(k).push(i); }); });
   while (stack.length) { const i = stack.pop(); if (i < 0 || keep.has(i)) continue; keep.add(i); tris[i].forEach(v => vt.get(key(v)).forEach(j => { if (!keep.has(j)) stack.push(j); })); }
   const N = ctx.normals.length ? snapN(toPlan(nh), ctx) : V3.norm(toPlan(nh)), ax = faceAxes(N);
   const offs = [...keep].flatMap(i => tris[i].map(v => V3.dot(sp(v), N))).sort((x, y) => x - y), off = offs[offs.length >> 1];
-  let O = toPlan(hit.point); O = V3.add(O, V3.mul(N, off - V3.dot(O, N)));
+  let O = toPlan(at); O = V3.add(O, V3.mul(N, off - V3.dot(O, N)));
   const uv = p => { const r = V3.sub(p, O); return [V3.dot(r, ax.U), V3.dot(r, ax.V)]; };
   // The outline: the kept triangles merged into one flat shape. Merging, rather than tracing edges, copes with
   // the specks and doubled corners a mesh can have along joins.
@@ -3645,13 +3704,16 @@ function pointInTri(p, [a, b, c]) {
 function simplifyLoop(l) { const out = []; for (let i = 0; i < l.length; i++) { const a = l[(i - 1 + l.length) % l.length], b = l[i], c = l[(i + 1) % l.length]; const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) > 1e-4) out.push(b); } return out.length > 2 ? out : l; }
 const faceArea = loops => { const cs = MF.CrossSection.ofPolygons(loops, 'EvenOdd'); const a = cs.area(); cs.delete(); return a; };
 function planeToWorld(pl, u, v, lift) { return V3.add(V3.add(pl.o, V3.add(V3.mul(pl.U, u), V3.mul(pl.V, v))), V3.mul(pl.N, lift || 0)); }
+const faceBlock = () => faceEd ? blocks().find(k => k.id === faceEd.id) : null;
+// A place on the face, where the block stands.
+const faceAt = (u, v, lift) => toStand(faceBlock(), planeToWorld(faceEd.plane, u, v, lift));
 // Where a screen point meets the face's plane, in face coordinates.
 function screenToFace(x, y) {
   const THREE = T.THREE, pl = faceEd.plane, rc = T.raycaster;
   rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
-  const n = toThree(THREE, pl.N), o = toThree(THREE, pl.o), den = rc.ray.direction.dot(n); if (Math.abs(den) < 1e-6) return null;
+  const fb = faceBlock(), n = toThree(THREE, wayStand(fb, pl.N)), o = toThree(THREE, toStand(fb, pl.o)), den = rc.ray.direction.dot(n); if (Math.abs(den) < 1e-6) return null;
   const t = o.clone().sub(rc.ray.origin).dot(n) / den; if (t < 0 && !(T.cam.axo || T.cam.elev)) return null;
-  const p = toPlan(rc.ray.origin.clone().addScaledVector(rc.ray.direction, t)), r = V3.sub(p, pl.o);
+  const p = fromStand(fb, toPlan(rc.ray.origin.clone().addScaledVector(rc.ray.direction, t))), r = V3.sub(p, pl.o);
   return [V3.dot(r, pl.U), V3.dot(r, pl.V)];
 }
 function inLoops(q, loops) { let inside = false; for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
@@ -3676,7 +3738,7 @@ function enterFace(b, mesh, hit) {
   faceEd = { sid: uid(), id: b.id, plane: f.plane, loops: f.loops, tool: faceEd && faceEd.tool || 'rect', regions: [], lines: [], sel: -1, d: 0, draft: null };
   floorSel = null;
   // On a wall, a tap picks that floor's strip of the face; a double tap takes the whole face.
-  const hp = toPlan(hit.point), r = V3.sub(hp, faceEd.plane.o), q = [V3.dot(r, faceEd.plane.U), V3.dot(r, faceEd.plane.V)];
+  const hp = fromStand(b, toPlan(hit.point)), r = V3.sub(hp, faceEd.plane.o), q = [V3.dot(r, faceEd.plane.U), V3.dot(r, faceEd.plane.V)];
   faceEd.lastTap = { t: performance.now(), q };
   if (isWall()) pickBand(q);
   refreshPill(); build3D();
@@ -3827,7 +3889,7 @@ function fgripDown(e) {
   if (faceEd.sel === -2) { toast('Tap one side of the line first'); return; }
   const THREE = T.THREE, prof = faceProfile(), pl = faceEd.plane;
   let cu = 0, cv = 0, n = 0; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; })); cu /= n; cv /= n;
-  const c = planeToWorld(pl, cu, cv, faceEd.d || 0), p0 = project3(toThree(THREE, c)), p1 = project3(toThree(THREE, V3.add(c, pl.N)));
+  const p0 = project3(toThree(THREE, faceAt(cu, cv, faceEd.d || 0))), p1 = project3(toThree(THREE, faceAt(cu, cv, (faceEd.d || 0) + 1)));
   const dir = [p1[0] - p0[0], p1[1] - p0[1]], ppm = Math.hypot(dir[0], dir[1]) || 1;
   if (!faceEd.before) faceEd.before = blocks().slice();
   fgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, d0: faceEd.d || 0, dir: [dir[0] / ppm, dir[1] / ppm], ppm, moved: false };
@@ -3850,7 +3912,7 @@ function faceCentre() { const prof = faceProfile(); let cu = 0, cv = 0, n = 0; p
 function buildGizmo(THREE) {
   const g = T.gGizmo; clearGroup(g); g.visible = false;
   if (!faceEd || faceEd.sel === -2) return;
-  const pl = faceEd.plane, [cu, cv] = faceCentre(), c = planeToWorld(pl, cu, cv, (faceEd.d || 0) + 0.01);
+  const pl = faceEd.plane, [cu, cv] = faceCentre(), c = faceAt(cu, cv, (faceEd.d || 0) + 0.01);
   const ink = dark ? 0xECEAE5 : 0x1D1D1F, mat = new THREE.MeshBasicMaterial({ color: ink, depthTest: false, transparent: true });
   const ring = new THREE.MeshBasicMaterial({ color: SEL_TINT, depthTest: false, transparent: true, side: THREE.DoubleSide });
   // Built along +Y, one unit long; turned to the face's normal and scaled each frame to keep a steady size on screen.
@@ -3862,7 +3924,7 @@ function buildGizmo(THREE) {
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.15, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.55; hit.userData.gizmo = true;
   [shaft, head, foot, dot, hit].forEach(m => { m.renderOrder = 10; g.add(m); });
   g.position.copy(toThree(THREE, c));
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(THREE, pl.N).normalize());
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(THREE, wayStand(faceBlock(), pl.N)).normalize());
   g.visible = true; sizeGizmo();
 }
 function sizeGizmo() {
@@ -4227,10 +4289,10 @@ function drawFootprints(ctx, v, dpr) {
   for (const b of P.blocks) {
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
-    ctx.beginPath(); b.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
+    const ring = planRing(b); ctx.beginPath(); ring.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
     ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.06)'; if (!T) ctx.fill();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length * v.z + v.x, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length * v.z + v.y;
+    const cx = ring.reduce((a, q) => a + q[0], 0) / ring.length * v.z + v.x, cy = ring.reduce((a, q) => a + q[1], 0) / ring.length * v.z + v.y;
     ctx.font = '600 11px Inter, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = opOf(sh);
     ctx.fillStyle = dark ? 'rgba(236,234,229,.6)' : 'rgba(29,29,31,.55)';
     ctx.fillText(floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', cx, cy + 4); ctx.textAlign = 'start'; ctx.globalAlpha = 1;
@@ -4242,7 +4304,7 @@ function drawFootprints(ctx, v, dpr) {
    block's own menu has Move for the block alone. The selection is dragged as before, or moved and turned with the
    control below: arrows, a square for free moves, and an arc to turn. Each drag is one
    step in the history; Copy leaves the original where it was. */
-const selMoving = () => !!(sel && (sel.dx || sel.dy || sel.dz || sel.rot || (sel.sc && (sel.sc.k !== 1 || sel.sc.e || sel.sc.f))));
+const selMoving = () => !!(sel && (sel.tl || sel.dx || sel.dy || sel.dz || sel.rot || (sel.sc && (sel.sc.k !== 1 || sel.sc.e || sel.sc.f))));
 // A copy being dragged or turned: the original stays on screen where it is.
 const selCopying = () => !!(sel && sel.copy && selMoving());
 // The selection's move as one map on plan points (px): turn about the pivot, then shift.
@@ -4255,20 +4317,23 @@ const mapPt = (m, q) => [m.a * q[0] + m.c * q[1] + m.e, m.b * q[0] + m.d * q[1] 
 function unmapPt(m, q) { const x = q[0] - m.e, y = q[1] - m.f, det = m.a * m.d - m.b * m.c; return [(m.d * x - m.c * y) / det, (-m.b * x + m.a * y) / det]; }
 // Blocks standing inside a loop (every corner inside).
 function inPoly(q, poly) { let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
-function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && b.pts.every(q => inPoly(q, loop))).map(b => b.id)); }
+function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && planRing(b).every(q => inPoly(q, loop))).map(b => b.id)); }
 // The lines that draw a block's outline: most of their length lies along it.
 function outlineStrokes(b) {
+  if (b.tilt) return new Set();
   if (b.holes && b.holes.length) { const ids = outlineStrokes({ sheet: b.sheet, z: b.z, pts: b.pts }); b.holes.forEach(h => outlineStrokes({ sheet: b.sheet, z: b.z, pts: h }).forEach(i => ids.add(i))); return ids; }
   const sh = P.sheets.find(s => s.id === b.sheet); if (!sh) return new Set();
   const tol = 0.35 * PXM, near = q => b.pts.some((a, i) => { const c = b.pts[(i + 1) % b.pts.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < tol; });
   return new Set(sh.strokes.filter(s => s.p.length > 1 && zOf(s) === zOf(b) && !isNote(s) && s.p.filter(near).length >= s.p.length * 0.6).map(s => s.id));
 }
+// A tilt after the plan is turned, scaled by k or mirrored: the block still leans the same way over it.
+function mapTilt(b, m, k) { if (!b.tilt) return null; const A = [m.a / k, m.c / k, 0, m.b / k, m.d / k, 0, 0, 0, 1]; return { tilt: R3.mul(R3.mul(A, b.tilt), R3.inv(A)) }; }
 // A block moved and turned: its outline, and every push and pull with it.
 function mapBlock(b, m) {
   const det = m.a * m.d - m.b * m.c; if (Math.abs(det - 1) > 1e-9) return reshapeBlock(b, m, det);
   const r = Math.atan2(m.b, m.a), c = Math.cos(r), s = Math.sin(r), rot = v => [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
   const mm = q => { const p = mapPt(m, [q[0] * PXM, q[1] * PXM]); return [p[0] / PXM, p[1] / PXM]; };
-  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
+  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }, mapTilt(b, m, 1)); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
   if (b.ops) nb.ops = b.ops.map(o => { const xy = mm(o.o); return Object.assign({}, o, { o: [xy[0], xy[1], o.o[2]], U: rot(o.U), V: rot(o.V), N: rot(o.N) }); });
   return nb;
 }
@@ -4276,7 +4341,7 @@ function mapBlock(b, m) {
 // that go sideways get deeper or shallower with the plan.
 function reshapeBlock(b, m, det) {
   const k = Math.sqrt(Math.abs(det)), ring = l => { const q = l.map(p => mapPt(m, p)); return det < 0 ? q.reverse() : q; };
-  const nb = Object.assign({}, b, { pts: ring(b.pts) }); if (b.holes) nb.holes = b.holes.map(ring);
+  const nb = Object.assign({}, b, { pts: ring(b.pts) }, mapTilt(b, m, k)); if (b.holes) nb.holes = b.holes.map(ring);
   const lin = v => [(m.a * v[0] + m.c * v[1]), (m.b * v[0] + m.d * v[1]), v[2]];
   if (b.ops) nb.ops = b.ops.map(o => {
     const xy = mapPt(m, [o.o[0] * PXM, o.o[1] * PXM]), ax = faceAxes(lin(o.N));
@@ -4292,7 +4357,10 @@ function selCentre() { const b = selBox(); return b ? [(b[0] + b[2]) / 2, (b[1] 
 // Along and across: the first selected block's long side, or the sheet's own axes.
 function selAxes() {
   const b = selBlocks()[0]; if (!b) return [[1, 0], [0, 1]];
+  const flat = k => { const l = Math.hypot(k[0], k[1]); return l > 0.3 ? [k[0] / l, k[1] / l] : null; };
   let best = null, bl = 0; b.pts.forEach((a, i) => { const c = b.pts[(i + 1) % b.pts.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > bl) { bl = l; best = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; } });
+  // Tilted: the way that side runs seen from above or, when it stands nearly straight up, square to the side beside it.
+  if (best && b.tilt) { const v = flat(wayStand(b, [-best[1], best[0], 0])); best = flat(wayStand(b, [best[0], best[1], 0])) || (v && [v[1], -v[0]]) || best; }
   // X points east-ish and Y north-ish (up the screen in plan), whichever way the block's walls were drawn.
   if (best && (best[0] < -1e-9 || (Math.abs(best[0]) <= 1e-9 && best[1] > 0))) best = [-best[0], -best[1]];
   return best ? [best, [-best[1], best[0]]] : [[1, 0], [0, 1]];
@@ -4315,18 +4383,19 @@ function moveBlock(id) {
 }
 
 /* The move-and-turn control: flat marks standing at the selection's turning point, always the same size on screen.
-   Three arrows slide it along its own two sides and straight up; a square slides it freely on its level; an arc turns it
-   about the round dot, which can be dragged to a corner. Tap an arrow or the arc and the number pad opens for it. Under
-   the marks, Copy and the height above the ground: the height works in plan too, where the up arrow points at you.
+   Three arrows slide it along its own two sides and straight up; three squares slide it freely, on its level or on either
+   upright plane; three arcs turn it about the round dot, one on its level and two that tilt blocks over. The dot can be
+   dragged to a corner. Tap an arrow or an arc and the number pad opens for it. Marks seen edge on are left out, so plan has
+   two arrows, one arc and one square. Under the marks, Copy, the height above the ground, and for a tilted block, stand up: the height works in plan too, where the up arrow points at you.
    One drawing serves plan and 3D: marks are laid out in metres [x, y in plan, height] and projected to the screen. */
 const GZ = { arm: 82, arc: 112, sq: 41 };   // px on screen from the dot to the arrows, the arc and the square
 // The lowest height, above their layer's own, of what is picked.
-function selZ() { const zs = zsOf(selStrokes().concat(selBlocks())); return zs.length ? zs[0] : 0; }
+function selZ() { const zs = zsOf(selStrokes()).concat(selBlocks().map(b => zOf(b) + lowOf(b) - baseOf(b))); return zs.length ? Math.min(...zs) : 0; }
 function xfBase() { const sh = P.sheets.find(s => s.id === sel.sheet); return (sh ? sh.height : 0) + selZ() + 0.03; }
 // The selection's outline on the ground, after the move so far (plan px).
 function selGroundPts() {
   const m = selMat(), b = selBox(), pts = []; if (!b) return pts;
-  for (const k of selBlocks()) k.pts.forEach(q => pts.push(mapPt(m, q)));
+  for (const k of selBlocks()) planRing(k).forEach(q => pts.push(mapPt(m, q)));
   if (!pts.length) [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach(q => pts.push(mapPt(m, q)));
   return pts;
 }
@@ -4347,7 +4416,7 @@ function gizPx(p) {
 }
 // Its turning point, after the move so far: half way up the blocks unless the dot was put elsewhere.
 function gizPivot() {
-  const q = sel.sc ? selCentre() : sel.pv || (sel.pv = selCentre()), base = xfBase() - 0.03, top = Math.max(0, ...selBlocks().map(b => baseOf(b) + b.h - base));
+  const q = sel.sc ? selCentre() : sel.pv || (sel.pv = selCentre()), base = xfBase() - 0.03, top = Math.max(0, ...selBlocks().map(b => topOf(b) - base));
   return [(q[0] + sel.dx) / PXM, (q[1] + sel.dy) / PXM, base + (sel.pvz === undefined ? top / 2 : Math.min(sel.pvz, top)) + (sel.dz || 0)];
 }
 // Where the marks stand: at the turning point, or as near as the screen allows when that is out of view or under a panel.
@@ -4366,6 +4435,11 @@ function gizWays() {
   if (v3d && Math.sin(T.cam.ph) > 0.12) { const e = [Math.sin(T.cam.th), Math.cos(T.cam.th)], to = k => { const d = dialDir(k); return d[0] * e[0] + d[1] * e[1]; }; if (to('a0') < -1e-6) x = 'a2'; if (to('a1') < -1e-6) y = 'a3'; }
   return [x, y];
 }
+// The two ways a square slides along, or an arc turns between: a mark's plane (unit, in plan metres).
+function gizPlane(kind) { const [x, y] = gizWays().map(k => [...dialDir(k), 0]), up = [0, 0, 1]; return kind === 'turn' || kind === 'free' ? [x, y] : kind === 'tx' || kind === 'sy' ? [y, up] : kind === 'ty' || kind === 'sx' ? [x, up] : null; }
+const isTurn = kind => kind === 'turn' || kind === 'tx' || kind === 'ty';
+// Which way round is clockwise as you see it: 1 when that is from the plane's first way to its second. Turning on the level always counts from above.
+function gizSign(kind, [u, v]) { if (kind === 'turn') return V3.cross(u, v)[2] > 0 ? 1 : -1; const o = gizAt(), k = gizPx(o) * 40, c = gizScreen(o), a = gizScreen(V3.add(o, V3.mul(u, k))), b = gizScreen(V3.add(o, V3.mul(v, k))); return (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]) > 0 ? 1 : -1; }
 function gizMarks() {
   if (!gizOn() || (v3d && !T)) return [];
   const o = gizAt(), k = gizPx(o), out = [], up = [0, 0, 1], [kx, ky] = gizWays(), x = [...dialDir(kx), 0], y = [...dialDir(ky), 0];
@@ -4375,11 +4449,16 @@ function gizMarks() {
     if (Math.abs(V3.dot(a, look)) > 0.96) return; let w = V3.cross(a, look); w = V3.mul(w, 1 / Math.hypot(...w)); const L = GZ.arm;
     add(kind, [[-20, -2.6], [4, -2.6], [4, -10], [19, 0], [4, 10], [4, 2.6], [-20, 2.6]].map(q => at(a, w, L + q[0], q[1])));
   };
-  if (Math.abs(look[2]) > 0.16) {   // on the level: not when it is seen edge on
-    const R = GZ.arc, D = Math.PI / 180, half = 15 * GZ.arm / R, tip = 27 * GZ.arm / R, p = [], q = (r, d) => p.push(at(x, y, Math.cos(d * D) * r, Math.sin(d * D) * r));
+  // An arc and a square on the plane of u and v: not when it is seen edge on.
+  const R = GZ.arc, D = Math.PI / 180, half = 15 * GZ.arm / R, tip = 27 * GZ.arm / R, c = GZ.sq, seen = (u, v) => Math.abs(V3.dot(V3.cross(u, v), look)) > 0.16;
+  const arc = (kind, u, v) => {
+    const p = [], q = (r, d) => p.push(at(u, v, Math.cos(d * D) * r, Math.sin(d * D) * r));
     for (let i = -4; i <= 4; i++) q(R + 2.2, 45 + half * i / 4); q(R + 9, 45 + half); q(R - 1, 45 + tip); q(R - 9, 45 + half);
-    for (let i = 4; i >= -4; i--) q(R - 2.2, 45 + half * i / 4); q(R - 9, 45 - half); q(R - 1, 45 - tip); q(R + 9, 45 - half);
-    add('turn', p); const c = GZ.sq; add('free', [[c - 10, c - 10], [c + 10, c - 10], [c + 10, c + 10], [c - 10, c + 10]].map(m => at(x, y, m[0], m[1])));
+    for (let i = 4; i >= -4; i--) q(R - 2.2, 45 + half * i / 4); q(R - 9, 45 - half); q(R - 1, 45 - tip); q(R + 9, 45 - half); add(kind, p);
+  };
+  for (const [turn, slide, u, v] of [['turn', 'free', x, y], ['tx', 'sy', y, up], ['ty', 'sx', x, up]]) {
+    if (!seen(u, v)) continue; if (turn === 'turn' || (sel.blocks && sel.blocks.size)) arc(turn, u, v);   // lines lie flat: only blocks tilt
+    add(slide, [[c - 10, c - 10], [c + 10, c - 10], [c + 10, c + 10], [c - 10, c + 10]].map(m => at(u, v, m[0], m[1])));
   }
   arrow(kx, x); arrow(ky, y); arrow('z', up);
   const d = gizScreen(gizPivot()); if (d[2] < 1) out.push({ kind: 'dot', s: [d], c: d });
@@ -4403,10 +4482,10 @@ const mLen = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
 function drawGiz() {
   placeTfDots(); const el = $('#giz'), chips = $('#gizChips'), marks = gizMarks();
   if (!marks.length) { if (el.firstChild) el.innerHTML = ''; chips.style.display = 'none'; return; }
-  const OR = '#F26B1D', path = q => 'M' + q.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z', z = xfBase() - 0.03 + (sel.dz || 0), busy = xfDrag && xfDrag.moved; let h = '';
+  const OR = '#F26B1D', path = q => 'M' + q.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z', tb = sel.tl ? selBlocks().map(b => tiltBlock(b, sel.tl.R, sel.tl.p)) : null, z = tb ? Math.min(...tb.map(lowOf)) : xfBase() - 0.03 + (sel.dz || 0), busy = xfDrag && xfDrag.moved; let h = '';
   // Off the ground: its outline stays drawn below, with the height between.
   if (v3d && Math.abs(z) > 0.04 && Math.sin(T.cam.ph) > 0.12) {
-    const m = selMat(), bl = selBlocks(), rings = bl.length ? bl.slice(0, 30).map(b => b.pts.map(q => mapPt(m, q))) : [selGroundPts()], g = rings.map(l => l.map(q => [q[0] / PXM, q[1] / PXM, 0]));
+    const m = selMat(), bl = tb || selBlocks(), rings = bl.length ? bl.slice(0, 30).map(b => planRing(b).map(q => mapPt(m, q))) : [selGroundPts()], g = rings.map(l => l.map(q => [q[0] / PXM, q[1] / PXM, 0]));
     const line = q => `<path d="${q}" fill="none" stroke="${OR}" stroke-width="1.4"`; let at = null, bx = -1e9;
     for (const l of g) { const q = l.map(gizScreen); if (q.some(p => p[2] >= 1)) continue; h += line(path(q)) + ' stroke-dasharray="5 4"/>'; q.forEach((p, i) => { if (p[0] > bx) { bx = p[0]; at = l[i]; } }); }
     if (at) { const p0 = gizScreen(at), p1 = gizScreen([at[0], at[1], z]); if (p1[2] < 1) { h += line(`M${p0[0]} ${p0[1]}L${p1[0]} ${p1[1]}M${p0[0] - 5} ${p0[1]}h10M${p1[0] - 5} ${p1[1]}h10`) + '/>'; h += `<text x="${p0[0] + 10}" y="${(p0[1] + p1[1]) / 2 + 5}">${mLen(z)} m</text>`; } }
@@ -4414,7 +4493,7 @@ function drawGiz() {
   if (busy) {   // the line or circle it is moving along
     const o = gizAt(), k = gizPx(o), d = xfDrag.dir;
     if (d) { const q = [-1, 1].map(t => gizScreen(V3.add(o, V3.mul(d, t * 900 * k)))); if (q.every(p => p[2] < 1)) h += `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}" stroke="${OR}" stroke-width="1.2"/>`; }
-    if (xfDrag.kind === 'turn') h += `<path d="${path(Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24; return gizScreen(V3.add(o, [Math.cos(a) * GZ.arc * k, Math.sin(a) * GZ.arc * k, 0])); }))}" fill="none" stroke="${OR}" stroke-width="1.2"/>`;
+    if (isTurn(xfDrag.kind)) h += `<path d="${path(Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24, [u, v] = xfDrag.plane; return gizScreen(V3.add(o, V3.add(V3.mul(u, Math.cos(a) * GZ.arc * k), V3.mul(v, Math.sin(a) * GZ.arc * k)))); }))}" fill="none" stroke="${OR}" stroke-width="1.2"/>`;
     if (xfDrag.catch) for (const c of xfDrag.catch) h += `<circle cx="${c.s[0]}" cy="${c.s[1]}" r="4" class="ct"/>`;
   }
   for (const m of marks) {
@@ -4428,7 +4507,7 @@ function drawGiz() {
   chips.style.display = busy ? 'none' : 'flex'; chips.style.left = clamp(o[0], 84, innerWidth - 84) + 'px'; chips.style.top = (low < innerHeight - 150 ? low : Math.min(...ys) - 64) + 'px';
   const t = (z > 0.04 ? '+' : '') + mLen(z) + ' m', lv = $('#gizLev span'); if (lv.textContent !== t) lv.textContent = t;
   if (!$('#gizCopy').firstChild) $('#gizCopy').innerHTML = LINE.copy;
-  $('#gizCopy').setAttribute('aria-pressed', !!sel.copy); $('#gizCopy').classList.toggle('on', !!sel.copy);
+  $('#gizUp').style.display = selBlocks().some(b => b.tilt) ? '' : 'none'; $('#gizCopy').setAttribute('aria-pressed', !!sel.copy); $('#gizCopy').classList.toggle('on', !!sel.copy);
 }
 // Where the pointer meets the selection's level, in plan px.
 function xfGround(x, y) { if (!v3d) return toWorld(x, y); const q = planeHit(x, y, xfBase()); return q ? [q[0], q[1]] : null; }
@@ -4438,24 +4517,33 @@ function dialDir(kind) { const [u, v] = selAxes(), r = sel.rot || 0, c = Math.co
 const xfWay = kind => kind === 'z' ? [0, 0, 1] : kind[0] === 'a' ? [...dialDir(kind), 0] : null;
 // How far along a way the line of sight passes nearest to it, and where it meets a level (metres).
 function rayAlong(r, o, a) { const w = V3.add(r.o, V3.mul(o, -1)), k = V3.dot(a, r.d), den = 1 - k * k; return den < 1e-4 ? null : (V3.dot(w, a) - V3.dot(w, r.d) * k) / den; }
-function rayLevel(r, z) { if (Math.abs(r.d[2]) < 0.02) return null; const t = (z - r.o[2]) / r.d[2]; return v3d && t < 0 && !camNow().isOrthographicCamera ? null : [r.o[0] + r.d[0] * t, r.o[1] + r.d[1] * t]; }
+function rayPlane(r, o, n) { const den = V3.dot(r.d, n); if (Math.abs(den) < 0.02) return null; const t = V3.dot(V3.sub(o, r.o), n) / den; return v3d && t < 0 && !camNow().isOrthographicCamera ? null : V3.add(r.o, V3.mul(r.d, t)); }
 // Heights a move straight up or down stops at: the ground, its layer, and the feet and roofs of the other blocks.
-function xfLevels() { const sh = P.sheets.find(s => s.id === sel.sheet), zs = [0, sh ? sh.height : 0]; for (const b of blocks()) { if (sel.blocks && sel.blocks.has(b.id) && !sel.copy) continue; const s = sheetOf(b); if (s && !s.visible) continue; zs.push(baseOf(b), baseOf(b) + b.h); } return zs; }
+function xfLevels() { const sh = P.sheets.find(s => s.id === sel.sheet), zs = [0, sh ? sh.height : 0]; for (const b of blocks()) { if (sel.blocks && sel.blocks.has(b.id) && !sel.copy) continue; const s = sheetOf(b); if (s && !s.visible) continue; zs.push(lowOf(b), topOf(b)); } return zs; }
 // Places the turning point can go: the centre, the corners and the middles of the sides, at the foot and at the roof.
 function pivotSpots() {
   const bl = selBlocks(), base = xfBase() - 0.03, out = [], b = selBox(); if (!b) return out;
   const put = (q, z) => out.push({ q, z }), ring = (l, zs) => l.forEach((a, i) => { const c = l[(i + 1) % l.length]; for (const z of zs) { put(a, z); put([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], z); } });
-  const top = Math.max(0, ...bl.map(k => baseOf(k) + k.h - base)); put(selCentre(), top ? undefined : 0);
+  const top = Math.max(0, ...bl.map(k => topOf(k) - base)); put(selCentre(), top ? undefined : 0);
   const sharp = bl.length && bl.length < 6 && bl.every(k => k.pts.length <= 12);
-  if (sharp) for (const k of bl) ring(k.pts, v3d ? [baseOf(k) - base, baseOf(k) - base + k.h] : [0]);
+  if (sharp) for (const k of bl) {
+    if (!k.tilt || !v3d) { ring(planRing(k), v3d ? [baseOf(k) - base, baseOf(k) - base + k.h] : [0]); continue; }
+    const c = standPts(k), n = k.pts.length, at = p => put([p[0] * PXM, p[1] * PXM], p[2] - base); c.forEach((a, i) => { const e = c[i < n ? (i + 1) % n : n + (i + 1) % n]; at(a); at(V3.mul(V3.add(a, e), 0.5)); });
+  }
   else ring([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], top && v3d ? [0, top] : [0]);
   return out.map(k => Object.assign(k, { s: gizScreen([k.q[0] / PXM, k.q[1] / PXM, base + (k.z === undefined ? top / 2 : k.z)]) })).filter(k => k.s[2] < 1);
 }
 let xfDrag = null;
+// A move up or down by raw metres (d in steps) stops at a level it comes near.
+function catchLevel(g, raw, d) {
+  const z0 = xfBase() - 0.03, near = gizPx(g.o) * 10; let on = null;
+  for (const l of xfLevels()) { const far = Math.abs(z0 + raw - l); if (far < near && (on === null || far < Math.abs(z0 + raw - on))) on = l; }
+  return on === null ? d : on - z0;
+}
 function xfDown(e, kind) {
   e.preventDefault(); e.stopPropagation(); if (!sel.pv) sel.pv = selCentre();
-  const o = gizAt(), p = gizPivot(), ways = gizWays(), r = gizRay(e.clientX, e.clientY), dir = xfWay(kind);
-  xfDrag = { id: e.pointerId, kind, o, ways, dir, off: V3.add(o, V3.mul(p, -1)), t0: dir ? rayAlong(r, o, dir) : 0, p0: rayLevel(r, o[2]), moved: false, x0: e.clientX, y0: e.clientY };
+  const o = gizAt(), p = gizPivot(), ways = gizWays(), r = gizRay(e.clientX, e.clientY), dir = xfWay(kind), plane = gizPlane(kind), n = plane && V3.cross(plane[0], plane[1]);
+  xfDrag = { id: e.pointerId, kind, o, ways, dir, plane, n, sign: plane ? gizSign(kind, plane) : 1, p, off: V3.add(o, V3.mul(p, -1)), t0: dir ? rayAlong(r, o, dir) : 0, p0: n && rayPlane(r, o, n), moved: false, x0: e.clientX, y0: e.clientY };
   xfActive(kind); try { (v3d ? T.c : stage).setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
@@ -4467,19 +4555,19 @@ addEventListener('pointermove', e => {
     if (best) { sel.pv = best.q.slice(); sel.pvz = best.z; g.off = [0, 0, 0]; } label = 'Turns about here';
   } else if (g.dir) {
     const t = rayAlong(r, g.o, g.dir); if (t === null || g.t0 === null) return; let d = step(t - g.t0);
-    if (g.kind === 'z') {
-      const z0 = xfBase() - 0.03, near = gizPx(g.o) * 10; let on = null; for (const l of xfLevels()) if (Math.abs(z0 + t - g.t0 - l) < near && (on === null || Math.abs(z0 + t - g.t0 - l) < Math.abs(z0 + t - g.t0 - on))) on = l;
-      if (on !== null) d = on - z0; sel.dz = d; label = (d < 0 ? '↓ ' : '↑ ') + mLen(Math.abs(d)) + ' m';
-    } else { sel.dx = g.dir[0] * d * PXM; sel.dy = g.dir[1] * d * PXM; label = mLen(d) + ' m'; }
+    if (g.kind === 'z') { d = catchLevel(g, t - g.t0, d); sel.dz = d; label = (d < 0 ? '↓ ' : '↑ ') + mLen(Math.abs(d)) + ' m'; }
+    else { sel.dx = g.dir[0] * d * PXM; sel.dy = g.dir[1] * d * PXM; label = mLen(d) + ' m'; }
   } else {
-    const p = rayLevel(r, g.o[2]); if (!p || !g.p0) return;
-    if (g.kind === 'turn') {
-      const a0 = Math.atan2(g.p0[1] - g.o[1], g.p0[0] - g.o[0]), a1 = Math.atan2(p[1] - g.o[1], p[0] - g.o[0]);
-      let deg = (a1 - a0) * 180 / Math.PI; deg = ((deg + 540) % 360) - 180; const s15 = Math.round(deg / 15) * 15; deg = Math.abs(deg - s15) < 3 ? s15 : Math.round(deg);
-      sel.rot = deg * Math.PI / 180; label = (deg > 0 ? '⟳ ' : '⟲ ') + Math.abs(deg) + '°';
+    const p = rayPlane(r, g.o, g.n); if (!p || !g.p0) return; const [u, v] = g.plane;
+    if (isTurn(g.kind)) {
+      const way = q => { const w = V3.sub(q, g.o); return Math.atan2(V3.dot(w, v), V3.dot(w, u)); };
+      let deg = (way(p) - way(g.p0)) * 180 / Math.PI * g.sign; deg = ((deg + 540) % 360) - 180; const s15 = Math.round(deg / 15) * 15; deg = Math.abs(deg - s15) < 3 ? s15 : Math.round(deg);
+      if (g.kind === 'turn') sel.rot = deg * Math.PI / 180; else sel.tl = deg ? { R: R3.turn(u, v, deg * g.sign * Math.PI / 180), p: g.p } : null;
+      label = (deg > 0 ? '⟳ ' : '⟲ ') + Math.abs(deg) + '°';
     } else {
-      const [u, v] = selAxes(), dd = [p[0] - g.p0[0], p[1] - g.p0[1]], a = step(dd[0] * u[0] + dd[1] * u[1]), b = step(dd[0] * v[0] + dd[1] * v[1]); if (Math.hypot(a, b) > 2000) return;
-      sel.dx = (u[0] * a + v[0] * b) * PXM; sel.dy = (u[1] * a + v[1] * b) * PXM; label = Math.hypot(a, b).toFixed(1) + ' m';
+      const w = V3.sub(p, g.p0), a = step(V3.dot(w, u)), raw = V3.dot(w, v); let b = step(raw); if (Math.hypot(a, b) > 2000) return;
+      if (g.kind !== 'free') { b = catchLevel(g, raw, b); sel.dx = u[0] * a * PXM; sel.dy = u[1] * a * PXM; sel.dz = b; label = mLen(Math.abs(a)) + ' m  ' + (b < 0 ? '↓ ' : '↑ ') + mLen(Math.abs(b)) + ' m'; }
+      else { sel.dx = (u[0] * a + v[0] * b) * PXM; sel.dy = (u[1] * a + v[1] * b) * PXM; label = Math.hypot(a, b).toFixed(1) + ' m'; }
     }
   }
   showDim(e.clientX, e.clientY, label); setLo(true); need(); if (v3d) live3(); render3D();
@@ -4487,16 +4575,16 @@ addEventListener('pointermove', e => {
 const xfUp = e => {
   const g = xfDrag; if (!g || e.pointerId !== g.id) return; xfDrag = null; setLo(false); $('#fdim').classList.remove('open'); xfActive(null); if (!sel) return;
   if (g.moved) { commitMove(); renderSelbar(); need(); return; }
-  if (e.type === 'pointerup' && (g.dir || g.kind === 'turn')) xfPad(g.kind, g.dir);   // a tap: the number pad, for this way or for turning
+  if (e.type === 'pointerup' && (g.dir || isTurn(g.kind))) xfPad(g.kind, g.dir);   // a tap: the number pad, for this way or for turning
 };
 addEventListener('pointerup', xfUp); addEventListener('pointercancel', xfUp);
 // The pad for a move, a turn or the height. It opens beside the control, never over it.
 function xfPad(kind, dir) {
   let inp = $('#xfIn'); if (!inp) { inp = document.createElement('input'); inp.type = 'number'; inp.id = 'xfIn'; inp.className = 'xfIn'; document.body.appendChild(inp); inp.addEventListener('change', () => xfType(inp.dataset.kind, parseFloat(inp.value))); }
   inp.dataset.kind = kind; inp.value = kind === 'lev' ? mLen(xfBase() - 0.03) : '0';
-  inp.setAttribute('aria-label', kind === 'turn' ? 'Turn clockwise, in degrees' : kind === 'lev' ? 'Height above the ground, in metres' : 'Move this way, in metres');
-  inp.setAttribute('inputmode', 'decimal'); inp.step = kind === 'turn' ? '1' : '0.1';
-  inp.dataset.title = kind === 'turn' ? '⟳  Turn' : kind === 'lev' ? 'Height above the ground' : 'Move ' + dirGlyph(dir);
+  inp.setAttribute('aria-label', kind === 'turn' ? 'Turn clockwise, in degrees' : isTurn(kind) ? 'Tilt clockwise as you see it, in degrees' : kind === 'lev' ? 'Height above the ground, in metres' : 'Move this way, in metres');
+  inp.setAttribute('inputmode', 'decimal'); inp.step = isTurn(kind) ? '1' : '0.1';
+  inp.dataset.title = kind === 'turn' ? '⟳  Turn' : isTurn(kind) ? '⟳  Tilt' : kind === 'lev' ? 'Height above the ground' : 'Move ' + dirGlyph(dir);
   const r = dialRect(); if (r) { inp.style.left = r.x0 + 'px'; inp.style.top = r.y0 + 'px'; inp.style.width = (r.x1 - r.x0) + 'px'; inp.style.height = (r.y1 - r.y0) + 'px'; }
   npPrep(inp); npOpen(inp);
 }
@@ -4516,7 +4604,7 @@ function dirGlyph(dir) {
 // Typed moves, turns and heights, from the pad.
 function xfType(kind, v) {
   if (!sel || !isFinite(v) || (!v && kind !== 'lev')) return; commitMove(); if (!sel.pv) sel.pv = selCentre();
-  if (kind === 'turn') sel.rot = v * Math.PI / 180; else if (kind === 'lev') sel.dz = v - (xfBase() - 0.03); else if (kind === 'z') sel.dz = v;
+  if (kind === 'turn') sel.rot = v * Math.PI / 180; else if (isTurn(kind)) { const q = gizPlane(kind), t = v * gizSign(kind, q); if (v % 360) sel.tl = { R: R3.turn(q[0], q[1], t * Math.PI / 180), p: gizPivot() }; } else if (kind === 'lev') sel.dz = v - (xfBase() - 0.03); else if (kind === 'z') sel.dz = v;
   else { const d = dialDir(kind), L = v * PXM; sel.dx = d[0] * L; sel.dy = d[1] * L; }
   if (Math.abs(sel.dz) < 1e-6) sel.dz = 0; commitMove(); renderSelbar(); need(); render3D();
 }
@@ -5273,7 +5361,7 @@ function drawRepeatLive(lx, DPR, V) {
     lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y); lx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     if (!plain) for (const s of src) drawStroke(lx, s, 0.5);
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.strokeStyle = '#F26B1D'; lx.lineWidth = 1.2 / V.z; lx.fillStyle = 'rgba(242,107,29,.12)';
-    for (const l of plain ? [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]] : bs.map(k => k.pts)) { lx.beginPath(); l.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1])); lx.closePath(); lx.fill(); lx.stroke(); }
+    for (const l of plain ? [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]] : bs.map(planRing)) { lx.beginPath(); l.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1])); lx.closePath(); lx.fill(); lx.stroke(); }
   }
 }
 // The dots to drag, where they are on the drawing.
@@ -5696,11 +5784,12 @@ function dimList() {
   }
   // A block with no lines of its own is measured, and changed, by its outline.
   for (const b of bare) {
-    const g = ringGeo(b.pts), z = baseOf(b), h = b.h, lock = hasOps(b), put = pts => pts && commitRing(b, pts);
+    const n0 = list.length, g = ringGeo(b.pts), z = baseOf(b), h = b.h, lock = hasOps(b), put = pts => pts && commitRing(b, pts);
     if (g.type === 'circle') push({ kind: 'rad', full: true, c: g.c, r: g.r, a: -Math.PI / 4, z, h, lock, v: g.r, set: v => put(b.pts.map(q => vadd(g.c, vsub(q, g.c), v / g.r))) });
     else sizes(g, z, lock, change => { const q = change(g, 0, [false, false]); return put(q && pathPoints(q).slice(0, -1)); }, h);
+    if (b.tilt) list.slice(n0).forEach(d => { d.on = b; });
   }
-  if (v3d) for (const b of bl) push({ kind: 'h', pts: b.pts, z: baseOf(b), h: b.h, v: b.h * PXM, set: v => { const h = r2(v / PXM); if (h < 0.1 || h >= 1000) return false; if (isStacked(b)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); refreshPill(); return true; } });
+  if (v3d) for (const b of bl) push({ kind: 'h', on: b.tilt && b, pts: b.pts, z: baseOf(b), h: b.h, v: b.h * PXM, set: v => { const h = r2(v / PXM); if (h < 0.1 || h >= 1000) return false; if (isStacked(b)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); refreshPill(); return true; } });
   return list;
 }
 // Put changed strokes in place as one step, with the blocks that stand on them and the drawn dimensions that measure them.
@@ -5724,7 +5813,10 @@ function commitDim(sh, next, moved) {
 }
 function commitRing(b, pts) {
   if ((b.holes || []).some(h => !h.every(q => inPoly(q, pts)))) return false;
-  const before = blocks().slice(); P.blocks = before.map(k => k.id === b.id ? Object.assign({}, k, { pts }) : k); recordBlocks(before); dimDone(); return true;
+  let nb = Object.assign({}, b, { pts });
+  // Tilted: a corner that keeps its place on the block keeps its place in the model too.
+  if (b.tilt) { const q = pts.find(p => b.pts.some(o => D(o[0] - p[0], o[1] - p[1]) < 1e-6)) || pts[0], p = [q[0] / PXM, q[1] / PXM, baseOf(b)], d = V3.sub(toStand(b, p), toStand(nb, p)); nb = atZ(mapBlock(nb, { a: 1, b: 0, c: 0, d: 1, e: d[0] * PXM, f: d[1] * PXM }), zOf(b) + d[2]); }
+  const before = blocks().slice(); P.blocks = before.map(k => k.id === b.id ? nb : k); recordBlocks(before); dimDone(); return true;
 }
 function dimDone() { if (sel) { sel.pv = selCentre(); } dirty(); renderTL(); renderAreas(); if (T) build3D(); if (v3d) refreshPill(); if (sel) renderSelbar(); need(); }
 const DIM_HELD = 'Pushes and pulls hold this block\'s outline, so its sides can\'t be typed';
@@ -5735,17 +5827,17 @@ const DIM_HELD = 'Pushes and pulls hold this block\'s outline, so its sides can\
 function placeDims() {
   const box = $('#dims'), list = dimList(), svg = box.firstElementChild, btns = [...box.querySelectorAll('button')]; let out = '', used = 0;
   if (list.length) {
-    const at = (q, z) => v3d ? project3(toV(T.THREE, q[0], q[1], z)) : [q[0] * V.z + V.x, q[1] * V.z + V.y, 0], X0 = 10, X1 = innerWidth - 10, Y0 = 66, Y1 = innerHeight - 10, H2 = 13;
+    const at = (q, z, b) => { if (b) { const p = toStand(b, [q[0] / PXM, q[1] / PXM, z]); q = [p[0] * PXM, p[1] * PXM]; z = p[2]; } return v3d ? project3(toV(T.THREE, q[0], q[1], z)) : [q[0] * V.z + V.x, q[1] * V.z + V.y, 0]; }, X0 = 10, X1 = innerWidth - 10, Y0 = 66, Y1 = innerHeight - 10, H2 = 13;
     const giz = gizBoxes(), taken = uiRects().concat(giz), f = v => v.toFixed(1), ln = (a, b, c) => `<path class="${c || ''}" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`;
     // In 3D a side is marked on the ground when it faces you, and along the top of its block when the block would hide it.
     // Of two equal sides the one facing you is marked.
-    const eye = v3d ? camNow().position : null, faces = d => vdot([eye.x * PXM - (d.a[0] + d.b[0]) / 2, eye.z * PXM - (d.a[1] + d.b[1]) / 2], d.n) > 0, up = d => v3d && d.h && d.kind !== 'h' && (d.kind === 'rad' || !faces(d)) ? d.z + d.h : d.z;
+    const eye = v3d ? camNow().position : null, faces = d => { const e = fromStand(d.on, toPlan(eye)); return vdot([e[0] * PXM - (d.a[0] + d.b[0]) / 2, e[1] * PXM - (d.a[1] + d.b[1]) / 2], d.n) > 0; }, up = d => v3d && d.h && d.kind !== 'h' && (d.kind === 'rad' || !faces(d)) ? d.z + d.h : d.z;
     const shown = list.filter(d => d.kind !== 'len' || (d.twin !== undefined && d.twin !== null ? v3d && d.h && faces(d) && !faces(list[d.twin]) : !(v3d && d.h && !faces(d) && list.some(o => o.twin === d.key && faces(o)))));
     const marks = shown.map(d => {
       const z = up(d);
-      if (d.kind === 'rad') { const k = at(d.c, z), e = at([d.c[0] + d.r * Math.cos(d.a), d.c[1] + d.r * Math.sin(d.a)], z); return { d, k, px: k[2] < 1 && e[2] < 1 ? D(e[0] - k[0], e[1] - k[1]) * (d.full ? 2 : 0.5) : 0 }; }
-      let A, B, e; if (d.kind === 'h') { let s = null; for (const q of d.pts) { const p = at(q, d.z), t = at(q, d.z + d.h); if (p[2] < 1 && t[2] < 1 && (!s || p[0] > s[0][0])) s = [p, t]; } if (!s) return { d, px: 0 }; [A, B] = s; e = [1, 0]; }
-      else { A = at(d.a, z); B = at(d.b, z); const m = [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2], p = at(m, z), q = at(vadd(m, d.n, 0.05 * D(d.b[0] - d.a[0], d.b[1] - d.a[1])), z); e = vunit(vsub(q, p)); const u = vunit(vsub(B, A)); if (Math.abs(vcross(u, e)) < 0.35) { const s = vcross(u, e) < 0 ? -1 : 1; e = [-u[1] * s, u[0] * s]; } }
+      if (d.kind === 'rad') { const k = at(d.c, z, d.on), e = at([d.c[0] + d.r * Math.cos(d.a), d.c[1] + d.r * Math.sin(d.a)], z, d.on); return { d, k, px: k[2] < 1 && e[2] < 1 ? D(e[0] - k[0], e[1] - k[1]) * (d.full ? 2 : 0.5) : 0 }; }
+      let A, B, e; if (d.kind === 'h') { let s = null; for (const q of d.pts) { const p = at(q, d.z, d.on), t = at(q, d.z + d.h, d.on); if (p[2] < 1 && t[2] < 1 && (!s || p[0] > s[0][0])) s = [p, t]; } if (!s) return { d, px: 0 }; [A, B] = s; e = [1, 0]; }
+      else { A = at(d.a, z, d.on); B = at(d.b, z, d.on); const m = [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2], p = at(m, z, d.on), q = at(vadd(m, d.n, 0.05 * D(d.b[0] - d.a[0], d.b[1] - d.a[1])), z, d.on); e = vunit(vsub(q, p)); const u = vunit(vsub(B, A)); if (Math.abs(vcross(u, e)) < 0.35) { const s = vcross(u, e) < 0 ? -1 : 1; e = [-u[1] * s, u[0] * s]; } }
       return { d, A, B, e, px: A[2] < 1 && B[2] < 1 ? D(B[0] - A[0], B[1] - A[1]) : 0 };
     }).sort((a, b) => (b.d.key === dimOn) - (a.d.key === dimOn) || (a.d.kind === 'rad' && !a.d.full) - (b.d.kind === 'rad' && !b.d.full) || b.px - a.px);
     for (const k of marks) {
@@ -5755,7 +5847,7 @@ function placeDims() {
       let r = null, p = null, art = '';
       if (d.kind === 'rad') {
         for (const da of d.full ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [0, d.w, -d.w]) {
-          const t = d.a + da, q = at([d.c[0] + d.r * Math.cos(t), d.c[1] + d.r * Math.sin(t)], up(d)), e = vunit(vsub(q, k.k)); p = [q[0] + e[0] * reach(e), q[1] + e[1] * reach(e)]; if (!(r = free(p))) continue;
+          const t = d.a + da, q = at([d.c[0] + d.r * Math.cos(t), d.c[1] + d.r * Math.sin(t)], up(d), d.on), e = vunit(vsub(q, k.k)); p = [q[0] + e[0] * reach(e), q[1] + e[1] * reach(e)]; if (!(r = free(p))) continue;
           const L = D(q[0] - k.k[0], q[1] - k.k[1]), from = d.full || L < 44 ? k.k : [q[0] - e[0] * 44, q[1] - e[1] * 44], h = [-e[1], e[0]], tip = s => [q[0] - e[0] * 9 + h[0] * 3.5 * s, q[1] - e[1] * 9 + h[1] * 3.5 * s];
           art = ln(from, p, c) + `<path class="tip ${c}" d="M${f(q[0])} ${f(q[1])}L${tip(1).map(f)}L${tip(-1).map(f)}Z"/>` + (from === k.k ? `<circle class="tip ${c}" cx="${f(from[0])}" cy="${f(from[1])}" r="2.2"/>` : ''); break;
         }

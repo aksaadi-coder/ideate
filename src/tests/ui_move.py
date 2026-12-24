@@ -187,7 +187,7 @@ async def main():
             check('the lines moved 5 m with it, and only those', sorted(round(x, 6) for x in moved) == [0, 0, 0, 0, 5, 5, 5, 5], moved)
             check('moved with its lines, it stays tied to them', not st['blocks'][0]['free'], st['blocks'][0])
             await pg.click('[data-act=selDone]'); await pg.wait_for_timeout(300)
-            # Knife in plan takes the block with its lines; dragging moves both
+            # Lasso in plan takes the block with its lines; dragging moves both
             await pg.evaluate("document.getElementById('planBtn').click()"); await pg.wait_for_timeout(1800)
             await pg.click('[data-act=quick][data-v=cutter]'); await pg.wait_for_timeout(200)
             bx = await pg.evaluate("__bbox()")

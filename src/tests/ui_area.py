@@ -21,7 +21,7 @@ async def main():
             errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_timeout(1500); m = pg.mouse
             for a, bb in [((500, 400), (740, 400)), ((740, 400), (740, 560)), ((740, 560), (500, 560)), ((500, 560), (500, 400))]: await line(m, a, bb)
-            # Knife around the shape, in plan
+            # Lasso around the shape, in plan
             await pg.click('[data-act=quick][data-v=cutter]'); await pg.wait_for_timeout(200)
             pts = [(450, 350), (800, 350), (800, 620), (450, 620), (450, 352)]
             await m.move(*pts[0]); await m.down()
