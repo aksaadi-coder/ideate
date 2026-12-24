@@ -152,11 +152,12 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 .srow.off .nm,.srow.off .lop{opacity:.45}
 .srow .lop{min-width:42px;height:32px;border-radius:9px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
 .lgrip{width:36px;height:44px;margin:-6px -6px -6px -8px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--sub);opacity:.6;touch-action:none;cursor:grab}
-.lrow{border-radius:12px}.lrow.drag{background:var(--soft);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.lrow{border-radius:12px}.llist.drag .lrow{transition:transform .18s cubic-bezier(.2,.8,.3,1)}
+.llist.drag .lrow.drag{position:relative;z-index:1;transition:none;background:var(--field);box-shadow:0 8px 22px rgba(0,0,0,.2)}.llist.drag .lrow.drag.drop{transition:transform .16s ease-out}
+.lrow.drag .lgrip{cursor:grabbing;color:var(--ink);opacity:1}
 .lrow input[type=range]{width:calc(100% - 24px);margin:2px 12px 6px;display:block}
 .llist{display:flex;flex-direction:column;gap:2px;max-height:min(420px,50vh);overflow-y:auto}
 #sheetMenu{z-index:7}
-#sheetMenu .mv{display:flex;gap:6px}#sheetMenu .mv button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:12px;background:var(--soft);font-size:14px;font-weight:600}#sheetMenu .mv button:active{background:var(--hair)}#sheetMenu .mv button:disabled{opacity:.35}
 #sheetMenu .ht{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--sub)}
 #sheetMenu .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .srow .sb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
@@ -1951,6 +1952,7 @@ function renderGuideBar() {
 let fadeRow = null;   // the layer whose opacity slider is open
 const pct = s => Math.round(opOf(s) * 100) + '%', liftOf = s => (s.height > 0 ? '+' : '') + r2(s.height) + ' m';
 function renderSheets() {
+  if (layDrag) return;   // a layer is under the finger: the list is drawn again when it lands
   const el = $('#sheets'), act = activeSheet(), top = $('#sheets .llist') ? $('#sheets .llist').scrollTop : 0;
   el.classList.toggle('closed', !sheetsOpen);
   if (!sheetsOpen) { el.innerHTML = `<button class="shead" data-act="sheetsToggle" aria-label="Show layers"><span class="lbl">Layers</span><span class="sub">${esc(act.name)}${act.visible ? '' : ' · off'}</span>${LINE.down}</button>`; return; }
@@ -1971,45 +1973,49 @@ function renderSheets() {
   }));
   el.querySelectorAll('.lgrip').forEach(g => g.addEventListener('pointerdown', layerDrag));
 }
-// Drag a layer by its grip. The other rows step aside; the dragged one is never taken out of the page, which would end the touch.
+// Drag a layer by its grip. The row stays under the finger, the others slide out of its way, and the drawing changes with
+// them. Rows only shift on screen until it lands, as taking one out of the page would end the touch.
+let layDrag = null;
 function layerDrag(e) {
-  e.preventDefault(); const g = e.currentTarget, row = g.closest('.lrow'), list = row.parentNode; row.classList.add('drag');
+  e.preventDefault(); if (layDrag || e.button > 0) return; closePops();
+  const g = e.currentTarget, row = g.closest('.lrow'), list = row.parentNode, rows = [...list.children], from = rows.indexOf(row), old = P.sheets, bBefore = blocks().slice();
+  const gap = rows.length > 1 ? rows[1].offsetTop - rows[0].offsetTop - rows[0].offsetHeight : 0, step = row.offsetHeight + gap, tops = rows.map(o => o.offsetTop), hs = rows.map(o => o.offsetHeight);
+  const lo = tops[0] - tops[from], hi = tops[rows.length - 1] + hs[rows.length - 1] - tops[from] - hs[from], y0 = e.clientY + list.scrollTop;
+  let at = from, y = e.clientY, raf = 0; layDrag = row; list.classList.add('drag'); row.classList.add('drag');
   try { g.setPointerCapture(e.pointerId); } catch (_) {}
-  const mid = o => { const b = o.getBoundingClientRect(); return b.top + b.height / 2; };
-  const move = ev => {
-    if (ev.pointerId !== e.pointerId) return; let o;
-    while ((o = row.previousElementSibling) && ev.clientY < mid(o)) row.after(o);
-    while ((o = row.nextElementSibling) && ev.clientY > mid(o)) row.before(o);
+  // The order with the row at place i of the list, which shows the top layer first.
+  const order = i => { const l = old.slice().reverse(); l.splice(i, 0, l.splice(from, 1)[0]); return l.reverse(); };
+  const show = i => { if (i === at) return; at = i; P.sheets = at === from ? old : order(at); need(); };
+  const place = () => {
+    const d = clamp(y + list.scrollTop - y0, lo, hi), top = tops[from] + d, end = top + hs[from]; let i = from;
+    // It changes places with a row once it covers half of it.
+    rows.forEach((o, k) => { const mid = tops[k] + hs[k] / 2; let by = 0; if (k < from && top < mid) { by = step; i--; } if (k > from && end > mid) { by = -step; i++; } if (k !== from) o.style.transform = by ? `translateY(${by}px)` : ''; });
+    row.style.transform = `translateY(${d}px)`; show(i);
   };
+  // Held near the end of a long list, the list scrolls on.
+  const roll = () => { const b = list.getBoundingClientRect(), v = y < b.top + 24 ? -6 : y > b.bottom - 24 ? 6 : 0, was = list.scrollTop; if (v) { list.scrollTop += v; if (list.scrollTop !== was) place(); } raf = requestAnimationFrame(roll); };
+  const move = ev => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
   const up = ev => {
-    if (ev.pointerId !== e.pointerId) return; g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
-    const ids = [...list.children].map(o => o.dataset.l).reverse(), old = P.sheets, was = old.map(s => s.id).join();
-    P.sheets = old.slice().sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); renderSheets(); if (ids.join() === was) return;
-    recordLayers(old, P.active, blocks().slice()); need(); if (T) build3D();
+    if (ev.pointerId !== e.pointerId) return; cancelAnimationFrame(raf); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+    if (ev.type === 'pointercancel') { rows.forEach(o => { o.style.transform = ''; }); show(from); }
+    else if (at !== from) recordLayers(old, P.active, bBefore);
+    // It settles into its place, then the list is drawn afresh.
+    const to = at > from ? tops[at] + hs[at] - hs[from] : tops[at]; row.classList.add('drop'); row.style.transform = `translateY(${to - tops[from]}px)`;
+    setTimeout(() => { layDrag = null; renderSheets(); }, 170);
   };
-  g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up); raf = requestAnimationFrame(roll);
 }
 function openSheetMenu(id, btn) {
   const s = P.sheets.find(x => x.id === id), m = $('#sheetMenu'), r = btn.getBoundingClientRect();
   m.innerHTML = `<span class="lbl" style="padding:0 4px">${esc(s.name)}</span>
-  <div class="mv">${[['1', 'Up', 'M12 19V5M6 11l6-6 6 6'], ['-1', 'Down', 'M12 5v14M6 13l6 6 6-6']].map(([d, t, path]) => `<button data-act="shMove" data-v="${id}" data-d="${d}" aria-label="Move ${esc(s.name)} ${t.toLowerCase()} in the list">${toolIc(`<path d="${path}"/>`)}${t}</button>`).join('')}</div>
   <button class="mbtn" data-act="shRename" data-v="${id}">${LINE.pencil}<span><b>Rename</b></span></button>
   <button class="mbtn" data-act="shDup" data-v="${id}">${LINE.copy}<span><b>Duplicate</b><i>With everything on it</i></span></button>
   <label class="mbtn">${toolIc('<path d="M5 4h14M5 20h14M12 8v8M9.5 10.5L12 8l2.5 2.5M9.5 13.5L12 16l2.5-2.5"/>')}<span style="flex:1"><b>Height</b><i>Lifts it all</i></span><span class="ht"><input type="number" inputmode="decimal" step="0.1" value="${r2(s.height)}" id="layH" aria-label="Height of ${esc(s.name)} in metres">m</span></label>
   <button class="mbtn" data-act="shDel" data-v="${id}" style="color:#C8372D">${LINE.trash}<span><b>Delete layer</b></span></button>`;
   $('#layH').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (sel) clearSel(); s.height = r2(v); dirty(); need(); renderSheets(); if (T) build3D(); });
-  // Beside the list, or below it on a narrow screen, so the layer can be seen moving up and down.
+  // Beside the list, or below it on a narrow screen, so the list stays in view.
   m.style.width = '260px'; m.classList.add('open'); const l = $('#sheets').getBoundingClientRect(), h = m.offsetHeight, side = l.left >= 280, below = !side && l.bottom + h + 20 <= Hh;
-  m.style.left = (side ? l.left - 268 : clamp(r.right - 260, 12, W - 272)) + 'px'; m.style.top = Math.max(12, Math.min(side ? r.top - 10 : (below ? l : r).bottom + 8, Hh - h - 12)) + 'px'; layerEnds();
-}
-// In a layer's menu, Up is off at the top of the list and Down at the bottom.
-function layerEnds() { document.querySelectorAll('#sheetMenu [data-act=shMove]').forEach(b => { b.disabled = !P.sheets[P.sheets.findIndex(x => x.id === b.dataset.v) + +b.dataset.d]; }); }
-// One place up (1) or down (-1) in the list. The menu stays open where it is, so the button can be tapped again.
-function moveLayer(id, d) {
-  const old = P.sheets, i = old.findIndex(x => x.id === id), l = old.slice(); if (i < 0 || !l[i + d]) return;
-  l.splice(i + d, 0, l.splice(i, 1)[0]); P.sheets = l; recordLayers(old, P.active, blocks().slice()); renderSheets(); layerEnds();
-  const row = document.querySelector(`#sheets [data-l="${id}"]`); if (row) row.scrollIntoView({ block: 'nearest' });
-  need(); if (T) build3D();
+  m.style.left = (side ? l.left - 268 : clamp(r.right - 260, 12, W - 272)) + 'px'; m.style.top = Math.max(12, Math.min(side ? r.top - 10 : (below ? l : r).bottom + 8, Hh - h - 12)) + 'px';
 }
 // The layers as a list to pick from, top layer first, with the current one marked.
 function layerItems(act, here) {
@@ -2076,7 +2082,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.15 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.17 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2232,7 +2238,6 @@ document.addEventListener('click', async e => {
     case 'fade': fadeRow = fadeRow === v ? null : v; renderSheets(); break;
     case 'sheetMenu': closePops(); openSheetMenu(v, b); break;
     case 'addSheet': { if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, s = newLayer(activeSheet()); P.active = s.id; recordLayers(was, a0, blocks().slice()); need(); renderSheets(); if (T) build3D(); toast(s.name + ' added'); break; }
-    case 'shMove': moveLayer(v, +b.dataset.d); break;
     case 'shRename': { closePops(); const s = P.sheets.find(x => x.id === v); const n = await ask('Rename layer', s.name); if (n && n.trim()) { s.name = n.trim(); dirty(); renderSheets(); } break; }
     case 'shDup': {
       closePops(); if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, bb = blocks().slice(), s = P.sheets.find(x => x.id === v), c = Object.assign(newLayer(s), { name: s.name + ' copy', visible: true, strokes: s.strokes.map(k => Object.assign({}, k, { id: uid() })) }); if (s.op) c.op = s.op;
