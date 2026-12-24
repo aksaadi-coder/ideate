@@ -21,8 +21,7 @@ HOOK = """window.__set = async (k, in3d) => { if (v3d) { exit3D(); camFromPlan()
   if (k === 'block') { const c = shapeRegions(sh)[0]; P.blocks = [{ id: uid(), sheet: sh.id, src: c.src, pts: c.pts, clean: true, fit: true, h: 6, name: 'Block 1' }]; }
   build3D(); need(); if (in3d) { await enter3D(); T.cam.th = .5; T.cam.ph = .8; render3D(); } };
 window.__sel = xf => { tool = 'cutter'; const sh = activeSheet(); sel = { sheet: sh.id, ids: new Set(sh.strokes.map(s => s.id)), blocks: new Set(blocks().map(b => b.id)), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf, lines: false }; sel.pv = selCentre(); renderSelbar(); renderRail(); need(); build3D(); };
-window.__dial = () => { if (!v3d) { const d = planDial(), a = d.r + Math.PI / 2, at = f => [d.s[0] + Math.cos(a) * PDIAL_PX * f, d.s[1] + Math.sin(a) * PDIAL_PX * f]; return [at(.6), at(1.3)]; }
-  const g = T.gXf; g.updateMatrixWorld(true); return [.6, 1.3].map(z => project3(g.localToWorld(new T.THREE.Vector3(0, .005, z))).slice(0, 2)); };
+window.__dial = () => { const w = gizMarks().find(k => k.kind === 'a3') || gizMarks().find(k => k.kind === 'a1'), o = gizScreen(gizAt()); const c = w.c, L = Math.hypot(c[0] - o[0], c[1] - o[1]); return [[c[0], c[1]], [c[0] + (c[0] - o[0]) / L * 30, c[1] + (c[1] - o[1]) / L * 30]]; };
 // Where points along each line, and the middle of each block's roof, are on the screen.
 window.__at = () => { const S = (x, y, h) => v3d ? project3(toV(T.THREE, x, y, h)).slice(0, 2) : [x * V.z + V.x, y * V.z + V.y], m = [0, 0];
   return { lines: activeSheet().strokes.map(s => { const p = s.g ? geoPoints(s.g) : s.p, out = []; for (let i = 1; i < p.length; i++) for (const t of s.g ? [.2, .4, .6, .8] : [.5]) out.push(S(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t, 0)); return out; }),
@@ -35,7 +34,7 @@ window.__diff = async (a, b) => { const p = (await __px(a)).data, q = (await __p
 // The share of the points with ink within 2 px of them.
 window.__ink = async (s, pts) => { const d = await __px(s); let hit = 0; for (const [x, y] of pts) { let lo = 765; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const k = ((Math.round(y) + j) * d.width + Math.round(x) + i) * 4; lo = Math.min(lo, d.data[k] + d.data[k + 1] + d.data[k + 2]); } if (lo < 600) hit++; } return hit / pts.length; };
 window.__rgb = async (s, [x, y]) => { const d = await __px(s), k = (Math.round(y) * d.width + Math.round(x)) * 4; return [...d.data.slice(k, k + 3)]; };"""
-HIDE = ".panel, #vcube, #toast, .xfLab, #fdim { visibility: hidden !important }"
+HIDE = ".panel, #vcube, #toast, #giz, #gizChips, #fdim, #dims { visibility: hidden !important }"
 async def main():
     src = open(os.path.join(SITE, 'index.html')).read(); mk = '/* ---------- Start ---------- */'; page = f'cp{PORT}.html'
     open(os.path.join(SITE, page), 'w').write(src.replace('<head>', '<head>' + GATE, 1).replace(mk, HOOK + mk, 1))

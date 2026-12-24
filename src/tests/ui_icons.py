@@ -53,7 +53,7 @@ async def main():
             tip = await hold('[data-act=selFillet]', 700); s = await st(); check('holding Fillet shows its name and does not start it', tip == 'Fillet' and not s['shEd'], (tip, s))
             if s['shEd']: await pg.evaluate('__reset(false)'); await pg.evaluate('__sel(true)')
             check('the name goes when the finger lifts', not await pg.evaluate("!!document.querySelector('#holdTip.show')"))
-            await pg.tap('[data-act=selCopy]'); s = await st(); check('a tap right after a hold works: Copy turns on', s['copy'] and await pg.get_attribute('[data-act=selCopy]', 'aria-pressed') == 'true', s); await bar('selection copy on', '#selbar')
+            await pg.tap('#selbar [data-act=selCopy]'); s = await st(); check('a tap right after a hold works: Copy turns on', s['copy'] and await pg.get_attribute('#selbar [data-act=selCopy]', 'aria-pressed') == 'true', s); await bar('selection copy on', '#selbar')
             await pg.tap('[data-act=selOffset]'); await bar('offset out', '#editBar'); await pg.tap('[data-eb=in]'); await bar('offset in', '#editBar'); await pg.tap('[data-eb=wall]'); await bar('offset wall', '#editBar'); s = await st(); check('Wall is chosen', s['shEd'] and s['shEd']['mode'] == 'wall', s)
             await pg.tap('[data-eb=cancel]'); s = await st(); check('the cross cancels the offset', not s['shEd'] and s['n'] == 1, s)
             await pg.evaluate('__sel(true)'); await pg.tap('[data-act=selOffset]'); await pg.tap('[data-eb=out]'); await pg.tap('[data-eb=apply]'); s = await st(); check('the tick applies the offset', not s['shEd'] and s['n'] == 2, s)

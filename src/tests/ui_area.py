@@ -1,5 +1,5 @@
 """Interface check for shape areas: draw a closed rectangle, pick it in 3D (the pull-up panel shows its area), pick its
-lines with the knife in plan (the selection bar shows its area), and check both against the block it becomes."""
+lines with the lasso in plan (the selection bar shows its area), and check both against the block it becomes."""
 import asyncio, os, re, subprocess, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.path.join(HERE, '..', 'dist', 'site'); PORT = 8797
@@ -21,7 +21,7 @@ async def main():
             errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
             await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_timeout(1500); m = pg.mouse
             for a, bb in [((500, 400), (740, 400)), ((740, 400), (740, 560)), ((740, 560), (500, 560)), ((500, 560), (500, 400))]: await line(m, a, bb)
-            # Knife around the shape, in plan
+            # Lasso around the shape, in plan
             await pg.click('[data-act=quick][data-v=cutter]'); await pg.wait_for_timeout(200)
             pts = [(450, 350), (800, 350), (800, 620), (450, 620), (450, 352)]
             await m.move(*pts[0]); await m.down()

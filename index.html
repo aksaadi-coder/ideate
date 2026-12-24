@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--paper:#F6F4EF;--ink:#1D1D1F;--sub:#6B6860;--panel:rgba(255,255,255,.82);--edge:rgba(0,0,0,.06);--hair:rgba(0,0,0,.08);--soft:rgba(29,29,31,.08);--field:#F6F4EF;--onInk:#fff;--gBody:#C3C6CC;--gCap:#9EA2AA;--gMetal:#6F737B;--gTip:#232427;--gLight:#E2E4E8;--gWhite:#fff;--bg:#F6F4EF;--shadow:0 10px 30px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06)}
-:root.dark{color-scheme:dark;--paper:#17171A;--ink:#ECEAE5;--sub:#A3A19B;--panel:rgba(40,40,44,.84);--edge:rgba(255,255,255,.08);--hair:rgba(255,255,255,.10);--soft:rgba(242,241,237,.14);--field:#2A2A2E;--onInk:#1C1C1E;--gBody:#6E727A;--gCap:#575A61;--gMetal:#9A9EA6;--gTip:#F2F1ED;--gLight:#4A4D53;--gWhite:#8E9198;--bg:#17171A;--shadow:0 10px 30px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3)}
+:root{color-scheme:light;--paper:#F6F4EF;--ink:#1D1D1F;--sub:#6B6860;--panel:rgba(255,255,255,.82);--edge:rgba(0,0,0,.06);--hair:rgba(0,0,0,.08);--soft:rgba(29,29,31,.08);--field:#F6F4EF;--onInk:#fff;--gBody:#C3C6CC;--gCap:#9EA2AA;--gMetal:#6F737B;--gTip:#232427;--gLight:#E2E4E8;--gWhite:#fff;--bg:#F6F4EF;--panelSolid:#fff;--shadow:0 10px 30px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06)}
+:root.dark{color-scheme:dark;--paper:#17171A;--ink:#ECEAE5;--sub:#A3A19B;--panel:rgba(40,40,44,.84);--edge:rgba(255,255,255,.08);--hair:rgba(255,255,255,.10);--soft:rgba(242,241,237,.14);--field:#2A2A2E;--onInk:#1C1C1E;--gBody:#6E727A;--gCap:#575A61;--gMetal:#9A9EA6;--gTip:#F2F1ED;--gLight:#4A4D53;--gWhite:#8E9198;--bg:#17171A;--panelSolid:#28282C;--shadow:0 10px 30px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--paper);color:var(--ink);font:15px/1.4 Inter,-apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 body{position:fixed;inset:0}
@@ -45,8 +45,16 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 #numpad.shake{animation:npShake .32s}
 @keyframes npShake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 #numpad .npt{font-size:13px;font-weight:600;color:var(--sub);padding:0 4px;display:flex;align-items:center;gap:6px}
-.xfLab{position:fixed;transform:translate(-50%,-50%);font:600 12px/1 -apple-system,'SF Pro Text','Inter',system-ui,sans-serif;color:#1D1D1F;pointer-events:none;z-index:3;text-shadow:0 0 2px #F4F2ED,0 0 2px #F4F2ED,0 0 3px #F4F2ED;display:none}
-.dark .xfLab{color:#ECEAE5;text-shadow:0 0 2px #1C1C1E,0 0 2px #1C1C1E,0 0 3px #1C1C1E}.xfLab.on{color:#F26B1D}
+#giz{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#giz .rim{fill:#1D1D1F;stroke:#1D1D1F;stroke-width:5.5;stroke-linejoin:round}#giz .bod{fill:#fff;stroke:#fff;stroke-width:2.4;stroke-linejoin:round}#giz .bod.on{fill:#F26B1D;stroke:#F26B1D}
+#giz .dt{fill:#fff;stroke:#1D1D1F;stroke-width:1.5}#giz .ct{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}#giz text{font:600 14px Inter,-apple-system,system-ui,sans-serif;fill:#B8450A}.dark #giz text{fill:#FF9A5C}
+#gizChips{position:fixed;display:none;gap:6px;transform:translateX(-50%)}
+#gizChips button{height:44px;min-width:44px;padding:0 11px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;background:var(--panel);border:1px solid var(--edge);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+#gizChips button.on{background:var(--ink);color:var(--onInk)}
+#dims,#dims svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#dims path,#dims circle{fill:none;stroke:var(--ink);stroke-width:1;opacity:.75}#dims path.ext{opacity:.3}#dims path.tk{stroke-width:1.8;stroke-linecap:round;opacity:1}#dims .tip{fill:var(--ink)}#dims .on{stroke:#F26B1D;opacity:1}#dims .tip.on{fill:#F26B1D}
+#dims button{position:fixed;height:26px;padding:0;border-radius:8px;pointer-events:auto;touch-action:none;background:var(--panelSolid);border:1px solid var(--edge);color:var(--ink);font:600 13px/24px Inter,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#dims button::before{content:"";position:absolute;inset:-7px -3px}#dims button.on{background:#F26B1D;border-color:#F26B1D;color:#fff}#dims button.held{color:var(--sub)}
 .xfIn{position:fixed;width:40px;height:40px;opacity:0;pointer-events:none;outline:none!important}
 .shapeChip{position:fixed;z-index:6;display:none;height:30px;padding:0 12px;border-radius:10px;border:0;background:var(--ink);color:var(--onInk);font:600 13px/30px Inter,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .shapeBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:28px;display:none;align-items:center;gap:8px;padding:8px;border-radius:18px}
@@ -87,6 +95,9 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 </style>
 <div id="stage"><canvas id="ink"></canvas><canvas id="live"></canvas></div>
 <svg id="guides" aria-hidden="true"></svg>
+<svg id="giz" aria-hidden="true"></svg>
+<div id="gizChips"><button id="gizCopy" data-act="selCopy" aria-label="Copy: moves leave the original" title="Copy: moves leave the original" aria-pressed="false"></button><button id="gizLev" data-act="selLevel" aria-label="Height above the ground" title="Height above the ground"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 4h10L8 11z"/><path d="M8 4v7L3 4z" fill="currentColor"/><path d="M1 13.5h14"/></svg><span></span></button><button id="gizUp" data-act="selUpright" aria-label="Stand it upright" title="Stand it upright" style="display:none"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M10.8 16.5l-6.5-2.4L8 4l3 1.1" opacity=".4"/><rect x="11" y="4" width="6" height="12.5"/><path d="M2 18.5h16"/></svg></button></div>
+<div id="dims"><svg aria-hidden="true"></svg></div>
 
 <div id="tl" class="panel chrome">
   <button class="ib" data-act="library" aria-label="Projects"></button>
@@ -382,8 +393,8 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 <script>
 {
 'use strict';
-const GLYPH = {"fineliner": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"12\" width=\"7\" height=\"8\" rx=\"1.2\"/><path style=\"fill:var(--gMetal)\" d=\"M40 12.6L47 14.8V17.2L40 19.4Z\"/><rect style=\"fill:var(--gTip)\" x=\"47\" y=\"15.3\" width=\"11\" height=\"1.4\" rx=\"0.7\"/>", "pencil": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 14.3H34M9 17.7H34\" stroke-width=\"0.6\"/><path d=\"M34 11L52 15.1V16.9L34 21Z\" fill=\"#DCC29A\"/><path style=\"fill:var(--gTip)\" d=\"M47.6 14.1L58.5 16 47.6 17.9Z\"/>", "marker": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"10\" width=\"31\" height=\"12\" rx=\"3.5\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"10\" width=\"6\" height=\"12\" rx=\"2.5\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"10.5\" width=\"6\" height=\"11\" rx=\"1.5\"/><path style=\"fill:var(--gTip)\" d=\"M39 12H49L57.5 17.2 49 20.6H39Z\"/>", "tone": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"12.5\" width=\"29\" height=\"7\" rx=\"3.5\"/><path style=\"fill:var(--gMetal)\" d=\"M31 12L41 13.2V18.8L31 20Z\"/><path style=\"fill:var(--gTip)\" d=\"M41 13.2C50 12.6 59 14.6 61 16 59 17.4 50 19.4 41 18.8Z\"/>", "eraser": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"10.5\" width=\"4\" height=\"11\" rx=\"1\"/><rect style=\"stroke:var(--gCap)\" x=\"37\" y=\"10.5\" width=\"18\" height=\"11\" rx=\"4\" fill=\"#ECE8E1\" stroke-width=\"0.8\"/>", "cutter": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"13\" width=\"32\" height=\"6\" rx=\"3\"/><path style=\"stroke:var(--gCap)\" d=\"M9 16H30\" stroke-width=\"0.8\" stroke-dasharray=\"1.6 1.6\"/><path style=\"stroke:var(--gMetal)\" d=\"M35 13.6H49C55 13.6 60 15.4 61 17.6L35 18.4Z\" fill=\"#D5D8DD\" stroke-width=\"0.8\" stroke-linejoin=\"round\"/>", "text": "<text style=\"fill:var(--gTip)\" x=\"32\" y=\"21.5\" text-anchor=\"middle\" font-family=\"Inter, -apple-system, sans-serif\" font-size=\"15\" font-weight=\"600\">Aa</text><path style=\"stroke:var(--gCap)\" d=\"M20 25H44\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>", "dimension": "<path style=\"stroke:var(--gTip)\" d=\"M10 16H54M10 11V21M54 11V21\" stroke-width=\"1.4\"/><path style=\"stroke:var(--gTip)\" d=\"M15 13L10 16 15 19M49 13L54 16 49 19\" fill=\"none\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>", "arrow": "<path style=\"stroke:var(--gTip)\" d=\"M8 22C20 22 30 12 50 12\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-dasharray=\"4 3\"/><path style=\"stroke:var(--gTip)\" d=\"M45 7.5L52 12 45 16.5\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "guides": "<path style=\"fill:var(--gBody);stroke:var(--gTip)\" d=\"M13 26.5H44V5.5Z\" fill-opacity=\"0.45\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path style=\"fill:var(--bg);stroke:var(--gTip)\" d=\"M22.5 23.2H40.6V10.9Z\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M17 26.5v-2.2M21 26.5v-1.4M25 26.5v-2.2M29 26.5v-1.4M33 26.5v-2.2M37 26.5v-1.4\" stroke-width=\"1\"/><path style=\"stroke:var(--gTip)\" d=\"M44 21.5h-2.6v5\" fill=\"none\" stroke-width=\"1\"/>"};
-const FLAT = {"layers": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gCap)\" x=\"8.5\" y=\"2.5\" width=\"12\" height=\"14\" rx=\"1.5\"/><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"4.8\" width=\"12\" height=\"14.5\" rx=\"1.5\"/><rect style=\"fill:var(--gWhite);stroke:var(--gCap)\" x=\"3.5\" y=\"7\" width=\"12.5\" height=\"14.5\" rx=\"1.5\" stroke-width=\"0.8\"/><path style=\"stroke:var(--gTip)\" d=\"M6 17l3-3.2 2.6 2 2.5-3.4\" fill=\"none\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "floors": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"1.4\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"2.5\" width=\"3\" height=\"19\" rx=\"1.2\"/><path style=\"stroke:var(--gTip)\" d=\"M6 7h12M6 11h12M6 15h12\" stroke-width=\"1.2\"/><rect style=\"fill:var(--gTip)\" x=\"11\" y=\"17.5\" width=\"3\" height=\"4\"/></svg>", "areas": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path style=\"fill:var(--gBody)\" d=\"M5.5 5.5h8v6h5v7h-13z\"/><path style=\"stroke:var(--gTip)\" d=\"M5.5 5.5h8v6h5v7h-13z\" fill=\"none\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M8.5 15.5h4\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>", "diagram": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gBody)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gMetal)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"1\" stroke-dasharray=\"1.6 2\" stroke-linecap=\"round\"/><path style=\"fill:var(--gTip)\" d=\"M15.5 3.8L21.5 8.6 15.5 13.3Z\"/></svg>", "views": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"2.5\" y=\"7\" width=\"19\" height=\"13\" rx=\"2.6\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"4.5\" width=\"6\" height=\"3.5\" rx=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"13.5\" r=\"4.6\"/><circle style=\"fill:var(--gMetal)\" cx=\"12\" cy=\"13.5\" r=\"2\"/><rect style=\"fill:var(--gWhite)\" x=\"16.5\" y=\"9\" width=\"2.6\" height=\"1.6\" rx=\"0.6\"/></svg>", "sun": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gCap)\" d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"12\" r=\"4.6\"/></svg>", "section": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1.4\"/><path d=\"M3 15.5L21 9.5V13L3 19z\" fill=\"#F2CFC7\"/><path style=\"stroke:var(--gTip)\" d=\"M3 15.5L21 9.5\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><rect style=\"fill:var(--gCap)\" x=\"5\" y=\"3\" width=\"4\" height=\"18\" rx=\"1.2\" fill-opacity=\"0.6\"/></svg>", "site": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gLight)\" d=\"M3 6l6-2.5v15L3 21z\"/><path style=\"fill:var(--gBody)\" d=\"M9 3.5l6 2.5v15l-6-2.5z\"/><path style=\"fill:var(--gLight)\" d=\"M15 6l6-2.5v15L15 21z\"/><path style=\"fill:var(--gTip)\" d=\"M12 8.2a2.8 2.8 0 012.8 2.8c0 2.1-2.8 5-2.8 5s-2.8-2.9-2.8-5A2.8 2.8 0 0112 8.2z\"/><circle style=\"fill:var(--gWhite)\" cx=\"12\" cy=\"11\" r=\"1\"/></svg>", "grid": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 3v18M15 3v18M3 9h18M3 15h18\" stroke-width=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"15\" cy=\"9\" r=\"2\"/></svg>", "export": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gBody)\" d=\"M3.5 12.5v6.5a2 2 0 002 2h13a2 2 0 002-2v-6.5h-4v4h-9v-4z\"/><path style=\"stroke:var(--gTip)\" d=\"M12 15V4.5\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M7.8 8.2L12 3.6l4.2 4.6\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
+const GLYPH = {"fineliner": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"12\" width=\"7\" height=\"8\" rx=\"1.2\"/><path style=\"fill:var(--gMetal)\" d=\"M40 12.6L47 14.8V17.2L40 19.4Z\"/><rect style=\"fill:var(--gTip)\" x=\"47\" y=\"15.3\" width=\"11\" height=\"1.4\" rx=\"0.7\"/>", "pencil": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 14.3H34M9 17.7H34\" stroke-width=\"0.6\"/><path d=\"M34 11L52 15.1V16.9L34 21Z\" fill=\"#DCC29A\"/><path style=\"fill:var(--gTip)\" d=\"M47.6 14.1L58.5 16 47.6 17.9Z\"/>", "marker": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"10\" width=\"31\" height=\"12\" rx=\"3.5\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"10\" width=\"6\" height=\"12\" rx=\"2.5\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"10.5\" width=\"6\" height=\"11\" rx=\"1.5\"/><path style=\"fill:var(--gTip)\" d=\"M39 12H49L57.5 17.2 49 20.6H39Z\"/>", "tone": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"12.5\" width=\"29\" height=\"7\" rx=\"3.5\"/><path style=\"fill:var(--gMetal)\" d=\"M31 12L41 13.2V18.8L31 20Z\"/><path style=\"fill:var(--gTip)\" d=\"M41 13.2C50 12.6 59 14.6 61 16 59 17.4 50 19.4 41 18.8Z\"/>", "eraser": "<rect style=\"fill:var(--gBody)\" x=\"3\" y=\"11\" width=\"31\" height=\"10\" rx=\"3\"/><rect style=\"fill:var(--gCap)\" x=\"3\" y=\"11\" width=\"6\" height=\"10\" rx=\"2.2\"/><rect style=\"fill:var(--gMetal)\" x=\"33\" y=\"10.5\" width=\"4\" height=\"11\" rx=\"1\"/><rect style=\"stroke:var(--gCap)\" x=\"37\" y=\"10.5\" width=\"18\" height=\"11\" rx=\"4\" fill=\"#ECE8E1\" stroke-width=\"0.8\"/>", "cutter": "<path style=\"fill:var(--gBody);stroke:var(--gTip)\" d=\"M24 20.6C17.5 19.4 13.5 16.6 13.5 13.2 13.5 8.2 21.8 4.6 32.5 4.6S51.5 8.2 51.5 13.2 43.2 21.8 32.5 21.8C31 21.8 29.6 21.7 28.2 21.6\" fill-opacity=\"0.35\" stroke-width=\"1.7\" stroke-linecap=\"round\"/><circle style=\"fill:var(--bg);stroke:var(--gTip)\" cx=\"26\" cy=\"21.2\" r=\"2.5\" stroke-width=\"1.6\"/><path style=\"stroke:var(--gTip)\" d=\"M25.2 23.6C24.6 26.6 21.6 28.4 17.4 28\" fill=\"none\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>", "text": "<text style=\"fill:var(--gTip)\" x=\"32\" y=\"21.5\" text-anchor=\"middle\" font-family=\"Inter, -apple-system, sans-serif\" font-size=\"15\" font-weight=\"600\">Aa</text><path style=\"stroke:var(--gCap)\" d=\"M20 25H44\" stroke-width=\"1.2\" stroke-linecap=\"round\"/>", "dimension": "<path style=\"stroke:var(--gTip)\" d=\"M10 16H54M10 11V21M54 11V21\" stroke-width=\"1.4\"/><path style=\"stroke:var(--gTip)\" d=\"M15 13L10 16 15 19M49 13L54 16 49 19\" fill=\"none\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>", "arrow": "<path style=\"stroke:var(--gTip)\" d=\"M8 22C20 22 30 12 50 12\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-dasharray=\"4 3\"/><path style=\"stroke:var(--gTip)\" d=\"M45 7.5L52 12 45 16.5\" fill=\"none\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "guides": "<path style=\"fill:var(--gBody);stroke:var(--gTip)\" d=\"M13 26.5H44V5.5Z\" fill-opacity=\"0.45\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><path style=\"fill:var(--bg);stroke:var(--gTip)\" d=\"M22.5 23.2H40.6V10.9Z\" stroke-width=\"1.1\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M17 26.5v-2.2M21 26.5v-1.4M25 26.5v-2.2M29 26.5v-1.4M33 26.5v-2.2M37 26.5v-1.4\" stroke-width=\"1\"/><path style=\"stroke:var(--gTip)\" d=\"M44 21.5h-2.6v5\" fill=\"none\" stroke-width=\"1\"/>"};
+const FLAT = {"layers": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gCap)\" x=\"8.5\" y=\"2.5\" width=\"12\" height=\"14\" rx=\"1.5\"/><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"4.8\" width=\"12\" height=\"14.5\" rx=\"1.5\"/><rect style=\"fill:var(--gWhite);stroke:var(--gCap)\" x=\"3.5\" y=\"7\" width=\"12.5\" height=\"14.5\" rx=\"1.5\" stroke-width=\"0.8\"/><path style=\"stroke:var(--gTip)\" d=\"M6 17l3-3.2 2.6 2 2.5-3.4\" fill=\"none\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "floors": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"1.4\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"2.5\" width=\"3\" height=\"19\" rx=\"1.2\"/><path style=\"stroke:var(--gTip)\" d=\"M6 7h12M6 11h12M6 15h12\" stroke-width=\"1.2\"/><rect style=\"fill:var(--gTip)\" x=\"11\" y=\"17.5\" width=\"3\" height=\"4\"/></svg>", "dims": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"5\" y=\"3\" width=\"14\" height=\"10\" rx=\"1.2\"/><path style=\"stroke:var(--gCap)\" d=\"M5 14.5v6M19 14.5v6\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M5 18h14\" stroke-width=\"1.4\"/><path style=\"stroke:var(--gTip)\" d=\"M3.6 19.4l2.8-2.8M17.6 19.4l2.8-2.8\" stroke-width=\"1.8\" stroke-linecap=\"round\"/></svg>", "areas": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path style=\"fill:var(--gBody)\" d=\"M5.5 5.5h8v6h5v7h-13z\"/><path style=\"stroke:var(--gTip)\" d=\"M5.5 5.5h8v6h5v7h-13z\" fill=\"none\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M8.5 15.5h4\" stroke-width=\"1.3\" stroke-linecap=\"round\"/></svg>", "diagram": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gBody)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"3.6\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gMetal)\" d=\"M4 19.5C6 12 11 8.5 17 8.5\" fill=\"none\" stroke-width=\"1\" stroke-dasharray=\"1.6 2\" stroke-linecap=\"round\"/><path style=\"fill:var(--gTip)\" d=\"M15.5 3.8L21.5 8.6 15.5 13.3Z\"/></svg>", "views": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"2.5\" y=\"7\" width=\"19\" height=\"13\" rx=\"2.6\"/><rect style=\"fill:var(--gCap)\" x=\"6\" y=\"4.5\" width=\"6\" height=\"3.5\" rx=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"13.5\" r=\"4.6\"/><circle style=\"fill:var(--gMetal)\" cx=\"12\" cy=\"13.5\" r=\"2\"/><rect style=\"fill:var(--gWhite)\" x=\"16.5\" y=\"9\" width=\"2.6\" height=\"1.6\" rx=\"0.6\"/></svg>", "sun": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"stroke:var(--gCap)\" d=\"M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1\" stroke-width=\"2\" stroke-linecap=\"round\"/><circle style=\"fill:var(--gTip)\" cx=\"12\" cy=\"12\" r=\"4.6\"/></svg>", "section": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gBody)\" x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"1.4\"/><path d=\"M3 15.5L21 9.5V13L3 19z\" fill=\"#F2CFC7\"/><path style=\"stroke:var(--gTip)\" d=\"M3 15.5L21 9.5\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><rect style=\"fill:var(--gCap)\" x=\"5\" y=\"3\" width=\"4\" height=\"18\" rx=\"1.2\" fill-opacity=\"0.6\"/></svg>", "site": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gLight)\" d=\"M3 6l6-2.5v15L3 21z\"/><path style=\"fill:var(--gBody)\" d=\"M9 3.5l6 2.5v15l-6-2.5z\"/><path style=\"fill:var(--gLight)\" d=\"M15 6l6-2.5v15L15 21z\"/><path style=\"fill:var(--gTip)\" d=\"M12 8.2a2.8 2.8 0 012.8 2.8c0 2.1-2.8 5-2.8 5s-2.8-2.9-2.8-5A2.8 2.8 0 0112 8.2z\"/><circle style=\"fill:var(--gWhite)\" cx=\"12\" cy=\"11\" r=\"1\"/></svg>", "grid": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect style=\"fill:var(--gLight)\" x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2.2\"/><path style=\"stroke:var(--gCap)\" d=\"M9 3v18M15 3v18M3 9h18M3 15h18\" stroke-width=\"1\"/><circle style=\"fill:var(--gTip)\" cx=\"15\" cy=\"9\" r=\"2\"/></svg>", "export": "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path style=\"fill:var(--gBody)\" d=\"M3.5 12.5v6.5a2 2 0 002 2h13a2 2 0 002-2v-6.5h-4v4h-9v-4z\"/><path style=\"stroke:var(--gTip)\" d=\"M12 15V4.5\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><path style=\"stroke:var(--gTip)\" d=\"M7.8 8.2L12 3.6l4.2 4.6\" fill=\"none\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"};
 const LINE = {"back": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M14 5l-7 7 7 7\"/></svg>", "undo": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 7L5 11l4 4\"/><path d=\"M5 11h9a5 5 0 010 10h-2\"/></svg>", "redo": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 7l4 4-4 4\"/><path d=\"M19 11h-9a5 5 0 000 10h2\"/></svg>", "settings": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 7h14M5 12h14M5 17h14\"/><circle cx=\"9\" cy=\"7\" r=\"1.8\"/><circle cx=\"15\" cy=\"12\" r=\"1.8\"/><circle cx=\"8\" cy=\"17\" r=\"1.8\"/></svg>", "plan": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"1.5\"/><path d=\"M4 12h9v8M13 4v4\"/></svg>", "image": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3.5\" y=\"5\" width=\"17\" height=\"14\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.6\"/><path d=\"M4 17l5-4.5 4 3.5 3-2.5 4.5 3.5\"/></svg>", "frame": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4\"/><path d=\"M8 15c2-4 5-6 8-6\"/></svg>", "file": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 3.5h7l4 4V20a.5.5 0 01-.5.5h-10.5a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5z\"/><path d=\"M14 3.5V8h4\"/></svg>", "down": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg>", "up": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 15l6-6 6 6\"/></svg>", "eye": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>", "eyeOff": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M2.5 12s3.5-6 9.5-6c1.6 0 3 .4 4.2 1M21.5 12s-3.5 6-9.5 6c-1.6 0-3-.4-4.2-1\"/><path d=\"M4 20L20 4\"/></svg>", "more": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"12\" r=\"1.3\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\"/><circle cx=\"18\" cy=\"12\" r=\"1.3\"/></svg>", "plus": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg>", "pencil": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 19l1-4L16 5l3 3L9 18z\"/><path d=\"M14 7l3 3\"/></svg>", "copy": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3\"/></svg>", "filter": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 6h16M7 12h10M10 18h4\"/></svg>", "check": "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>", "cube": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z\"/><path d=\"M4 7.5l8 4.5 8-4.5M12 12v9\"/></svg>", "trash": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13\"/></svg>"};
 const GUIDE_IC = {"ruler": "<svg width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><rect x=\"3\" y=\"14\" width=\"34\" height=\"12\" rx=\"2\" style=\"fill:var(--gBody)\"/><path d=\"M7 14v4M11 14v2.5M15 14v4M19 14v2.5M23 14v4M27 14v2.5M31 14v4\" style=\"stroke:var(--gTip)\" stroke-width=\"1\"/></svg>", "protractor": "<svg width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M4 30a16 16 0 0132 0z\" style=\"fill:var(--gBody)\"/><path d=\"M12 30a8 8 0 0116 0\" fill=\"none\" style=\"stroke:var(--gTip)\" stroke-width=\"1\"/><circle cx=\"20\" cy=\"30\" r=\"1.6\" style=\"fill:var(--gTip)\"/></svg>", "setsquare": "<svg width=\"40\" height=\"40\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><path d=\"M6 33H34V7Z\" style=\"fill:var(--gBody);stroke:var(--gTip)\" stroke-width=\"1.3\" stroke-linejoin=\"round\"/><path d=\"M14 29.5H30.5V17Z\" style=\"fill:var(--bg)\"/></svg>"};
 const MARK = "<svg width=\"26\" height=\"26\" viewBox=\"0 0 180 180\" aria-hidden=\"true\"><path d=\"M28 128H152\" stroke=\"currentColor\" stroke-width=\"10\" stroke-linecap=\"round\"/><path d=\"M66 128V66l26-10 24 10v62M66 66l26 9 24-9M92 75v53\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"9\" stroke-linejoin=\"round\"/></svg>";
@@ -403,14 +414,14 @@ const PENS = {
   tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
   shape: { title: 'Precise', sub: 'Exact lines and shapes', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: false, presets: [0.18, 0.35, 0.7] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
-  cutter: { title: 'Cutter', sub: 'Select or slice', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
+  cutter: { title: 'Lasso', sub: 'Draw round lines to pick them', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
   text: { title: 'Text', sub: 'Notes, labels', range: [2, 30], colour: true, sizeLabel: 'Text size', def: { c: '#1D1D1F', s: 5, o: 1, pr: false, presets: [3.5, 5, 10] } },
   dimension: { title: 'Dimension', sub: 'Measured line', range: [2, 12], colour: true, sizeLabel: 'Text size', def: { c: '#5B5A57', s: 3.5, o: 1, pr: false, presets: [2.5, 3.5, 5] } },
   arrow: { title: 'Arrow', sub: 'Straight, curved', range: [0.35, 2], colour: true, def: { c: '#1D1D1F', s: 0.7, o: 1, pr: false, dash: false, two: false, presets: [0.35, 0.7, 1.4] } }
 };
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
 const TOPBAR = [
-  ['layers', 'Layers', null], ['floors', 'Floor lines', null], ['areas', 'Areas', null],
+  ['layers', 'Layers', null], ['floors', 'Floor lines', null], ['dims', 'Dimensions', null], ['areas', 'Areas', null],
   ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage'], ['views', 'Views', null],
   ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['section', 'Section cut', 'Section cuts arrive with 3D'],
   ['site', 'Site context', 'Site context arrives in a later stage'], ['grid', 'Canvas grid', null], ['export', 'Export', null]
@@ -423,9 +434,9 @@ const store = {
 };
 const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Tone', 'Washes and fills', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows', '', '']];
 const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow' };
-const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true }, store.get('settings', {})); delete S.straight;
+const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true, dims: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
-// What the knife's loop keeps. Every new loop starts with everything; the selection bar narrows it.
+// What the lasso's loop keeps. Every new loop starts with everything; the selection bar narrows it.
 const ALL_KINDS = ['lines', 'pencil', 'marker', 'tone', 'shapes', 'dims', 'text', 'arrows'];
 let cutKinds = ALL_KINDS.slice();
 const kindOf = s => isNote(s) ? { text: 'text', dimension: 'dims', arrow: 'arrows' }[s.t] : (s.fit || s.crisp) ? 'shapes' : s.t === 'fineliner' ? 'lines' : s.t;
@@ -591,7 +602,7 @@ function need(live) { if (live !== 'live') needMain = true; needLive = true; if 
 function frame() {
   raf = 0;
   if (v3d && T) {
-    // Lines changed since the scene was built: the fills of closed shapes and the dial are rebuilt with them, once the
+    // Lines changed since the scene was built: the fills of closed shapes are rebuilt with them, once the
     // Pencil lifts or the slider is let go.
     if (needMain) { needMain = false; if (S3) S3.dirty = true; if (P && !penDown && !selBefore && !smoothSess && builtKey !== sketchKey()) build3D(); else sheets3Update(); } if (needLive) { needLive = false; live3(); } return; }
   // In plan, the blocks under the drawing follow edits to their lines too, and a moving selection's blocks with it.
@@ -660,9 +671,9 @@ function drawGrid(ctx, w, h, v, dpr) {
   }
 }
 
-/* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
+/* ---------- Live layer: current stroke, lasso, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
-function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d && sel && sel.xf) drawPlanDial(lx); if (!v3d || !sel) xfLabels(); }
+function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d) { drawGiz(); placeDims(); } }
 // keep: draw over what is there already (in 3D, the selected lines), rather than start afresh.
 function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); if (!keep) lx.clearRect(0, 0, W, Hh);
@@ -676,15 +687,15 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   if (live && live.kind === 'cut' && live.pts.length > 1) {
     lx.setTransform(DPR, 0, 0, DPR, 0, 0);
     lx.globalAlpha = 1; lx.strokeStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.lineWidth = 1.4; lx.setLineDash([5, 5]);
-    // Show which way the loop is going: solid for "inside", dashed for "touching".
+    // Show what the lasso will take: solid for "inside", dashed for "touching". It closes itself when let go, so the
+    // closing side is drawn too.
     const pts = live.pts, n = pts.length, sc = pts.map(q => [q[0] * V.z + V.x, q[1] * V.z + V.y]);
-    let span = 0; for (let i = 1; i < n; i++) span += D(sc[i][0] - sc[i - 1][0], sc[i][1] - sc[i - 1][1]);
-    const area = signedArea(sc), looping = n > 8 && Math.abs(area) > 900 && Math.abs(area) > span * 4;
-    const mode = area >= 0 ? 'inside' : 'touch';
+    const looping = n > 8 && !flatLoop(sc, 1), mode = loopMode(sc);
     lx.beginPath(); sc.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1]));
     if (looping) { lx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.05)'; lx.fill(); }
     lx.setLineDash(looping && mode === 'inside' ? [] : [5, 5]); lx.stroke(); lx.setLineDash([]);
     if (looping) {
+      lx.globalAlpha = 0.35; lx.beginPath(); lx.moveTo(sc[n - 1][0], sc[n - 1][1]); lx.lineTo(sc[0][0], sc[0][1]); lx.stroke(); lx.globalAlpha = 1;
       const l = sc[n - 1], txt = mode === 'inside' ? 'Inside only' : 'Touching';
       lx.font = '600 12px Inter, -apple-system, sans-serif'; const tw = lx.measureText(txt).width;
       lx.fillStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.beginPath(); lx.roundRect ? lx.roundRect(l[0] + 14, l[1] + 10, tw + 16, 22, 8) : lx.rect(l[0] + 14, l[1] + 10, tw + 16, 22); lx.fill();
@@ -1264,49 +1275,36 @@ function eraseAt(w) {
   if (changed) { sh.strokes = out; need(); }
 }
 
-/* Cutter: loop selects, a line slices */
+/* Lasso: whatever is drawn selects, and never changes a line. A loop left open closes itself. */
 function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
 function finishCut(pts) {
   if (!pts.length) return;
   const sh = activeSheet(), f = pts[0], l = pts[pts.length - 1];
   let len = 0; for (let i = 1; i < pts.length; i++) len += D(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   if (len < 12 / V.z) { tapSelect(f); return; }
-  if (pts.length < 3) return;
-  const closed = D(f[0] - l[0], f[1] - l[1]) < Math.max(40 / V.z, len * 0.22) && polyArea(pts) > 400 / (V.z * V.z);
-  if (closed) {
-    cutKinds = ALL_KINDS.slice();
-    // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
-    const mode = loopMode(pts); let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
+  cutKinds = ALL_KINDS.slice();
+  // A stroke with no real inside, straight across some lines, takes the lines it crosses.
+  const flat = flatLoop(pts, V.z), open = D(f[0] - l[0], f[1] - l[1]) >= Math.max(40 / V.z, len * 0.22);
+  // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
+  const catchAll = mode => {
+    let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
     for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode), gb = blocksInLoop(o.id, pts); if (got.size + gb.size > ids.size + bl.size) { ids = got; bl = gb; from = o; } }
-    // A loop around nothing selects nothing: no empty selection, no dial.
-    if (!ids.size && !bl.size) { toast(cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop'); return; }
-    if (from !== sh) { P.active = from.id; renderSheets(); need(); }
-    sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
-    if (T) build3D();
-    selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active layer');
-    renderSelbar(); renderRail(); renderPanel();
-    return;
-  }
-  const before = sh.strokes.slice(), out = []; let cut = 0;
-  for (const s of sh.strokes) {
-    if (isNote(s)) { out.push(s); continue; }
-    const p = s.p, pieces = []; let cur = [p[0]];
-    for (let i = 1; i < p.length; i++) {
-      const a = p[i - 1], b = p[i]; let hitAt = null;
-      for (let j = 1; j < pts.length && !hitAt; j++) hitAt = segX(a, b, pts[j - 1], pts[j]);
-      if (hitAt) { cur.push([hitAt[0], hitAt[1], a[2]]); pieces.push(cur); cur = [[hitAt[0], hitAt[1], b[2]], b]; }
-      else cur.push(b);
-    }
-    pieces.push(cur);
-    if (pieces.length === 1) { out.push(s); continue; }
-    cut++;
-    for (const pc of pieces) if (pc.length > 1) out.push(Object.assign({}, s, { id: uid(), g: undefined, p: pc }));
-  }
-  if (cut) { sh.strokes = out; record(sh, before); toast(cut === 1 ? 'Cut 1 stroke' : 'Cut ' + cut + ' strokes'); }
-  else toast('Draw a loop to select, or a line across strokes to cut them');
+    return { from, ids, bl, mode };
+  };
+  let got = catchAll(flat ? 'touch' : loopMode(pts));
+  // A bent stroke across a line holds nothing whole: it takes what it crosses too.
+  if (open && got.mode === 'inside' && !got.ids.size && !got.bl.size) got = catchAll('touch');
+  const { from, ids, bl, mode } = got;
+  // A loop around nothing selects nothing: no empty selection, no control.
+  if (!ids.size && !bl.size) { toast(flat ? 'Draw round lines to pick them, or across them' : 'Nothing inside the loop'); return; }
+  if (from !== sh) { P.active = from.id; renderSheets(); need(); }
+  sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
+  if (T) build3D();
+  selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active layer');
+  renderSelbar(); renderRail(); renderPanel();
 }
 /* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
-   it, ready to move or turn with the dial. The active layer is looked at first, then the other visible layers from the top down. */
+   it, ready to move or turn. The active layer is looked at first, then the other visible layers from the top down. */
 function tapSelect(w, quiet) {
   const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active).reverse()).filter(o => o.visible);
   for (const sh of order) {
@@ -1339,6 +1337,8 @@ function segX(a, b, c, d) {
 }
 // Clockwise loop: only what is inside it. Anticlockwise loop: anything it touches.
 function signedArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return a / 2; }
+// Too thin to hold anything: under 20 px square, or a sliver for its length. z turns the points into screen px.
+function flatLoop(p, z) { let len = 0; for (let i = 1; i < p.length; i++) len += D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); const a = Math.abs(signedArea(p)) * z * z; return a <= 400 || a <= len * z * 4; }
 const loopMode = p => signedArea(p) >= 0 ? 'inside' : 'touch';
 function pickInLoop(sh, loop, mode) {
   const ids = new Set(), kinds = new Set(cutKinds);
@@ -1518,7 +1518,7 @@ function selBox() {
   const sh = P.sheets.find(s => s.id === sel.sheet); if (!sh) return null;
   let b = null;
   for (const s of sh.strokes) if (sel.ids.has(s.id)) { const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
-  for (const k of selBlocks()) for (const q of k.pts) b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])] : [q[0], q[1], q[0], q[1]];
+  for (const k of selBlocks()) for (const q of planRing(k)) b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])] : [q[0], q[1], q[0], q[1]];
   if (!b && sel.loop) { const xs = sel.loop.map(q => q[0]), ys = sel.loop.map(q => q[1]); b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
   return b;
 }
@@ -1530,22 +1530,30 @@ function shapeUnder(b, shapes) {
 // Blocks that moved with their lines, tied again to the closed shapes those lines now make; one that fits none is let go.
 function tieBlocks(sh, nbIds) {
   const shapes = closedShapes(sh);
-  P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const hit = shapeUnder(b, shapes);
+  P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const hit = b.tilt ? null : shapeUnder(b, shapes);   // a tilted block has left its lines
     return hit ? Object.assign({}, b, { src: hit.src, free: undefined }) : Object.assign({}, b, { free: true }); });
 }
+// The selected blocks turned over about the control's turning point, or copies of them. Lines lie flat, so they stay.
+function commitTilt() {
+  const { R, p } = sel.tl, bBefore = blocks().slice(), out = [], ids = new Set(), copy = !!sel.copy; sel.tl = null;
+  for (const b of bBefore) { if (!sel.blocks.has(b.id)) { out.push(b); continue; } const n = tiltBlock(b, R, p); if (copy) { n.id = uid(); n.name = 'Block ' + (out.length + ids.size + 2); out.push(b); } out.push(n); ids.add(n.id); }
+  P.blocks = out; sel.blocks = ids; sel.lines = false; sel.pv = [p[0] * PXM, p[1] * PXM]; sel.pvz = p[2] - (xfBase() - 0.03);
+  const sh = P.sheets.find(s => s.id === sel.sheet), st = sh.strokes.slice(); H.push({ id: sh.id, before: st, after: st, blocks: { before: bBefore, after: out.slice() } }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL();
+  need(); renderAreas(); if (v3d || T) build3D();
+}
 function commitMove() {
-  if (!selMoving()) return;
+  if (!selMoving()) return; if (sel.tl) { commitTilt(); return; }
   const nb = sel.blocks ? sel.blocks.size : 0;
-  if (!sel.ids.size && !nb) { sel.dx = sel.dy = 0; sel.rot = 0; return; }
-  const m = selMat(), sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
+  if (!sel.ids.size && !nb) { sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; return; }
+  const m = selMat(), dz = sel.dz || 0, lift = o => dz ? atZ(o, zOf(o) + dz) : o, sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
   // Lines: moved, or copied with the originals left where they were.
-  sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = mapStroke(s, m); ids.add(n.id); return copy ? [s, n] : [n]; });
+  sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = lift(mapStroke(s, m)); ids.add(n.id); return copy ? [s, n] : [n]; });
   // Blocks: moved or copied with every push and pull. Moved with their lines, they stay tied to them; on their own, they are let go.
   if (nb) {
     const withLines = sel.ids.size > 0, nbIds = new Set(), out = [];
     for (const b of blocks()) {
       if (!sel.blocks.has(b.id)) { out.push(b); continue; }
-      const n = mapBlock(b, m); if (copy) { n.id = uid(); n.name = 'Block ' + (blocks().length + out.length + 1); out.push(b); }
+      const n = lift(mapBlock(b, m)); if (copy) { n.id = uid(); n.name = 'Block ' + (blocks().length + out.length + 1); out.push(b); }
       if (!withLines) n.free = true;
       out.push(n); nbIds.add(n.id);
     }
@@ -1554,8 +1562,7 @@ function commitMove() {
   }
   if (sel.loop) sel.loop = sel.loop.map(q => mapPt(m, q));
   if (sel.pv) sel.pv = mapPt(m, sel.pv);
-  if (sel.dialAt && !sel.rot) sel.dialAt = [sel.dialAt[0] + sel.dx, sel.dialAt[1] + sel.dy];   // the dial goes with a move, stays for a turn
-  sel.ids = ids; sel.dx = sel.dy = 0; sel.rot = 0; sel.sc = null;
+  sel.ids = ids; sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; sel.sc = null;
   H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL();
   need(); if (nb) { renderAreas(); if (v3d || T) build3D(); }
 }
@@ -1586,7 +1593,7 @@ function undo() {
   }
   if (noteDraft) { noteDraft = null; need('live'); return; }
   if (tf && tf.kind !== 'trim') { endTf(); return; }   // undo while scaling or repeating puts the tool down
-  if (sel) { sel.dx = sel.dy = 0; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } applyEntry(e, 'before'); F.push(e); need(); dirty(); renderTL(); }
+  if (sel) { sel.dx = sel.dy = 0; sel.tl = null; sel = null; renderRail(); } const e = H.pop(); if (!e) { toast('Nothing to undo'); return; } applyEntry(e, 'before'); F.push(e); need(); dirty(); renderTL(); }
 function redo() { const e = F.pop(); if (!e) { toast('Nothing to redo'); return; } applyEntry(e, 'after'); H.push(e); need(); dirty(); renderTL(); }
 
 /* ---------- Saving (IndexedDB on this iPad) ---------- */
@@ -1738,7 +1745,7 @@ function renderTL() {
 }
 function renderTop() {
   $('#top').innerHTML = TOPBAR.map(([k, label, later]) => {
-    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
+    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}" data-act="top" data-k="${k}" aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   }).join('');
   $('#tr').children[0].innerHTML = LINE.settings;
@@ -1766,6 +1773,7 @@ function topAction(k) {
   if (item[2]) { toast(item[2]); return; }
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (T) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
+  if (k === 'dims') { S.dims = !S.dims; saveSettings(); renderTop(); placeDims(); toast(S.dims ? 'Dimensions on: pick something, then tap a size to change it' : 'Dimensions off'); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
@@ -1830,7 +1838,7 @@ function renderRail() {
   ${S.mode === 'precise' ? `<button class="tool${tool === 'shape' ? ' on' : ''}" data-act="shapeBtn" aria-label="${SHAPES.find(x => x[0] === S.shape)[1]}${tool === 'shape' ? ', tap for all shapes' : ''}" style="color:var(--ink)">${shapeIcon(S.shape, 40, 27)}<span class="more"></span></button>` : `<button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>`}
   <button class="tool q${NOTE_TOOLS.includes(tool) ? ' on' : ''}" data-act="noteBtn" aria-label="${PENS[lastNote].title}${NOTE_TOOLS.includes(tool) ? ', tap for text, dimension and arrow' : ''}">${glyph(lastNote, 50, 25)}<span class="more"></span></button>
   <button class="tool q${tool === 'eraser' ? ' on' : ''}" data-act="quick" data-v="eraser" aria-label="Eraser" aria-pressed="${tool === 'eraser'}">${glyph('eraser', 50, 25)}</button>
-  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Cutter" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
+  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Lasso" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
   ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
   ${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}" aria-label="Rub out part of a stroke" data-tip>${WORD_IC.part}</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}" aria-label="Rub out whole strokes" data-tip>${WORD_IC.whole}</button></div>` : ''}
   <div class="div"></div>
@@ -1857,7 +1865,7 @@ function renderPanel() {
   if (panel === 'tools') {
     rp.style.width = '320px';
     rp.innerHTML = `<span class="lbl">Pens</span><div class="tgrid">${Object.keys(PENS).filter(k => INK_TOOLS.includes(k)).map(k => `<button class="tcell${k === tool ? ' on' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
-    <div class="sub">Hold the Pencil still at the end of a stroke to snap it into a clean line, arc, circle or rectangle. With the cutter, a clockwise loop selects only what's inside it; an anticlockwise loop selects anything it touches.</div>`;
+    <div class="sub">Hold the Pencil still at the end of a stroke to snap it into a clean line, arc, circle or rectangle. With the lasso, a clockwise loop selects only what's inside it; an anticlockwise loop, or a stroke across lines, selects anything it touches.</div>`;
   }
   if (panel === 'notes') {
     rp.style.width = '320px'; const a = pen('arrow');
@@ -2082,7 +2090,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.17 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.22 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2260,7 +2268,9 @@ document.addEventListener('click', async e => {
       if (sel.pv) sel.pv = [sel.pv[0] + off, sel.pv[1] + off];
       H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); F = []; dirty(); renderTL(); need(); if (nb) { renderAreas(); if (T) build3D(); } break; }
     case 'selDone': $('#selPop').classList.remove('open'); clearSel(); break;
-    case 'selCopy': sel.copy = !sel.copy; renderSelbar(); toast(sel.copy ? 'Each move now leaves the original in place' : 'Moves move the original again'); break;
+    case 'selLevel': if (sel) xfPad('lev'); break;
+    case 'selUpright': if (sel) { commitMove(); const before = blocks().slice(); P.blocks = before.map(b => sel.blocks.has(b.id) ? uprightBlock(b) : b); recordBlocks(before); sel.pv = selCentre(); sel.pvz = undefined; renderAreas(); if (T) build3D(); renderSelbar(); need(); } break;
+    case 'selCopy': sel.copy = !sel.copy; renderSelbar(); need('live'); toast(sel.copy ? 'Each move now leaves the original in place' : 'Moves move the original again'); break;
     case 'selLines': { commitMove(); const b = selBlocks()[0]; if (!b) break; sel.lines = !sel.lines; sel.ids = sel.lines ? outlineStrokes(b) : new Set(); sel.pv = selCentre(); renderSelbar(); need(); if (T) build3D();
       toast(sel.lines ? (sel.ids.size ? 'Its lines move with it' : 'No lines found along its outline') : 'Just the block'); break; }
     case 'blkMove': if (faceSel && !blkSel) moveShape(faceSel); else moveBlock(blkSel); break;
@@ -2331,10 +2341,50 @@ const SEL_TINT = 0xF26B1D; // orange, used only to show what is selected in 3D
 const blocks = () => (P.blocks = P.blocks || []);
 const sheetOf = b => P.sheets.find(s => s.id === b.sheet);
 const baseOf = b => { const s = sheetOf(b); return (s ? s.height : 0) + zOf(b); };
+/* A tilted block keeps its upright outline, floors, and pushes and pulls, and adds one thing: how the whole of it is
+   turned about the middle of its foot (tilt: nine numbers, row by row, in plan metres with z up). Everything about its
+   shape is still worked out upright; these take a place on the block to where it stands, and back. */
+const R3 = { mul: (a, b) => a.map((_, i) => { const r = i - i % 3, c = i % 3; return a[r] * b[c] + a[r + 1] * b[c + 3] + a[r + 2] * b[c + 6]; }), inv: a => [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]],
+  at: (a, v) => [a[0] * v[0] + a[1] * v[1] + a[2] * v[2], a[3] * v[0] + a[4] * v[1] + a[5] * v[2], a[6] * v[0] + a[7] * v[1] + a[8] * v[2]],
+  // The turn that takes u towards v, two ways at right angles.
+  turn: (u, v, t) => { const s = Math.sin(t), c = Math.cos(t) - 1; return [0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => { const i = (k - k % 3) / 3, j = k % 3; return (i === j ? 1 : 0) + s * (v[i] * u[j] - u[i] * v[j]) + c * (u[i] * u[j] + v[i] * v[j]); }); } };
+const footCache = new WeakMap();
+// The middle of a block's foot (its outline's centre of area), which stays the same place however the block is moved, turned or scaled.
+function footOf(b) {
+  let c = footCache.get(b.pts);
+  if (!c) { const l = b.pts, o = l[0]; let A = 0, x = 0, y = 0; for (let i = 1; i + 1 < l.length; i++) { const p = [l[i][0] - o[0], l[i][1] - o[1]], q = [l[i + 1][0] - o[0], l[i + 1][1] - o[1]], a = p[0] * q[1] - q[0] * p[1]; A += a; x += a * (p[0] + q[0]) / 3; y += a * (p[1] + q[1]) / 3; }
+    c = [(o[0] + (A ? x / A : 0)) / PXM, (o[1] + (A ? y / A : 0)) / PXM]; footCache.set(b.pts, c); }
+  return [c[0], c[1], baseOf(b)];
+}
+const toStand = (b, p) => { if (!b || !b.tilt) return p; const c = footOf(b); return V3.add(c, R3.at(b.tilt, V3.sub(p, c))); };
+const fromStand = (b, p) => { if (!b || !b.tilt) return p; const c = footOf(b); return V3.add(c, R3.at(R3.inv(b.tilt), V3.sub(p, c))); };
+const wayStand = (b, v) => b && b.tilt ? R3.at(b.tilt, v) : v;
+// The corners of its foot and roof where they stand, and its lowest and highest points (metres).
+const standPts = b => { const z = baseOf(b); return [z, z + b.h].flatMap(y => b.pts.map(q => toStand(b, [q[0] / PXM, q[1] / PXM, y]))); };
+const lowOf = b => b.tilt ? Math.min(...standPts(b).map(q => q[2])) : baseOf(b), topOf = b => b.tilt ? Math.max(...standPts(b).map(q => q[2])) : baseOf(b) + b.h;
+// What it covers seen from above, in plan px: its outline, or for a tilted block the shape round all its corners.
+function planRing(b) { return b.tilt ? hullOf(standPts(b).map(q => [q[0] * PXM, q[1] * PXM])) : b.pts; }
+function hullOf(pts) {
+  const l = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = q => { const o = []; for (const p of q) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 1e-9) o.pop(); o.push(p); } o.pop(); return o; };
+  return half(l).concat(half(l.reverse()));
+}
+// A block turned about a point (metres). Upright again, however it is turned on the level, it is an ordinary block.
+function tiltBlock(b, R, p) {
+  const c = footOf(b), c2 = V3.add(p, R3.at(R, V3.sub(c, p))), t = R3.mul(R, b.tilt || [1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  const x = V3.norm([t[0], t[3], t[6]]), y0 = [t[1], t[4], t[7]], y = V3.norm(V3.sub(y0, V3.mul(x, V3.dot(x, y0)))), z = V3.cross(x, y);   // kept exact over many turns
+  let n = Object.assign({}, b); delete n.tilt; if (z[2] > 1 - 1e-7) n = mapBlock(n, turnMat(Math.atan2(x[1], x[0]), [c[0] * PXM, c[1] * PXM])); else n.tilt = [x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]];
+  n = mapBlock(n, { a: 1, b: 0, c: 0, d: 1, e: (c2[0] - c[0]) * PXM, f: (c2[1] - c[1]) * PXM }); n.free = true; return atZ(n, zOf(b) + c2[2] - c[2]);
+}
+const turnMat = (r, q) => { const c = Math.cos(r), s = Math.sin(r); return { a: c, b: s, c: -s, d: c, e: q[0] - c * q[0] + s * q[1], f: q[1] - s * q[0] - c * q[1] }; };
+// Stood up again over the same place, on the level its lowest point was at.
+function uprightBlock(b) {
+  if (!b.tilt) return b; const l = standPts(b), mid = k => (Math.min(...l.map(q => q[k])) + Math.max(...l.map(q => q[k]))) / 2, x = b.pts.map(q => q[0] / PXM), y = b.pts.map(q => q[1] / PXM), n = Object.assign({}, b); delete n.tilt;
+  return atZ(mapBlock(n, { a: 1, b: 0, c: 0, d: 1, e: (mid(0) - (Math.min(...x) + Math.max(...x)) / 2) * PXM, f: (mid(1) - (Math.min(...y) + Math.max(...y)) / 2) * PXM }), zOf(b) + lowOf(b) - baseOf(b));
+}
 // Floors: a ground floor, then typical floors above. A block can have its own heights.
 const gfOf = b => (b && b.gf > 0) ? b.gf : (P.gf || P.f2f || 4.5);
 const tfOf = b => (b && b.tf > 0) ? b.tf : (P.tf || P.f2f || 4.5);
-const r2 = v => Math.round(v * 100) / 100;
+const r2 = v => Math.round(v * 100) / 100, fmtH = h => h.toFixed(Math.abs(h * 10 - Math.round(h * 10)) < 1e-6 ? 1 : 2);
 const USES = ['', 'Retail', 'Office', 'Residential', 'Hotel', 'Community', 'Parking', 'Plant'];
 const derivedFloors = b => { const g = gfOf(b), t = tfOf(b); return b.h <= g + 0.05 ? 1 : 1 + Math.ceil((b.h - g - 0.05) / t); };
 // A block's floor stack: groups of floors from the ground up, each a height × a count, with an optional use.
@@ -2503,9 +2553,9 @@ function init3D() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.13 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
-  const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false; const gXf = new THREE.Group(); gXf.visible = false;
-  scene.add(gBlocks, gSketch, gCand, gGizmo, gXf, gCopy);
-  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gXf, gCopy, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
+  const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false;
+  scene.add(gBlocks, gSketch, gCand, gGizmo, gCopy);
+  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gCopy, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
   c.addEventListener('pointerdown', d3Down, { passive: false });
   c.addEventListener('wheel', e => { e.preventDefault(); T.cam.d = clamp(T.cam.d * Math.exp(e.deltaY * 0.0015), 2, 4000); render3D(); }, { passive: false });
   frameAll(); document.body.classList.add('under');
@@ -2531,6 +2581,16 @@ function fadeBlocks() {
   }
   if (!grip) T.r.shadowMap.needsUpdate = true;
 }
+/* Each drawn piece of a block is made upright at its height, then put where the block stands. seat: the middle of the foot
+   and the tilt. standBlock places it: turned by R about p as well, or moved by the plan map m and lifted, while that is being done. */
+const threeTurn = R => { const s = [0, 2, 1], v = (i, j) => R[s[i] * 3 + s[j]], m = new T.THREE.Matrix4(); m.set(v(0, 0), v(0, 1), v(0, 2), 0, v(1, 0), v(1, 1), v(1, 2), 0, v(2, 0), v(2, 1), v(2, 2), 0, 0, 0, 0, 1); return new T.THREE.Quaternion().setFromRotationMatrix(m); };
+function seatBlock(o, b) { o.userData.y0 = o.position.y; o.userData.seat = { c: footOf(b), R: b.tilt || null }; if (b.tilt) standBlock(o); }
+function standBlock(o, mv) {
+  const { c, R: R0 } = o.userData.seat, y0 = o.userData.y0; let c2 = c, R = R0, k = 1; mv = mv || {};
+  if (mv.R) { c2 = V3.add(mv.p, R3.at(mv.R, V3.sub(c, mv.p))); R = R0 ? R3.mul(mv.R, R0) : mv.R; }
+  if (mv.m) { const m = mv.m, q = mapPt(m, [c[0] * PXM, c[1] * PXM]), t = Math.atan2(m.b, m.a), l = R3.turn([1, 0, 0], [0, 1, 0], t); k = Math.hypot(m.a, m.b); c2 = [q[0] / PXM, q[1] / PXM, c[2] + (mv.dz || 0)]; R = R0 ? R3.mul(R3.mul(l, R0), R3.inv(l)) : null; if (t) R = R ? R3.mul(R, l) : l; }
+  const at = V3.sub([0, 0, y0], c), a = [at[0] * k, at[1] * k, at[2]], w = V3.add(c2, R ? R3.at(R, a) : a); o.position.set(w[0], w[2], w[1]); if (R) o.quaternion.copy(threeTurn(R)); else o.quaternion.identity(); o.scale.set(k, 1, k);
+}
 function build3D() {
   if (!T) return;
   followSketch();   // first, so blocks are drawn with the outline their lines have now
@@ -2538,12 +2598,12 @@ function build3D() {
   scene.background = new THREE.Color(pc.bg);
   T.gCopy.clear(); clearGroup(gBlocks); clearGroup(gSketch); clearGroup(gCand);
   const showFloors = P.showFloors !== false;
-  const selB = sel && sel.blocks ? sel.blocks : null; let tagFrom = 0, tagId = null;
-  const tag = () => { if (tagId) for (let i = tagFrom; i < gBlocks.children.length; i++) gBlocks.children[i].userData.bid = tagId; };
+  const selB = sel && sel.blocks ? sel.blocks : null; let tagFrom = 0, tagId = null, tagOn = null;
+  const tag = () => { if (tagId) for (let i = tagFrom; i < gBlocks.children.length; i++) { const o = gBlocks.children[i]; o.userData.bid = tagId; seatBlock(o, tagOn); } };
   // An outline on one layer can match one on another, so a shape in use is known by its layer too.
   const useKey = (id, src) => id + '|' + src;
   for (const b of blocks()) {
-    tag(); tagFrom = gBlocks.children.length; tagId = b.id;
+    tag(); tagFrom = gBlocks.children.length; tagId = b.id; tagOn = b;
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
     const base = baseOf(b), sel = blkSel === b.id || !!(selB && selB.has(b.id));
     const sol = hasOps(b) ? solidOf(b) : null; if (hasOps(b) && !MF) ensureManifold();
@@ -2587,7 +2647,7 @@ function build3D() {
   }
   tag(); tagId = null;
   fadeBlocks();
-  drawFaceOverlay(THREE, gBlocks, dark); buildGizmo(THREE); buildXf(THREE);
+  { const n = gBlocks.children.length; drawFaceOverlay(THREE, gBlocks, dark); const fb = faceBlock(); if (fb && fb.tilt) for (const o of gBlocks.children.slice(n)) seatBlock(o, fb); } buildGizmo(THREE);
   // Lines lie at their own height; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
   const used = new Set(blocks().filter(b => !b.free).map(b => useKey(b.sheet, b.src)));
@@ -2618,7 +2678,7 @@ function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); if (
 // The sun sits south-west and high over the model; its shadows are worked out again only when the model changes.
 function placeSun() {
   const { sun, r } = T, b = contentBox(), cx = b ? (b[0] + b[2]) / 2 / PXM : 0, cz = b ? (b[1] + b[3]) / 2 / PXM : 0;
-  const hmax = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  const hmax = Math.max(0, ...blocks().map(topOf));
   const box = Math.max(30, b ? Math.max(b[2] - b[0], b[3] - b[1]) / PXM * 0.75 + hmax : 30);
   sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9); sun.target.position.set(cx, 0, cz);
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6;
@@ -2627,10 +2687,10 @@ function placeSun() {
   if (list.length) {
     const m = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)); m.setPosition(sun.position); const inv = m.clone().invert();
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity; const v = new THREE.Vector3();
-    for (const k of list) { const b0 = baseOf(k); for (const q of k.pts) for (const y of [b0, b0 + k.h]) { v.set(q[0] / PXM, y, q[1] / PXM).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+    for (const k of list) { for (const q of standPts(k)) { v.set(q[0], q[2], q[1]).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
     // Shadows fall on the ground plane; take in where the lowest rays meet it as well.
     const dir = new THREE.Vector3().subVectors(sun.target.position, sun.position).normalize();
-    for (const k of list) { const b0 = baseOf(k); for (const q of k.pts) { const t = (b0 + k.h) / Math.max(0.05, -dir.y); v.set(q[0] / PXM + dir.x * t, 0, q[1] / PXM + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
+    for (const k of list) { for (const q of standPts(k)) { const t = q[2] / Math.max(0.05, -dir.y); v.set(q[0] + dir.x * t, 0, q[1] + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
     const pad = 1.5; sc.left = x0 - pad; sc.right = x1 + pad; sc.bottom = y0 - pad; sc.top = y1 + pad; sc.near = Math.max(0.1, -z1 - 5); sc.far = -z0 + 5;
   }
   sc.updateProjectionMatrix();
@@ -2639,7 +2699,7 @@ function placeSun() {
 }
 function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
-  for (const k of blocks()) k.pts.forEach(q => add(q[0], q[1]));
+  for (const k of blocks()) planRing(k).forEach(q => add(q[0], q[1]));
   for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) { const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
   return b;
 }
@@ -2647,7 +2707,7 @@ function frameAll() {
   const b = contentBox(), c = T.cam;
   if (!b) { c.tx = 0; c.tz = 0; c.ty = 0; c.d = 60; return; }
   c.tx = (b[0] + b[2]) / 2 / PXM; c.tz = (b[1] + b[3]) / 2 / PXM;
-  const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM, 10), hmax = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM, 10), hmax = Math.max(0, ...blocks().map(topOf));
   c.ty = hmax * 0.3; c.d = span * 1.6 + hmax;
 }
 const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'East' }, S: { th: 0, name: 'South' }, W: { th: -Math.PI / 2, name: 'West' }, T: { th: 0, name: 'Top', plan: true }, B: { th: 0, name: 'Bottom', plan: true } };
@@ -2684,16 +2744,14 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
   // The fill of a closed shape is out of the way while the lines round it move.
   { const ids = selMoving() ? [...sel.ids] : []; for (const o of T.gCand.children) if (o.userData.src) o.visible = !ids.some(i => o.userData.src.includes(i)); }
   // Blocks in a selection being moved follow it on screen until the move is applied.
-  { const mv = selMoving() && sel.blocks && sel.blocks.size, m = mv ? selMat() : null, r = m ? Math.atan2(m.b, m.a) : 0;
+  { const mv = selMoving() && sel.blocks && sel.blocks.size, m = mv ? selMat() : null;
     // Copying: the originals stay where they are, as stand-ins that share the blocks' own geometry.
     if (!mv || !sel.copy) T.gCopy.clear();
-    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); k.rotation.y = 0; k.position.x = k.position.z = 0; T.gCopy.add(k); }
+    else if (!T.gCopy.children.length) for (const o of T.gBlocks.children) if (sel.blocks.has(o.userData.bid)) { const k = o.clone(); standBlock(k); T.gCopy.add(k); }
     for (const o of T.gBlocks.children) { if (o.userData.bid === undefined) continue;
-      if (o.userData.y0 === undefined) o.userData.y0 = o.position.y;
-      if (mv && sel.blocks.has(o.userData.bid)) { o.rotation.y = -r; o.position.x = m.e / PXM; o.position.z = m.f / PXM; o.scale.x = o.scale.z = Math.hypot(m.a, m.b); o.userData.xfm = 1; }
-      else if (o.userData.xfm) { o.rotation.y = 0; o.position.x = 0; o.position.z = 0; o.scale.x = o.scale.z = 1; o.userData.xfm = 0; } }
-    T.gXf.visible = v3d && !!T.gXf.userData.on; if (T.gXf.visible) placeXf(); xfLabels(); }
-  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); placePill(); renderCam();
+      if (mv && sel.blocks.has(o.userData.bid)) { standBlock(o, sel.tl || { m, dz: sel.dz }); o.userData.xfm = 1; }
+      else if (o.userData.xfm) { standBlock(o); o.userData.xfm = 0; } } }
+  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam(); if (v3d) placeDims();
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
@@ -2772,7 +2830,7 @@ function tap3(x, y) {
   }
   if (hit && hit.kind === 'block') {
     faceSel = null;
-    const b = blocks().find(k => k.id === hit.id), y = hit.point ? hit.point.y - baseOf(b) : b.h;
+    const b = blocks().find(k => k.id === hit.id), y = hit.point ? fromStand(b, toPlan(hit.point))[2] - baseOf(b) : b.h;
     if (blkSel === hit.id && hit.raw) { enterFace(b, hit.raw.object, hit.raw); return; }
     if (blkSel === hit.id && y < b.h - 0.08) {
       // Tap again on a side: pick the floor there.
@@ -2959,19 +3017,19 @@ function placePill() {
   const el = $('#hp');
   if (faceEd && v3d) {
     const prof = faceProfile(), pl = faceEd.plane; let cu = 0, cv = 0, n = 0, mv = -Infinity; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; mv = Math.max(mv, q[1]); })); cu /= n; cv /= n;
-    const top = project3(toThree(T.THREE, planeToWorld(pl, cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
+    const top = project3(toThree(T.THREE, faceAt(cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
     if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
 
-    const g = gizmoRect(), fr = screenRect(prof.flat().map(q => planeToWorld(pl, q[0], q[1], faceEd.d || 0)));
+    const g = gizmoRect(), fr = screenRect(prof.flat().map(q => faceAt(q[0], q[1], faceEd.d || 0)));
     placeClear(el, top, [unionRect([g, fr]), g]);
     return;
   } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, z: faceSel.z, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
-  const top = project3(toV(THREE, cx, cy, baseOf(b) + b.h));
+  const top = project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h])));
   if (!el.classList.contains('open') || el.dataset.id !== b.id) { el.dataset.id = b.id; renderPill(b); el.classList.add('open'); }
   const z0 = baseOf(b), z1 = z0 + (b.h || 0), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]);
-  placeClear(el, top, [screenRect(ring.map(q => [q[0], q[1], z0]).concat(ring.map(q => [q[0], q[1], z1])))]);
+  placeClear(el, top, [screenRect(ring.map(q => [q[0], q[1], z0]).concat(ring.map(q => [q[0], q[1], z1])).map(q => toStand(b, q)))]);
 }
 let pillMore = false;
 function refreshPill() { const el = $('#hp'); el.classList.remove('open'); $('#bsPop').classList.remove('open'); el.dataset.id = ''; render3D(); }
@@ -2979,13 +3037,13 @@ function renderPill(b) {
   const el = $('#hp'), n = b.face ? 0 : floorsOf(b);
   if (!b.face && floorSel && floorSel.id === b.id) { renderFloorPill(b); return; }
   el.innerHTML = `<button class="grip" id="hpGrip" aria-label="Drag up or down to change the height"><svg width="20" height="26" viewBox="0 0 20 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v20M5 8l5-5 5 5M5 18l5 5 5-5"/></svg></button>
-  <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${b.h.toFixed(1)}" aria-label="Height in metres"><span>m</span></label>
+  <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${fmtH(b.h)}" aria-label="Height in metres"><span>m</span></label>
   <span class="fl" id="hpFl">${b.face ? fmtArea(b.holes && b.holes.length ? regionArea(b) : polyAreaM2(cleanFootprint(b.pts))) : n + ' floor' + (n === 1 ? '' : 's')}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
   ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Layer: ${esc((sheetOf(b) || {}).name || '')}. Move to another layer">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
   $('#hpIn').addEventListener('change', e => {
     const v = parseFloat(e.target.value); if (!(v > 0 && v < 1000)) return;
-    const h = Math.round(v * 10) / 10;
+    const h = r2(v);
     if (faceSel) { const before = blocks().slice(); blockFromFace(h); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); }
     else { const cur = blocks().find(k => k.id === b.id); if (isStacked(cur)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); }
   });
@@ -3012,8 +3070,8 @@ function gripDown(e) {
   if (faceSel) { blockFromFace(0.1); build3D(); }
   const b = blocks().find(k => k.id === blkSel); if (!b) return;
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
-  const p0 = project3(toV(THREE, cx, cy, baseOf(b) + b.h)), p1 = project3(toV(THREE, cx, cy, baseOf(b) + b.h + 1));
-  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, Math.abs(p1[1] - p0[1])), before };
+  const at = up => project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h + up]))), p0 = at(0), p1 = at(1);
+  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, b.tilt ? D(p1[0] - p0[0], p1[1] - p0[1]) : Math.abs(p1[1] - p0[1])), before };
   try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
@@ -3034,7 +3092,7 @@ addEventListener('pointerup', e => {
 });
 // When a block outgrows the view, move the camera back so the whole block stays in sight.
 function ensureRoom() {
-  if (!T) return; const top = Math.max(0, ...blocks().map(k => baseOf(k) + k.h));
+  if (!T) return; const top = Math.max(0, ...blocks().map(topOf));
   const need2 = top * 1.6 + 12; if (T.cam.d < need2) T.cam.d = need2;
 }
 // Floors taken away take their side edits with them: an edit wholly above the new top is dropped, so it does not come
@@ -3070,7 +3128,7 @@ function setFloors(id, n, rec) {
 }
 function afterHeight(id) {
   const b = blocks().find(k => k.id === id); if (!b) return;
-  const n = floorsOf(b), inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = b.h.toFixed(1);
+  const n = floorsOf(b), inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = fmtH(b.h);
   const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
   ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
 }
@@ -3080,7 +3138,7 @@ function setHeight(id, h, rec) {
   P.blocks = before.map(k => k.id === id ? dropAbove(Object.assign({}, stampOps(k), { h })) : k);
   if (rec) recordBlocks(before);
   const b = P.blocks[i], el = $('#hp'), n = floorsOf(b);
-  const inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = h.toFixed(1);
+  const inp = $('#hpIn'); if (inp && document.activeElement !== inp) inp.value = fmtH(h);
   const fl = $('#hpFl'); if (fl) fl.textContent = n + ' floor' + (n > 1 ? 's' : '');
   ensureRoom(); build3D(); renderAreas(); renderStack(); dirty(true);
 }
@@ -3097,7 +3155,7 @@ function moveBlockToSheet(id, toId) {
   const grow = (pts, k) => { const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length; return pts.map(q => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]); };
   const keep = cutKinds; cutKinds = ALL_KINDS.slice();
   const others = blocks().filter(k => k.id !== b.id && k.sheet === from.id).map(k => pickInLoop(from, grow(k.pts, 1.03), 'touch'));
-  const mine = pickInLoop(from, grow(b.pts, 1.03), 'touch'), level = new Set(from.strokes.filter(x => zOf(x) === zOf(b)).map(x => x.id)), ids = new Set([...mine].filter(i => level.has(i) && !others.some(o => o.has(i))));
+  const mine = b.tilt ? new Set() : pickInLoop(from, grow(b.pts, 1.03), 'touch'), level = new Set(from.strokes.filter(x => zOf(x) === zOf(b)).map(x => x.id)), ids = new Set([...mine].filter(i => level.has(i) && !others.some(o => o.has(i))));
   cutKinds = keep;
   const fb = from.strokes.slice(), tb = to.strokes.slice(), bb = blocks().slice();
   to.strokes = to.strokes.concat(from.strokes.filter(x => ids.has(x.id)).map(x => toLayer(x, from, to))); from.strokes = from.strokes.filter(x => !ids.has(x.id));
@@ -3124,7 +3182,7 @@ function glide(to, then) {
   camAnim = requestAnimationFrame(step);
 }
 function elevFrame(k) {
-  const b = contentBox(), hmax = Math.max(3, ...blocks().map(q => baseOf(q) + q.h)), c = T.cam, f = {};
+  const b = contentBox(), hmax = Math.max(3, ...blocks().map(topOf)), c = T.cam, f = {};
   if (!b) return f;
   f.tx = (b[0] + b[2]) / 2 / PXM; f.tz = (b[1] + b[3]) / 2 / PXM;
   if (k === 'T' || k === 'B') { f.ty = k === 'B' ? hmax * 0.3 : 0; f.d = Math.max((b[3] - b[1]) / PXM * 0.7, (b[2] - b[0]) / PXM * 0.7 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); }
@@ -3607,15 +3665,16 @@ const gfaOf = b => floorAreas(b).reduce((a, x) => a + x, 0);
 let faceEd = null;   // { id, plane: {o, U, V, N}, loops: [[u,v]...], tool, regions: [{poly, rect}], lines: [[a,b]], sel, dragD, op }
 // Collect the flat face under a hit: every triangle in the same plane, joined to the one hit, and the outline around them.
 function faceFromHit(mesh, hit) {
-  const g = mesh.geometry, pos = g.attributes.position, mw = mesh.matrixWorld, THREE = T.THREE;
+  // Worked out on the block upright, wherever it stands.
+  const THREE = T.THREE, bk = blocks().find(k => k.id === mesh.userData.id), g = mesh.geometry, pos = g.attributes.position, mw = bk && bk.tilt ? new THREE.Matrix4().makeTranslation(0, mesh.userData.y0, 0) : mesh.matrixWorld, at = toThree(THREE, fromStand(bk, toPlan(hit.point)));
   const P3 = i => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mw);
   const nTri = (g.index ? g.index.count : pos.count) / 3, idx = i => g.index ? g.index.getX(i) : i;
   const tris = [];
   for (let t = 0; t < nTri; t++) { const a = P3(idx(t * 3)), b = P3(idx(t * 3 + 1)), c = P3(idx(t * 3 + 2)); tris.push([a, b, c]); }
   const na0 = g.attributes.normal && !g.index && hit.faceIndex !== undefined ? new THREE.Vector3().fromBufferAttribute(g.attributes.normal, hit.faceIndex * 3) : hit.face.normal.clone();
-  const nh = na0.transformDirection(mw).normalize(), d0 = nh.dot(hit.point);
+  const nh = na0.transformDirection(mw).normalize(), d0 = nh.dot(at);
   // Snap to the block's exact geometry: the screen mesh only keeps about six digits.
-  const bk = blocks().find(k => k.id === mesh.userData.id), ctx = bk ? blockCtx(bk) : { normals: [], pts: [] };
+  const ctx = bk ? blockCtx(bk) : { normals: [], pts: [] };
   const snapCache = new Map(), sp = v => { const k0 = v.x + ',' + v.y + ',' + v.z; let r = snapCache.get(k0); if (!r) snapCache.set(k0, r = snapP(toPlan(v), ctx)); return r; };
   const key = v => sp(v).map(x => x.toFixed(4)).join(',');
   // Triangles in the hit face's plane. The normal attribute holds each triangle's exact face direction (see solidTris).
@@ -3624,13 +3683,13 @@ function faceFromHit(mesh, hit) {
     const n = nAt && !g.index ? new THREE.Vector3().fromBufferAttribute(nAt, t * 3).transformDirection(mw) : cr.normalize();
     return n.dot(nh) > 0.999 && Math.abs(nh.dot(a) - d0) < 0.01 && Math.abs(nh.dot(b) - d0) < 0.01 && Math.abs(nh.dot(c) - d0) < 0.01; });
   // Join triangles that share a corner, starting from the one hit.
-  const start = tris.findIndex((tr, i) => inPlane[i] && pointInTri(hit.point, tr));
+  const start = tris.findIndex((tr, i) => inPlane[i] && pointInTri(at, tr));
   const keep = new Set(); const stack = [start >= 0 ? start : tris.findIndex((t, i) => inPlane[i])];
   const vt = new Map(); tris.forEach((tr, i) => { if (!inPlane[i]) return; tr.forEach(v => { const k = key(v); if (!vt.has(k)) vt.set(k, []); vt.get(k).push(i); }); });
   while (stack.length) { const i = stack.pop(); if (i < 0 || keep.has(i)) continue; keep.add(i); tris[i].forEach(v => vt.get(key(v)).forEach(j => { if (!keep.has(j)) stack.push(j); })); }
   const N = ctx.normals.length ? snapN(toPlan(nh), ctx) : V3.norm(toPlan(nh)), ax = faceAxes(N);
   const offs = [...keep].flatMap(i => tris[i].map(v => V3.dot(sp(v), N))).sort((x, y) => x - y), off = offs[offs.length >> 1];
-  let O = toPlan(hit.point); O = V3.add(O, V3.mul(N, off - V3.dot(O, N)));
+  let O = toPlan(at); O = V3.add(O, V3.mul(N, off - V3.dot(O, N)));
   const uv = p => { const r = V3.sub(p, O); return [V3.dot(r, ax.U), V3.dot(r, ax.V)]; };
   // The outline: the kept triangles merged into one flat shape. Merging, rather than tracing edges, copes with
   // the specks and doubled corners a mesh can have along joins.
@@ -3650,13 +3709,16 @@ function pointInTri(p, [a, b, c]) {
 function simplifyLoop(l) { const out = []; for (let i = 0; i < l.length; i++) { const a = l[(i - 1 + l.length) % l.length], b = l[i], c = l[(i + 1) % l.length]; const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(cr) > 1e-4) out.push(b); } return out.length > 2 ? out : l; }
 const faceArea = loops => { const cs = MF.CrossSection.ofPolygons(loops, 'EvenOdd'); const a = cs.area(); cs.delete(); return a; };
 function planeToWorld(pl, u, v, lift) { return V3.add(V3.add(pl.o, V3.add(V3.mul(pl.U, u), V3.mul(pl.V, v))), V3.mul(pl.N, lift || 0)); }
+const faceBlock = () => faceEd ? blocks().find(k => k.id === faceEd.id) : null;
+// A place on the face, where the block stands.
+const faceAt = (u, v, lift) => toStand(faceBlock(), planeToWorld(faceEd.plane, u, v, lift));
 // Where a screen point meets the face's plane, in face coordinates.
 function screenToFace(x, y) {
   const THREE = T.THREE, pl = faceEd.plane, rc = T.raycaster;
   rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
-  const n = toThree(THREE, pl.N), o = toThree(THREE, pl.o), den = rc.ray.direction.dot(n); if (Math.abs(den) < 1e-6) return null;
+  const fb = faceBlock(), n = toThree(THREE, wayStand(fb, pl.N)), o = toThree(THREE, toStand(fb, pl.o)), den = rc.ray.direction.dot(n); if (Math.abs(den) < 1e-6) return null;
   const t = o.clone().sub(rc.ray.origin).dot(n) / den; if (t < 0 && !(T.cam.axo || T.cam.elev)) return null;
-  const p = toPlan(rc.ray.origin.clone().addScaledVector(rc.ray.direction, t)), r = V3.sub(p, pl.o);
+  const p = fromStand(fb, toPlan(rc.ray.origin.clone().addScaledVector(rc.ray.direction, t))), r = V3.sub(p, pl.o);
   return [V3.dot(r, pl.U), V3.dot(r, pl.V)];
 }
 function inLoops(q, loops) { let inside = false; for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
@@ -3681,7 +3743,7 @@ function enterFace(b, mesh, hit) {
   faceEd = { sid: uid(), id: b.id, plane: f.plane, loops: f.loops, tool: faceEd && faceEd.tool || 'rect', regions: [], lines: [], sel: -1, d: 0, draft: null };
   floorSel = null;
   // On a wall, a tap picks that floor's strip of the face; a double tap takes the whole face.
-  const hp = toPlan(hit.point), r = V3.sub(hp, faceEd.plane.o), q = [V3.dot(r, faceEd.plane.U), V3.dot(r, faceEd.plane.V)];
+  const hp = fromStand(b, toPlan(hit.point)), r = V3.sub(hp, faceEd.plane.o), q = [V3.dot(r, faceEd.plane.U), V3.dot(r, faceEd.plane.V)];
   faceEd.lastTap = { t: performance.now(), q };
   if (isWall()) pickBand(q);
   refreshPill(); build3D();
@@ -3832,7 +3894,7 @@ function fgripDown(e) {
   if (faceEd.sel === -2) { toast('Tap one side of the line first'); return; }
   const THREE = T.THREE, prof = faceProfile(), pl = faceEd.plane;
   let cu = 0, cv = 0, n = 0; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; })); cu /= n; cv /= n;
-  const c = planeToWorld(pl, cu, cv, faceEd.d || 0), p0 = project3(toThree(THREE, c)), p1 = project3(toThree(THREE, V3.add(c, pl.N)));
+  const p0 = project3(toThree(THREE, faceAt(cu, cv, faceEd.d || 0))), p1 = project3(toThree(THREE, faceAt(cu, cv, (faceEd.d || 0) + 1)));
   const dir = [p1[0] - p0[0], p1[1] - p0[1]], ppm = Math.hypot(dir[0], dir[1]) || 1;
   if (!faceEd.before) faceEd.before = blocks().slice();
   fgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, d0: faceEd.d || 0, dir: [dir[0] / ppm, dir[1] / ppm], ppm, moved: false };
@@ -3855,7 +3917,7 @@ function faceCentre() { const prof = faceProfile(); let cu = 0, cv = 0, n = 0; p
 function buildGizmo(THREE) {
   const g = T.gGizmo; clearGroup(g); g.visible = false;
   if (!faceEd || faceEd.sel === -2) return;
-  const pl = faceEd.plane, [cu, cv] = faceCentre(), c = planeToWorld(pl, cu, cv, (faceEd.d || 0) + 0.01);
+  const pl = faceEd.plane, [cu, cv] = faceCentre(), c = faceAt(cu, cv, (faceEd.d || 0) + 0.01);
   const ink = dark ? 0xECEAE5 : 0x1D1D1F, mat = new THREE.MeshBasicMaterial({ color: ink, depthTest: false, transparent: true });
   const ring = new THREE.MeshBasicMaterial({ color: SEL_TINT, depthTest: false, transparent: true, side: THREE.DoubleSide });
   // Built along +Y, one unit long; turned to the face's normal and scaled each frame to keep a steady size on screen.
@@ -3867,7 +3929,7 @@ function buildGizmo(THREE) {
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.15, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.55; hit.userData.gizmo = true;
   [shaft, head, foot, dot, hit].forEach(m => { m.renderOrder = 10; g.add(m); });
   g.position.copy(toThree(THREE, c));
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(THREE, pl.N).normalize());
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(THREE, wayStand(faceBlock(), pl.N)).normalize());
   g.visible = true; sizeGizmo();
 }
 function sizeGizmo() {
@@ -4066,7 +4128,7 @@ function prepSheets() { clearTimeout(prepT); prepT = setTimeout(() => { if (T &&
   // Send the new pictures to the graphics card now (drawn once with the sheets showing, then again without, in the same moment), so the tilt doesn't stall on them.
   if (S3) { S3.g.visible = true; T.r.render(T.scene, cam); S3.g.visible = false; T.r.render(T.scene, cam); }
 } }, 450); }
-// The live layer in 3D: the stroke being drawn, the knife's loop, the eraser, and a selection being moved.
+// The live layer in 3D: the stroke being drawn, the lasso's loop, the eraser, and a selection being moved.
 function liveBox() {
   let b = null; const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
   if (live && live.kind === 'ink' && live.stroke.p.length) { const w = live.stroke.w * 2; live.stroke.p.forEach(q => add(q[0] - w, q[1] - w, q[0] + w, q[1] + w)); }
@@ -4098,9 +4160,9 @@ function live3() {
     for (const z of zsOf(selStrokes())) { if (z === low && flat) { const p = S3.lift.get(z); if (p) p.m.visible = false; continue; }
       let p = S3.lift.get(z); if (!p) { p = texPlane(THREE, 3); S3.g.add(p.m); S3.lift.set(z, p); }
       if (p.cv.width !== w || p.cv.height !== h) { p.cv.width = w; p.cv.height = h; } const c = p.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(k, 0, 0, k, -reg[0] * k, -reg[1] * k);
-      faded(c, opOf(sh), at(z)); placeTex(p, reg, sh.height + z + 0.02); } }
+      faded(c, opOf(sh), at(z)); placeTex(p, reg, sh.height + z + 0.02 + (sel.dz || 0)); } }
   drawLiveTo(ctx, dpr, v, w / dpr, h / dpr, true);
-  placeTex(L, reg, y + 0.02); render3D();
+  placeTex(L, reg, y + 0.02 + (sel && !live && sel.dz || 0)); render3D();
 }
 // The height the Pencil works at in 3D. New lines go on the layer's own height; the eraser, the selection tool and Trim
 // go to the lines under the Pencil, or to the only height the layer has lines at.
@@ -4114,7 +4176,7 @@ function penPlane(x, y) {
   if (best === null && tool === 'cutter') { const under = zs.filter(z => { const h = planeHit(x, y, sh.height + z); return h && closedShapes(sh).some(c => zOf(c) === z && inPoly(h, c.pts)); }); if (under.length) best = under[under.length - 1]; }
   return sh.height + (best !== null ? best : zs.length === 1 ? zs[0] : 0);
 }
-/* The Pencil on the active sheet in 3D: the plan's pens, eraser and knife, fed with points on the sheet. */
+/* The Pencil on the active sheet in 3D: the plan's pens, eraser and lasso, fed with points on the sheet. */
 let sh3 = null;
 function v3Synth(e, y = sh3.y) {
   const h = planeHit(e.clientX, e.clientY, y); if (!h) return null;
@@ -4232,10 +4294,10 @@ function drawFootprints(ctx, v, dpr) {
   for (const b of P.blocks) {
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
     ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
-    ctx.beginPath(); b.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
+    const ring = planRing(b); ctx.beginPath(); ring.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
     ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.06)'; if (!T) ctx.fill();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length * v.z + v.x, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length * v.z + v.y;
+    const cx = ring.reduce((a, q) => a + q[0], 0) / ring.length * v.z + v.x, cy = ring.reduce((a, q) => a + q[1], 0) / ring.length * v.z + v.y;
     ctx.font = '600 11px Inter, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = opOf(sh);
     ctx.fillStyle = dark ? 'rgba(236,234,229,.6)' : 'rgba(29,29,31,.55)';
     ctx.fillText(floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', cx, cy + 4); ctx.textAlign = 'start'; ctx.globalAlpha = 1;
@@ -4243,11 +4305,11 @@ function drawFootprints(ctx, v, dpr) {
 }
 
 /* ---------- Move and turn ----------
-   A selection can hold lines and blocks: the knife's loop takes the blocks standing inside it with the lines, and a
+   A selection can hold lines and blocks: the lasso's loop takes the blocks standing inside it with the lines, and a
    block's own menu has Move for the block alone. The selection is dragged as before, or moved and turned with the
-   handle in 3D: two arrows (along and across), a centre pad for free moves, and a ring to turn. Each drag is one
+   control below: arrows, a square for free moves, and an arc to turn. Each drag is one
    step in the history; Copy leaves the original where it was. */
-const selMoving = () => !!(sel && (sel.dx || sel.dy || sel.rot || (sel.sc && (sel.sc.k !== 1 || sel.sc.e || sel.sc.f))));
+const selMoving = () => !!(sel && (sel.tl || sel.dx || sel.dy || sel.dz || sel.rot || (sel.sc && (sel.sc.k !== 1 || sel.sc.e || sel.sc.f))));
 // A copy being dragged or turned: the original stays on screen where it is.
 const selCopying = () => !!(sel && sel.copy && selMoving());
 // The selection's move as one map on plan points (px): turn about the pivot, then shift.
@@ -4260,20 +4322,23 @@ const mapPt = (m, q) => [m.a * q[0] + m.c * q[1] + m.e, m.b * q[0] + m.d * q[1] 
 function unmapPt(m, q) { const x = q[0] - m.e, y = q[1] - m.f, det = m.a * m.d - m.b * m.c; return [(m.d * x - m.c * y) / det, (-m.b * x + m.a * y) / det]; }
 // Blocks standing inside a loop (every corner inside).
 function inPoly(q, poly) { let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
-function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && b.pts.every(q => inPoly(q, loop))).map(b => b.id)); }
+function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && planRing(b).every(q => inPoly(q, loop))).map(b => b.id)); }
 // The lines that draw a block's outline: most of their length lies along it.
 function outlineStrokes(b) {
+  if (b.tilt) return new Set();
   if (b.holes && b.holes.length) { const ids = outlineStrokes({ sheet: b.sheet, z: b.z, pts: b.pts }); b.holes.forEach(h => outlineStrokes({ sheet: b.sheet, z: b.z, pts: h }).forEach(i => ids.add(i))); return ids; }
   const sh = P.sheets.find(s => s.id === b.sheet); if (!sh) return new Set();
   const tol = 0.35 * PXM, near = q => b.pts.some((a, i) => { const c = b.pts[(i + 1) % b.pts.length], dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < tol; });
   return new Set(sh.strokes.filter(s => s.p.length > 1 && zOf(s) === zOf(b) && !isNote(s) && s.p.filter(near).length >= s.p.length * 0.6).map(s => s.id));
 }
+// A tilt after the plan is turned, scaled by k or mirrored: the block still leans the same way over it.
+function mapTilt(b, m, k) { if (!b.tilt) return null; const A = [m.a / k, m.c / k, 0, m.b / k, m.d / k, 0, 0, 0, 1]; return { tilt: R3.mul(R3.mul(A, b.tilt), R3.inv(A)) }; }
 // A block moved and turned: its outline, and every push and pull with it.
 function mapBlock(b, m) {
   const det = m.a * m.d - m.b * m.c; if (Math.abs(det - 1) > 1e-9) return reshapeBlock(b, m, det);
   const r = Math.atan2(m.b, m.a), c = Math.cos(r), s = Math.sin(r), rot = v => [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
   const mm = q => { const p = mapPt(m, [q[0] * PXM, q[1] * PXM]); return [p[0] / PXM, p[1] / PXM]; };
-  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
+  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }, mapTilt(b, m, 1)); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
   if (b.ops) nb.ops = b.ops.map(o => { const xy = mm(o.o); return Object.assign({}, o, { o: [xy[0], xy[1], o.o[2]], U: rot(o.U), V: rot(o.V), N: rot(o.N) }); });
   return nb;
 }
@@ -4281,7 +4346,7 @@ function mapBlock(b, m) {
 // that go sideways get deeper or shallower with the plan.
 function reshapeBlock(b, m, det) {
   const k = Math.sqrt(Math.abs(det)), ring = l => { const q = l.map(p => mapPt(m, p)); return det < 0 ? q.reverse() : q; };
-  const nb = Object.assign({}, b, { pts: ring(b.pts) }); if (b.holes) nb.holes = b.holes.map(ring);
+  const nb = Object.assign({}, b, { pts: ring(b.pts) }, mapTilt(b, m, k)); if (b.holes) nb.holes = b.holes.map(ring);
   const lin = v => [(m.a * v[0] + m.c * v[1]), (m.b * v[0] + m.d * v[1]), v[2]];
   if (b.ops) nb.ops = b.ops.map(o => {
     const xy = mapPt(m, [o.o[0] * PXM, o.o[1] * PXM]), ax = faceAxes(lin(o.N));
@@ -4297,7 +4362,10 @@ function selCentre() { const b = selBox(); return b ? [(b[0] + b[2]) / 2, (b[1] 
 // Along and across: the first selected block's long side, or the sheet's own axes.
 function selAxes() {
   const b = selBlocks()[0]; if (!b) return [[1, 0], [0, 1]];
+  const flat = k => { const l = Math.hypot(k[0], k[1]); return l > 0.3 ? [k[0] / l, k[1] / l] : null; };
   let best = null, bl = 0; b.pts.forEach((a, i) => { const c = b.pts[(i + 1) % b.pts.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]); if (l > bl) { bl = l; best = [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; } });
+  // Tilted: the way that side runs seen from above or, when it stands nearly straight up, square to the side beside it.
+  if (best && b.tilt) { const v = flat(wayStand(b, [-best[1], best[0], 0])); best = flat(wayStand(b, [best[0], best[1], 0])) || (v && [v[1], -v[0]]) || best; }
   // X points east-ish and Y north-ish (up the screen in plan), whichever way the block's walls were drawn.
   if (best && (best[0] < -1e-9 || (Math.abs(best[0]) <= 1e-9 && best[1] > 0))) best = [-best[0], -best[1]];
   return best ? [best, [-best[1], best[0]]] : [[1, 0], [0, 1]];
@@ -4309,263 +4377,241 @@ function moveShape(f) {
   clearSel(); faceSel = null; blkSel = null;
   sel = { sheet: f.sheet, ids, blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true };
   sel.pv = selCentre(); refreshPill(); renderSelbar(); renderRail(); need(); if (T) build3D();
-  toast('Drag an arrow or the ring, or tap one to type');
+  toast('Drag an arrow or the arc, or tap one to type');
 }
 function moveBlock(id) {
   const b = blocks().find(k => k.id === id); if (!b) return;
   clearSel(); blkSel = null; floorSel = null; stkOpen = false; renderStack();
   sel = { sheet: b.sheet, ids: new Set(), blocks: new Set([id]), dx: 0, dy: 0, rot: 0, loop: null, mode: 'inside', xf: true };
   sel.pv = selCentre(); refreshPill(); renderSelbar(); renderRail(); need(); if (T) build3D();
-  toast('Drag an arrow or the ring, or tap one to type');
+  toast('Drag an arrow or the arc, or tap one to type');
 }
 
-/* The move-and-turn dial: a small round plate lying on the ground just outside the selection, always the same size
-   on screen, so a big block never hides it. Four arrows (one for each way the selection's sides run), a turning ring
-   round its edge and an orange centre. Drag an arrow to slide that way, the ring to turn, the centre to slide freely;
-   tap an arrow or the ring and the number pad opens for it. Plan and 3D alike. */
-const DIAL_R = 1;   // the dial is built one unit across and scaled each frame
-function buildXf(THREE) {
-  const g = T.gXf; clearGroup(g); g.visible = false; g.userData.on = false;
-  xfLabels();
-  if (!sel || !sel.xf || tf || (!sel.ids.size && !(sel.blocks && sel.blocks.size))) return;
-  g.userData.on = true; if (!v3d) return;
-  // The dial in 3D is the plan dial's own drawing laid on the ground, so both views show the same crisp marks
-  // (see dialFace). Hit areas sit on top, unseen; between them a tap goes through, as in plan.
-  const M = () => new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
-  const flat = (geo, mat, kind) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = 0.001; if (kind) m.userData.xf = kind; g.add(m); return m; };
-  const hitDisc = (r, x, z, kind) => { const m = flat(new THREE.CircleGeometry(r, 16), M(), kind); m.position.x = x; m.position.z = z; return m; };
-  if (!xfTex) { const c = document.createElement('canvas'); c.width = c.height = DIAL_TEX; xfTex = new THREE.CanvasTexture(c); xfTex.anisotropy = 8; xfTex.premultiplyAlpha = true; }   // premultiplied, so soft edges don't pick up a grey fringe
-  paintDialTex();
-  const face = flat(new THREE.PlaneGeometry(DIAL_TEX / DIAL_TEX_K, DIAL_TEX / DIAL_TEX_K), new THREE.MeshBasicMaterial({ map: xfTex, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false }), null);
-  face.renderOrder = 12;
-  [[0, 'a0'], [Math.PI / 2, 'a1'], [Math.PI, 'a2'], [-Math.PI / 2, 'a3']].forEach(([ang, k]) => { hitDisc(0.24, Math.cos(ang) * 0.58, -Math.sin(ang) * 0.58, k); hitDisc(0.18, Math.cos(ang) * 1.3, -Math.sin(ang) * 1.3, k); if (k === 'a0' || k === 'a1') hitDisc(0.17, Math.cos(ang) * 1.56, -Math.sin(ang) * 1.56, k); });
-  flat(new THREE.RingGeometry(0.84, 1.1, 48), M(), 'turn');
-  hitDisc(0.28, 0, 0, 'free');
-  g.visible = true; placeXf();
-}
+/* The move-and-turn control: flat marks standing at the selection's turning point, always the same size on screen.
+   Three arrows slide it along its own two sides and straight up; three squares slide it freely, on its level or on either
+   upright plane; three arcs turn it about the round dot, one on its level and two that tilt blocks over. The dot can be
+   dragged to a corner. Tap an arrow or an arc and the number pad opens for it. Marks seen edge on are left out, so plan has
+   two arrows, one arc and one square. Under the marks, Copy, the height above the ground, and for a tilted block, stand up: the height works in plan too, where the up arrow points at you.
+   One drawing serves plan and 3D: marks are laid out in metres [x, y in plan, height] and projected to the screen. */
+const GZ = { arm: 82, arc: 112, sq: 41 };   // px on screen from the dot to the arrows, the arc and the square
 // The lowest height, above their layer's own, of what is picked.
-function selZ() { const zs = zsOf(selStrokes().concat(selBlocks())); return zs.length ? zs[0] : 0; }
+function selZ() { const zs = zsOf(selStrokes()).concat(selBlocks().map(b => zOf(b) + lowOf(b) - baseOf(b))); return zs.length ? Math.min(...zs) : 0; }
 function xfBase() { const sh = P.sheets.find(s => s.id === sel.sheet); return (sh ? sh.height : 0) + selZ() + 0.03; }
 // The selection's outline on the ground, after the move so far (plan px).
 function selGroundPts() {
   const m = selMat(), b = selBox(), pts = []; if (!b) return pts;
-  for (const k of selBlocks()) k.pts.forEach(q => pts.push(mapPt(m, q)));
+  for (const k of selBlocks()) planRing(k).forEach(q => pts.push(mapPt(m, q)));
   if (!pts.length) [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach(q => pts.push(mapPt(m, q)));
   return pts;
 }
-// Where the dial sits: just outside the selection, on the side that leaves it in view and clear of the block.
-function placeXf() {
-  const g = T && T.gXf; if (!g || !g.visible || !sel) return;
-  const THREE = T.THREE, cam = camNow(), [u, v] = selAxes(), r = Math.atan2(u[1], u[0]) + (sel.rot || 0), base = xfBase();
-  // A little larger than in plan, as the ground foreshortens it.
-  const at = (x, y) => toV(THREE, x, y, base), pts = selGroundPts(); if (!pts.length) return;
-  const sizeK = p => { const px = 60 / innerHeight * 2; return cam.isOrthographicCamera ? (cam.top - cam.bottom) / 2 * px : p.distanceTo(cam.position) * Math.tan(cam.fov * Math.PI / 360) * px; };
-  const an = dialAnchor(); if (an) { const p3 = at(an[0], an[1]); g.position.copy(p3); g.rotation.set(0, -r, 0); g.scale.setScalar(Math.max(0.05, sizeK(p3))); xfLabels(); return; }
-  const c = pts.reduce((t, q) => [t[0] + q[0] / pts.length, t[1] + q[1] / pts.length], [0, 0]);
-  const cr = Math.cos(r), sr = Math.sin(r), U = [cr, sr], W = [-sr, cr];
-  let eu = 0, ev = 0; pts.forEach(q => { const d = [q[0] - c[0], q[1] - c[1]]; eu = Math.max(eu, Math.abs(d[0] * U[0] + d[1] * U[1])); ev = Math.max(ev, Math.abs(d[0] * W[0] + d[1] * W[1])); });
-  const sizeAt = sizeK;
-  const tall = Math.max(0.1, ...selBlocks().map(k => k.h));
-  const rectOf = (p3, k) => { const a = project3(p3), e = project3(p3.clone().add(new THREE.Vector3(k, 0, 0))); const rr = Math.hypot(e[0] - a[0], e[1] - a[1]) * 1.65 + 8; return { x0: a[0] - rr, y0: a[1] - rr, x1: a[0] + rr, y1: a[1] + rr, z: a[2] }; };
-  const blockRect = (() => { const all = []; pts.forEach(q => { all.push(project3(at(q[0], q[1]))); all.push(project3(toV(THREE, q[0], q[1], base + tall))); }); return { x0: Math.min(...all.map(p => p[0])), y0: Math.min(...all.map(p => p[1])), x1: Math.max(...all.map(p => p[0])), y1: Math.max(...all.map(p => p[1])) }; })();
-  let best = null; const UIR = uiRects();
-  for (const [du, dv] of [[1, -1], [1, 1], [-1, 1], [-1, -1], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
-    let k = sizeAt(at(c[0], c[1])), p3 = null;
-    for (let it = 0; it < 3; it++) {
-      const gap = (k * 2.1) * PXM, l = Math.hypot(du, dv);
-      const ox = du ? du * (eu + gap) : 0, oy = dv ? dv * (ev + gap) : 0, sc = du && dv ? 1 / Math.SQRT2 * 1.15 : 1;
-      const q = [c[0] + (U[0] * ox + W[0] * oy) * (du && dv ? 0.92 : 1), c[1] + (U[1] * ox + W[1] * oy) * (du && dv ? 0.92 : 1)];
-      p3 = at(q[0], q[1]); k = sizeAt(p3); void l; void sc;
-    }
-    const rc = rectOf(p3, k), on = rc.z < 1 && rc.x0 > 8 && rc.x1 < innerWidth - 8 && rc.y0 > 70 && rc.y1 < innerHeight - 90;
-    const clear = rc.x1 <= blockRect.x0 || rc.x0 >= blockRect.x1 || rc.y1 <= blockRect.y0 || rc.y0 >= blockRect.y1;
-    const ui = UIR.some(u => overlaps(u, rc));
-    const score = (on ? 0 : 100) + (ui ? 50 : 0) + (clear ? 0 : 10) + rc.z;   // in view and clear of the panels first, then of the block, then nearest
-    if (!best || score < best.score) best = { score, p3, k };
-  }
-  g.position.copy(best.p3); g.rotation.set(0, -r, 0); g.scale.setScalar(Math.max(0.05, best.k)); xfLabels();
+const gizOn = () => !!(P && sel && sel.xf && !tf && (sel.ids.size || (sel.blocks && sel.blocks.size)));
+function gizScreen(p) { if (!v3d) return [p[0] * PXM * V.z + V.x, p[1] * PXM * V.z + V.y, 0]; return project3(toV(T.THREE, p[0] * PXM, p[1] * PXM, p[2])); }
+// The line of sight through a screen point, in metres.
+function gizRay(x, y) {
+  if (!v3d) { const w = toWorld(x, y); return { o: [w[0] / PXM, w[1] / PXM, 0], d: [0, 0, -1] }; }
+  const q = T.raycaster; q.setFromCamera(new T.THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
+  const o = q.ray.origin, d = q.ray.direction; return { o: [o.x, o.z, o.y], d: [d.x, d.z, d.y] };
 }
-/* In plan the dial is drawn flat on the drawing's own live layer (the same design seen from straight above), so it
-   stays crisp at any zoom. */
-const PDIAL_PX = 46;   // its radius on screen
-// The app's own panels on screen (rail, bars, view cube, menus): the dial keeps clear of them too.
-function uiRects() { return [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(el => { const r = el.getBoundingClientRect(); return { x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }; }).filter(r => r.x1 - r.x0 > 10); }
+const gizFwd = () => { const f = camNow().getWorldDirection(new T.THREE.Vector3()); return [f.x, f.z, f.y]; };
+// How deep a point lies in the view, and how many metres one pixel covers there.
+function gizDepth(p) { const c = camNow().position; return V3.dot([p[0] - c.x, p[1] - c.z, p[2] - c.y], gizFwd()); }
+function gizPx(p) {
+  if (!v3d) return 1 / (V.z * PXM); const cam = camNow();
+  return cam.isOrthographicCamera ? (cam.top - cam.bottom) / innerHeight : Math.max(0.05, gizDepth(p)) * Math.tan(cam.fov * Math.PI / 360) * 2 / innerHeight;
+}
+// Its turning point, after the move so far: half way up the blocks unless the dot was put elsewhere.
+function gizPivot() {
+  const q = sel.sc ? selCentre() : sel.pv || (sel.pv = selCentre()), base = xfBase() - 0.03, top = Math.max(0, ...selBlocks().map(b => topOf(b) - base));
+  return [(q[0] + sel.dx) / PXM, (q[1] + sel.dy) / PXM, base + (sel.pvz === undefined ? top / 2 : Math.min(sel.pvz, top)) + (sel.dz || 0)];
+}
+// Where the marks stand: at the turning point, or as near as the screen allows when that is out of view or under a panel.
+function gizAt() {
+  const p = gizPivot(); if (xfDrag && xfDrag.off) return V3.add(p, xfDrag.off);
+  const s = gizScreen(p), fit = (v, a, b) => a > b ? (a + b) / 2 : clamp(v, a, b), behind = v3d && s[2] >= 1;
+  const x = behind ? innerWidth / 2 : fit(s[0], 220, innerWidth - 140), y = behind ? innerHeight / 2 : fit(s[1], 200, innerHeight - 240);
+  if (!behind && Math.hypot(x - s[0], y - s[1]) < 0.5) return p;
+  const r = gizRay(x, y); if (!v3d) return [r.o[0], r.o[1], p[2]];
+  const c = T.cam, depth = behind ? gizDepth([c.tx, c.tz, c.ty]) : gizDepth(p), t = (depth - gizDepth(r.o)) / V3.dot(r.d, gizFwd());
+  return V3.add(r.o, V3.mul(r.d, t));
+}
+// The two level arrows point along the selection's sides, each on the side nearer to you in 3D.
+function gizWays() {
+  if (xfDrag) return xfDrag.ways; let x = 'a0', y = 'a1';
+  if (v3d && Math.sin(T.cam.ph) > 0.12) { const e = [Math.sin(T.cam.th), Math.cos(T.cam.th)], to = k => { const d = dialDir(k); return d[0] * e[0] + d[1] * e[1]; }; if (to('a0') < -1e-6) x = 'a2'; if (to('a1') < -1e-6) y = 'a3'; }
+  return [x, y];
+}
+// The two ways a square slides along, or an arc turns between: a mark's plane (unit, in plan metres).
+function gizPlane(kind) { const [x, y] = gizWays().map(k => [...dialDir(k), 0]), up = [0, 0, 1]; return kind === 'turn' || kind === 'free' ? [x, y] : kind === 'tx' || kind === 'sy' ? [y, up] : kind === 'ty' || kind === 'sx' ? [x, up] : null; }
+const isTurn = kind => kind === 'turn' || kind === 'tx' || kind === 'ty';
+// Which way round is clockwise as you see it: 1 when that is from the plane's first way to its second. Turning on the level always counts from above.
+function gizSign(kind, [u, v]) { if (kind === 'turn') return V3.cross(u, v)[2] > 0 ? 1 : -1; const o = gizAt(), k = gizPx(o) * 40, c = gizScreen(o), a = gizScreen(V3.add(o, V3.mul(u, k))), b = gizScreen(V3.add(o, V3.mul(v, k))); return (a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]) > 0 ? 1 : -1; }
+function gizMarks() {
+  if (!gizOn() || (v3d && !T)) return [];
+  const o = gizAt(), k = gizPx(o), out = [], up = [0, 0, 1], [kx, ky] = gizWays(), x = [...dialDir(kx), 0], y = [...dialDir(ky), 0];
+  const look = !v3d ? up : camNow().isOrthographicCamera ? V3.mul(gizFwd(), -1) : (() => { const c = camNow().position, v = [c.x - o[0], c.z - o[1], c.y - o[2]]; return V3.mul(v, 1 / (Math.hypot(...v) || 1)); })();
+  const at = (u, v, a, b) => gizScreen(V3.add(o, V3.add(V3.mul(u, a * k), V3.mul(v, b * k)))), add = (kind, pts) => out.push({ kind, s: pts, c: [pts.reduce((t, q) => t + q[0] / pts.length, 0), pts.reduce((t, q) => t + q[1] / pts.length, 0)] });
+  const arrow = (kind, a) => {   // turned about its own axis to face you
+    if (Math.abs(V3.dot(a, look)) > 0.96) return; let w = V3.cross(a, look); w = V3.mul(w, 1 / Math.hypot(...w)); const L = GZ.arm;
+    add(kind, [[-20, -2.6], [4, -2.6], [4, -10], [19, 0], [4, 10], [4, 2.6], [-20, 2.6]].map(q => at(a, w, L + q[0], q[1])));
+  };
+  // An arc and a square on the plane of u and v: not when it is seen edge on.
+  const R = GZ.arc, D = Math.PI / 180, half = 15 * GZ.arm / R, tip = 27 * GZ.arm / R, c = GZ.sq, seen = (u, v) => Math.abs(V3.dot(V3.cross(u, v), look)) > 0.16;
+  const arc = (kind, u, v) => {
+    const p = [], q = (r, d) => p.push(at(u, v, Math.cos(d * D) * r, Math.sin(d * D) * r));
+    for (let i = -4; i <= 4; i++) q(R + 2.2, 45 + half * i / 4); q(R + 9, 45 + half); q(R - 1, 45 + tip); q(R - 9, 45 + half);
+    for (let i = 4; i >= -4; i--) q(R - 2.2, 45 + half * i / 4); q(R - 9, 45 - half); q(R - 1, 45 - tip); q(R + 9, 45 - half); add(kind, p);
+  };
+  for (const [turn, slide, u, v] of [['turn', 'free', x, y], ['tx', 'sy', y, up], ['ty', 'sx', x, up]]) {
+    if (!seen(u, v)) continue; if (turn === 'turn' || (sel.blocks && sel.blocks.size)) arc(turn, u, v);   // lines lie flat: only blocks tilt
+    add(slide, [[c - 10, c - 10], [c + 10, c - 10], [c + 10, c + 10], [c - 10, c + 10]].map(m => at(u, v, m[0], m[1])));
+  }
+  arrow(kx, x); arrow(ky, y); arrow('z', up);
+  const d = gizScreen(gizPivot()); if (d[2] < 1) out.push({ kind: 'dot', s: [d], c: d });
+  return out;
+}
+// The app's own panels on screen (rail, bars, view cube, menus): the size labels keep clear of them.
+function uiRects() { return [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.id !== 'toast' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').map(el => { const r = el.getBoundingClientRect(); return { x0: r.left - 6, y0: r.top - 6, x1: r.right + 6, y1: r.bottom + 6 }; }).filter(r => r.x1 - r.x0 > 10); }
 const overlaps = (a, b) => !(a.x1 <= b.x0 || a.x0 >= b.x1 || a.y1 <= b.y0 || a.y0 >= b.y1);
-function planDial() {
-  if (!sel || !sel.xf || tf) return null; const pts = selGroundPts(); if (!pts.length) return null;
-  const [u] = selAxes(), r = Math.atan2(u[1], u[0]) + (sel.rot || 0), R = PDIAL_PX / V.z;
-  const an = dialAnchor(); if (an) return { c: an, s: [an[0] * V.z + V.x, an[1] * V.z + V.y], r, R };
-  const c = pts.reduce((t, q) => [t[0] + q[0] / pts.length, t[1] + q[1] / pts.length], [0, 0]), U = [Math.cos(r), Math.sin(r)], W = [-U[1], U[0]];
-  let eu = 0, ev = 0; pts.forEach(q => { const d = [q[0] - c[0], q[1] - c[1]]; eu = Math.max(eu, Math.abs(d[0] * U[0] + d[1] * U[1])); ev = Math.max(ev, Math.abs(d[0] * W[0] + d[1] * W[1])); });
-  const xs = pts.map(q => q[0] * V.z + V.x), ys = pts.map(q => q[1] * V.z + V.y), box = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
-  let best = null; const UIR = uiRects();
-  for (const [du, dv] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
-    const gap = R * 1.8, q = [c[0] + U[0] * du * (eu + gap) + W[0] * dv * (ev + gap), c[1] + U[1] * du * (eu + gap) + W[1] * dv * (ev + gap)];
-    const sx = q[0] * V.z + V.x, sy = q[1] * V.z + V.y, rr = PDIAL_PX * 1.65 + 8;
-    const on = sx - rr > 8 && sx + rr < innerWidth - 8 && sy - rr > 70 && sy + rr < innerHeight - 90, clear = sx + rr <= box.x0 || sx - rr >= box.x1 || sy + rr <= box.y0 || sy - rr >= box.y1;
-    const ui = UIR.some(u => overlaps(u, { x0: sx - rr, y0: sy - rr, x1: sx + rr, y1: sy + rr }));
-    const score = (on ? 0 : 100) + (ui ? 50 : 0) + (clear ? 0 : 10) + (du && dv ? 0 : 1);
-    if (!best || score < best.score) best = { score, c: q, s: [sx, sy] };
+function xfHit(x, y) {
+  let best = null, bd = 1e9;
+  for (const m of gizMarks()) {   // the dot takes only a touch on itself, so a drag from beside it still moves the selection
+    const far = Math.hypot(x - m.c[0], y - m.c[1]);
+    const d = m.kind === 'dot' ? (far < 11 ? 0 : 99) : inPoly([x, y], m.s) ? 0 : Math.min(...m.s.map((a, i) => segDist([x, y], a, m.s[(i + 1) % m.s.length])));
+    if (d < 18 && d + far * 0.05 < bd) { bd = d + far * 0.05; best = m.kind; }
   }
-  return { c: best.c, s: best.s, r, R };
-}
-// The dial's face, drawn at the origin with k the radius of its ring, in the manner of a drawing instrument: a fine
-// ring with a degree scale (every 5°, longer every 45°) and one bold quarter, to turn by; four long axes ending in
-// double chevrons, to move along; a half-filled centre, to move freely. The part being dragged turns orange.
-// In plan each mark gets a thin paper halo so it reads over the lines; in 3D it lies on open ground, where a halo would
-// only show as a grey edge once the texture is filtered.
-function dialFace(ctx, k, lw, act, noHalo, rot, noLetters) {
-  const ink = dark ? '#ECEAE5' : '#1D1D1F', paper = dark ? '#1C1C1E' : '#F4F2ED', halo = dark ? 'rgba(28,28,30,.8)' : 'rgba(255,255,255,.85)', OR = '#F26B1D', P = Math.PI;
-  const mark = (path, col, wid) => { if (!noHalo) { ctx.strokeStyle = halo; ctx.lineWidth = wid + lw * 2; path(); ctx.stroke(); } ctx.strokeStyle = col; ctx.lineWidth = wid; path(); ctx.stroke(); };
-  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-  const tc = act === 'turn' ? OR : ink;
-  // Turning: fine ring over three quarters with its scale, one bold quarter.
-  mark(() => { ctx.beginPath(); ctx.arc(0, 0, k, -P / 2, P); }, tc, lw * 0.8);
-  mark(() => { ctx.beginPath(); for (let i = 0; i <= 54; i++) { const a = -P / 2 + 0.06 + i * (3 * P / 2 - 0.12) / 54, m = i % 9 === 0, r0 = k * 0.94, r1 = r0 - k * (m ? 0.1 : 0.06);
-    ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); } }, tc, lw * 0.75);
-  mark(() => { ctx.beginPath(); ctx.arc(0, 0, k * 0.985, P + 0.02, 3 * P / 2 - 0.02); }, tc, lw * 4.5);
-  // Moving: four axes with double chevrons.
-  [[0, 'a0'], [P / 2, 'a3'], [P, 'a2'], [-P / 2, 'a1']].forEach(([a, key]) => { ctx.save(); ctx.rotate(a); const col = act === key ? OR : ink, h = k * 0.1;
-    mark(() => { ctx.beginPath(); ctx.moveTo(k * 0.34, 0); ctx.lineTo(k * 1.32, 0);
-      for (const o of [0, h * 0.45]) { ctx.moveTo(k * 1.32 - h * 0.5 - o, -h * 0.5); ctx.lineTo(k * 1.32 - o, 0); ctx.lineTo(k * 1.32 - h * 0.5 - o, h * 0.5); } }, col, act === key ? lw * 1.6 : lw);
-    ctx.restore(); });
-  // X and Y at the ends of the two positive axes, kept upright. In 3D they are set as screen labels instead (xfLabels),
-  // so they stay upright and sharp however the ground is seen.
-  ctx.font = `600 ${(k * 0.25).toFixed(1)}px -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (!noLetters) [[0, 'X', 'a0'], [-P / 2, 'Y', 'a1']].forEach(([a, t, key]) => { ctx.save(); ctx.translate(Math.cos(a) * k * 1.56, Math.sin(a) * k * 1.56); ctx.rotate(-(rot || 0));
-    if (!noHalo) { ctx.strokeStyle = halo; ctx.lineWidth = lw * 3; ctx.lineJoin = 'round'; ctx.strokeText(t, 0, 0); }
-    ctx.fillStyle = act === key ? OR : ink; ctx.fillText(t, 0, 0); ctx.restore(); });
-  // Centre: half-filled disc.
-  const r = k * 0.2, cc = act === 'free' ? OR : ink;
-  if (!noHalo) { ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(0, 0, r + lw * 1.5, 0, 7); ctx.fill(); }
-  ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
-  ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(0, 0, r, 0, P); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = cc; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.stroke();
-}
-function drawPlanDial(ctx) {
-  const d = planDial(); if (!d) return;
-  ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, d.s[0] * DPR, d.s[1] * DPR); ctx.rotate(d.r); dialFace(ctx, PDIAL_PX, 1.5, xfActiveKind, false, d.r); ctx.restore();
-}
-// The 3D dial's texture: the same face, drawn large so it stays sharp when the dial is seen at an angle.
-// The face, X and Y included, reaches 1.7 rings out, so the ring is drawn at 150 px to fit the texture.
-const DIAL_TEX = 512, DIAL_TEX_K = 150; let xfTex = null;
-function paintDialTex() {
-  if (!xfTex) return; const c = xfTex.image, ctx = c.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.translate(c.width / 2, c.height / 2);
-  dialFace(ctx, DIAL_TEX_K, 1.5 * DIAL_TEX_K / PDIAL_PX * 1.15, xfActiveKind, true, 0, true); xfTex.needsUpdate = true;
-}
-// Which part of the plan dial is under a screen point.
-function planDialHit(x, y) {
-  const d = planDial(); if (!d) return null; const dx = x - d.s[0], dy = y - d.s[1], dist = Math.hypot(dx, dy) / PDIAL_PX; if (dist > 1.75) return null;
-  const a = Math.atan2(dy, dx) - d.r, q = a / (Math.PI / 2), n = ((Math.round(q) % 4) + 4) % 4, off = Math.abs(q - Math.round(q)) * Math.PI / 2, key = ['a0', 'a3', 'a2', 'a1'][n];
-  if (dist < 0.3) return 'free'; if (dist >= 0.84 && dist <= 1.12) return 'turn';
-  if (dist > 1.12) return off < (dist > 1.45 ? 0.15 : 0.3) && (dist <= 1.45 || key === 'a0' || key === 'a1') ? key : null;   // the axis ends and their letters, out past the ring
-  return key;                                         // inside the ring: the quarter's axis
-}
-// The part being dragged turns orange, the rest stay ink.
-function xfActive(kind) {
-  if (xfActiveKind === kind) return; xfActiveKind = kind; paintDialTex(); xfLabels(); need('live');
+  return best;
 }
 let xfActiveKind = null;
-function xfHit(x, y) {
-  if (!v3d) return planDialHit(x, y);
-  const g = T && T.gXf; if (!g || !g.visible) return null;
-  const THREE = T.THREE, rc = T.raycaster; rc.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
-  g.updateMatrixWorld(true); const hs = rc.intersectObjects(g.children, false).filter(h => h.object.userData.xf);
-  const pri = { a0: 0, a1: 0, a2: 0, a3: 0, free: 1, turn: 2, plate: 3 }; hs.sort((a, b) => pri[a.object.userData.xf] - pri[b.object.userData.xf]);
-  return hs.length ? hs[0].object.userData.xf : null;
+function xfActive(kind) { if (xfActiveKind !== kind) { xfActiveKind = kind; need('live'); } }
+const mLen = v => (Math.abs(v) < 0.05 ? 0 : v).toFixed(1);
+function drawGiz() {
+  placeTfDots(); const el = $('#giz'), chips = $('#gizChips'), marks = gizMarks();
+  if (!marks.length) { if (el.firstChild) el.innerHTML = ''; chips.style.display = 'none'; return; }
+  const OR = '#F26B1D', path = q => 'M' + q.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z', tb = sel.tl ? selBlocks().map(b => tiltBlock(b, sel.tl.R, sel.tl.p)) : null, z = tb ? Math.min(...tb.map(lowOf)) : xfBase() - 0.03 + (sel.dz || 0), busy = xfDrag && xfDrag.moved; let h = '';
+  // Off the ground: its outline stays drawn below, with the height between.
+  if (v3d && Math.abs(z) > 0.04 && Math.sin(T.cam.ph) > 0.12) {
+    const m = selMat(), bl = tb || selBlocks(), rings = bl.length ? bl.slice(0, 30).map(b => planRing(b).map(q => mapPt(m, q))) : [selGroundPts()], g = rings.map(l => l.map(q => [q[0] / PXM, q[1] / PXM, 0]));
+    const line = q => `<path d="${q}" fill="none" stroke="${OR}" stroke-width="1.4"`; let at = null, bx = -1e9;
+    for (const l of g) { const q = l.map(gizScreen); if (q.some(p => p[2] >= 1)) continue; h += line(path(q)) + ' stroke-dasharray="5 4"/>'; q.forEach((p, i) => { if (p[0] > bx) { bx = p[0]; at = l[i]; } }); }
+    if (at) { const p0 = gizScreen(at), p1 = gizScreen([at[0], at[1], z]); if (p1[2] < 1) { h += line(`M${p0[0]} ${p0[1]}L${p1[0]} ${p1[1]}M${p0[0] - 5} ${p0[1]}h10M${p1[0] - 5} ${p1[1]}h10`) + '/>'; h += `<text x="${p0[0] + 10}" y="${(p0[1] + p1[1]) / 2 + 5}">${mLen(z)} m</text>`; } }
+  }
+  if (busy) {   // the line or circle it is moving along
+    const o = gizAt(), k = gizPx(o), d = xfDrag.dir;
+    if (d) { const q = [-1, 1].map(t => gizScreen(V3.add(o, V3.mul(d, t * 900 * k)))); if (q.every(p => p[2] < 1)) h += `<path d="M${q[0][0]} ${q[0][1]}L${q[1][0]} ${q[1][1]}" stroke="${OR}" stroke-width="1.2"/>`; }
+    if (isTurn(xfDrag.kind)) h += `<path d="${path(Array.from({ length: 48 }, (_, i) => { const a = i * Math.PI / 24, [u, v] = xfDrag.plane; return gizScreen(V3.add(o, V3.add(V3.mul(u, Math.cos(a) * GZ.arc * k), V3.mul(v, Math.sin(a) * GZ.arc * k)))); }))}" fill="none" stroke="${OR}" stroke-width="1.2"/>`;
+    if (xfDrag.catch) for (const c of xfDrag.catch) h += `<circle cx="${c.s[0]}" cy="${c.s[1]}" r="4" class="ct"/>`;
+  }
+  for (const m of marks) {
+    const on = m.kind === xfActiveKind; if (busy && !on && m.kind !== 'dot') continue;
+    if (m.kind === 'dot') h += `<circle cx="${m.c[0]}" cy="${m.c[1]}" r="8.5" class="dt"/><circle cx="${m.c[0]}" cy="${m.c[1]}" r="3" fill="${OR}"/>`;
+    else { const d = path(m.s); h += `<path class="rim" d="${d}"/><path class="bod${on ? ' on' : ''}" d="${d}"/>`; }
+  }
+  el.innerHTML = h;
+  // Copy and the height, under the marks, or above them near the foot of the screen.
+  const o = gizScreen(gizAt()), ys = marks.filter(m => m.kind !== 'dot').flatMap(m => m.s.map(q => q[1])).concat(o[1]), low = Math.max(...ys) + 20;
+  chips.style.display = busy ? 'none' : 'flex'; chips.style.left = clamp(o[0], 84, innerWidth - 84) + 'px'; chips.style.top = (low < innerHeight - 150 ? low : Math.min(...ys) - 64) + 'px';
+  const t = (z > 0.04 ? '+' : '') + mLen(z) + ' m', lv = $('#gizLev span'); if (lv.textContent !== t) lv.textContent = t;
+  if (!$('#gizCopy').firstChild) $('#gizCopy').innerHTML = LINE.copy;
+  $('#gizUp').style.display = selBlocks().some(b => b.tilt) ? '' : 'none'; $('#gizCopy').setAttribute('aria-pressed', !!sel.copy); $('#gizCopy').classList.toggle('on', !!sel.copy);
 }
 // Where the pointer meets the selection's level, in plan px.
 function xfGround(x, y) { if (!v3d) return toWorld(x, y); const q = planeHit(x, y, xfBase()); return q ? [q[0], q[1]] : null; }
 // An arrow's way on the ground (plan, unit).
 function dialDir(kind) { const [u, v] = selAxes(), r = sel.rot || 0, c = Math.cos(r), s = Math.sin(r), rot = a => [c * a[0] - s * a[1], s * a[0] + c * a[1]];
   return kind === 'a0' ? rot(u) : kind === 'a2' ? rot(u).map(x => -x) : kind === 'a1' ? rot(v).map(x => -x) : rot(v); }
+const xfWay = kind => kind === 'z' ? [0, 0, 1] : kind[0] === 'a' ? [...dialDir(kind), 0] : null;
+// How far along a way the line of sight passes nearest to it, and where it meets a level (metres).
+function rayAlong(r, o, a) { const w = V3.add(r.o, V3.mul(o, -1)), k = V3.dot(a, r.d), den = 1 - k * k; return den < 1e-4 ? null : (V3.dot(w, a) - V3.dot(w, r.d) * k) / den; }
+function rayPlane(r, o, n) { const den = V3.dot(r.d, n); if (Math.abs(den) < 0.02) return null; const t = V3.dot(V3.sub(o, r.o), n) / den; return v3d && t < 0 && !camNow().isOrthographicCamera ? null : V3.add(r.o, V3.mul(r.d, t)); }
+// Heights a move straight up or down stops at: the ground, its layer, and the feet and roofs of the other blocks.
+function xfLevels() { const sh = P.sheets.find(s => s.id === sel.sheet), zs = [0, sh ? sh.height : 0]; for (const b of blocks()) { if (sel.blocks && sel.blocks.has(b.id) && !sel.copy) continue; const s = sheetOf(b); if (s && !s.visible) continue; zs.push(lowOf(b), topOf(b)); } return zs; }
+// Places the turning point can go: the centre, the corners and the middles of the sides, at the foot and at the roof.
+function pivotSpots() {
+  const bl = selBlocks(), base = xfBase() - 0.03, out = [], b = selBox(); if (!b) return out;
+  const put = (q, z) => out.push({ q, z }), ring = (l, zs) => l.forEach((a, i) => { const c = l[(i + 1) % l.length]; for (const z of zs) { put(a, z); put([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], z); } });
+  const top = Math.max(0, ...bl.map(k => topOf(k) - base)); put(selCentre(), top ? undefined : 0);
+  const sharp = bl.length && bl.length < 6 && bl.every(k => k.pts.length <= 12);
+  if (sharp) for (const k of bl) {
+    if (!k.tilt || !v3d) { ring(planRing(k), v3d ? [baseOf(k) - base, baseOf(k) - base + k.h] : [0]); continue; }
+    const c = standPts(k), n = k.pts.length, at = p => put([p[0] * PXM, p[1] * PXM], p[2] - base); c.forEach((a, i) => { const e = c[i < n ? (i + 1) % n : n + (i + 1) % n]; at(a); at(V3.mul(V3.add(a, e), 0.5)); });
+  }
+  else ring([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], top && v3d ? [0, top] : [0]);
+  return out.map(k => Object.assign(k, { s: gizScreen([k.q[0] / PXM, k.q[1] / PXM, base + (k.z === undefined ? top / 2 : k.z)]) })).filter(k => k.s[2] < 1);
+}
 let xfDrag = null;
-/* Once you use the dial it stays put on the ground: turning spins it where it is, and moving carries it by the same
-   amount as the selection, so it never jumps round the block. A new selection places it afresh. */
-function dialAnchor() {
-  if (!sel || !sel.dialAt) return null;
-  return sel.rot ? sel.dialAt : [sel.dialAt[0] + sel.dx, sel.dialAt[1] + sel.dy];   // a move in progress carries it along
+// A move up or down by raw metres (d in steps) stops at a level it comes near.
+function catchLevel(g, raw, d) {
+  const z0 = xfBase() - 0.03, near = gizPx(g.o) * 10; let on = null;
+  for (const l of xfLevels()) { const far = Math.abs(z0 + raw - l); if (far < near && (on === null || far < Math.abs(z0 + raw - on))) on = l; }
+  return on === null ? d : on - z0;
 }
 function xfDown(e, kind) {
-  e.preventDefault(); e.stopPropagation();
-  if (kind === 'plate') return;
-  const p0 = xfGround(e.clientX, e.clientY); if (!p0) return;
-  if (!sel.pv) sel.pv = selCentre();
-  const pd = v3d ? null : planDial(), gc = v3d ? T.gXf.position : null, dc = pd ? pd.c : [gc.x * PXM, gc.z * PXM];
-  if (!sel.dialAt) sel.dialAt = [dc[0] - sel.dx, dc[1] - sel.dy];
-  xfActive(kind);
-  xfDrag = { id: e.pointerId, kind, p0, d0: [sel.dx, sel.dy], r0: sel.rot || 0, dc, moved: false, x0: e.clientX, y0: e.clientY, dir: kind[0] === 'a' ? dialDir(kind) : null };
-  try { (v3d ? T.c : stage).setPointerCapture(e.pointerId); } catch (_) {}
+  e.preventDefault(); e.stopPropagation(); if (!sel.pv) sel.pv = selCentre();
+  const o = gizAt(), p = gizPivot(), ways = gizWays(), r = gizRay(e.clientX, e.clientY), dir = xfWay(kind), plane = gizPlane(kind), n = plane && V3.cross(plane[0], plane[1]);
+  xfDrag = { id: e.pointerId, kind, o, ways, dir, plane, n, sign: plane ? gizSign(kind, plane) : 1, p, off: V3.add(o, V3.mul(p, -1)), t0: dir ? rayAlong(r, o, dir) : 0, p0: n && rayPlane(r, o, n), moved: false, x0: e.clientX, y0: e.clientY };
+  xfActive(kind); try { (v3d ? T.c : stage).setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
-  const g = xfDrag; if (!g || e.pointerId !== g.id) return;
+  const g = xfDrag; if (!g || e.pointerId !== g.id) return; if (!sel) { xfDrag = null; return; }
   if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 6) return;
-  g.moved = true; const p = xfGround(e.clientX, e.clientY); if (!p) return;
-  const step = 0.1 * PXM, snap = v => Math.round(v / step) * step, dd = [p[0] - g.p0[0], p[1] - g.p0[1]];
-  let label = '';
-  if (g.kind === 'turn') {
-    const a0 = Math.atan2(g.p0[1] - g.dc[1], g.p0[0] - g.dc[0]), a1 = Math.atan2(p[1] - g.dc[1], p[0] - g.dc[0]);
-    let deg = (a1 - a0) * 180 / Math.PI; deg = ((deg + 540) % 360) - 180; const s15 = Math.round(deg / 15) * 15; deg = Math.abs(deg - s15) < 3 ? s15 : Math.round(deg);
-    sel.rot = g.r0 + deg * Math.PI / 180; label = (deg > 0 ? '⟳ ' : '⟲ ') + Math.abs(deg) + '°';
-  } else if (g.kind === 'free') {
-    const [u, v] = selAxes(), a = snap(dd[0] * u[0] + dd[1] * u[1]), b = snap(dd[0] * v[0] + dd[1] * v[1]);
-    sel.dx = g.d0[0] + u[0] * a + v[0] * b; sel.dy = g.d0[1] + u[1] * a + v[1] * b; label = (Math.hypot(a, b) / PXM).toFixed(1) + ' m';
+  g.moved = true; const r = gizRay(e.clientX, e.clientY), step = v => Math.round(v * 10) / 10; let label = '';
+  if (g.kind === 'dot') {
+    g.catch = pivotSpots(); let best = null, bd = 1e9; for (const c of g.catch) { const d = Math.hypot(c.s[0] - e.clientX, c.s[1] - e.clientY); if (d < bd - 0.5) { bd = d; best = c; } }
+    if (best) { sel.pv = best.q.slice(); sel.pvz = best.z; g.off = [0, 0, 0]; } label = 'Turns about here';
+  } else if (g.dir) {
+    const t = rayAlong(r, g.o, g.dir); if (t === null || g.t0 === null) return; let d = step(t - g.t0);
+    if (g.kind === 'z') { d = catchLevel(g, t - g.t0, d); sel.dz = d; label = (d < 0 ? '↓ ' : '↑ ') + mLen(Math.abs(d)) + ' m'; }
+    else { sel.dx = g.dir[0] * d * PXM; sel.dy = g.dir[1] * d * PXM; label = mLen(d) + ' m'; }
   } else {
-    const t = snap(dd[0] * g.dir[0] + dd[1] * g.dir[1]); sel.dx = g.d0[0] + g.dir[0] * t; sel.dy = g.d0[1] + g.dir[1] * t; label = (t / PXM).toFixed(1) + ' m';
+    const p = rayPlane(r, g.o, g.n); if (!p || !g.p0) return; const [u, v] = g.plane;
+    if (isTurn(g.kind)) {
+      const way = q => { const w = V3.sub(q, g.o); return Math.atan2(V3.dot(w, v), V3.dot(w, u)); };
+      let deg = (way(p) - way(g.p0)) * 180 / Math.PI * g.sign; deg = ((deg + 540) % 360) - 180; const s15 = Math.round(deg / 15) * 15; deg = Math.abs(deg - s15) < 3 ? s15 : Math.round(deg);
+      if (g.kind === 'turn') sel.rot = deg * Math.PI / 180; else sel.tl = deg ? { R: R3.turn(u, v, deg * g.sign * Math.PI / 180), p: g.p } : null;
+      label = (deg > 0 ? '⟳ ' : '⟲ ') + Math.abs(deg) + '°';
+    } else {
+      const w = V3.sub(p, g.p0), a = step(V3.dot(w, u)), raw = V3.dot(w, v); let b = step(raw); if (Math.hypot(a, b) > 2000) return;
+      if (g.kind !== 'free') { b = catchLevel(g, raw, b); sel.dx = u[0] * a * PXM; sel.dy = u[1] * a * PXM; sel.dz = b; label = mLen(Math.abs(a)) + ' m  ' + (b < 0 ? '↓ ' : '↑ ') + mLen(Math.abs(b)) + ' m'; }
+      else { sel.dx = (u[0] * a + v[0] * b) * PXM; sel.dy = (u[1] * a + v[1] * b) * PXM; label = Math.hypot(a, b).toFixed(1) + ' m'; }
+    }
   }
   showDim(e.clientX, e.clientY, label); setLo(true); need(); if (v3d) live3(); render3D();
 });
-addEventListener('pointerup', e => {
-  const g = xfDrag; if (!g || e.pointerId !== g.id) return; xfDrag = null; setLo(false); $('#fdim').classList.remove('open'); xfActive(null);
-  if (g.moved) { commitMove(); dialStillFree(); renderSelbar(); return; }
-  // A tap: the number pad, for this way or for turning.
-  if (g.kind === 'free') return;
+const xfUp = e => {
+  const g = xfDrag; if (!g || e.pointerId !== g.id) return; xfDrag = null; setLo(false); $('#fdim').classList.remove('open'); xfActive(null); if (!sel) return;
+  if (g.moved) { commitMove(); renderSelbar(); need(); return; }
+  if (e.type === 'pointerup' && (g.dir || isTurn(g.kind))) xfPad(g.kind, g.dir);   // a tap: the number pad, for this way or for turning
+};
+addEventListener('pointerup', xfUp); addEventListener('pointercancel', xfUp);
+// The pad for a move, a turn or the height. It opens beside the control, never over it.
+function xfPad(kind, dir) {
   let inp = $('#xfIn'); if (!inp) { inp = document.createElement('input'); inp.type = 'number'; inp.id = 'xfIn'; inp.className = 'xfIn'; document.body.appendChild(inp); inp.addEventListener('change', () => xfType(inp.dataset.kind, parseFloat(inp.value))); }
-  inp.dataset.kind = g.kind; inp.value = '0';
-  inp.setAttribute('aria-label', g.kind === 'turn' ? 'Turn clockwise, in degrees' : 'Move this way, in metres');
-  inp.setAttribute('inputmode', 'decimal'); inp.step = g.kind === 'turn' ? '1' : '0.1';
-  const d = g.dir ? project3(toV(T.THREE, 0, 0, 0)) : null; void d;
-  inp.dataset.title = g.kind === 'turn' ? '⟳  Turn' : 'Move ' + dirGlyph(g.dir);
-  // The pad opens beside the dial, never over it.
-  const dr = dialRect(); if (dr) { inp.style.left = dr.x0 + 'px'; inp.style.top = dr.y0 + 'px'; inp.style.width = (dr.x1 - dr.x0) + 'px'; inp.style.height = (dr.y1 - dr.y0) + 'px'; }
-  else { inp.style.left = (e.clientX - 20) + 'px'; inp.style.top = (e.clientY - 20) + 'px'; }
+  inp.dataset.kind = kind; inp.value = kind === 'lev' ? mLen(xfBase() - 0.03) : '0';
+  inp.setAttribute('aria-label', kind === 'turn' ? 'Turn clockwise, in degrees' : isTurn(kind) ? 'Tilt clockwise as you see it, in degrees' : kind === 'lev' ? 'Height above the ground, in metres' : 'Move this way, in metres');
+  inp.setAttribute('inputmode', 'decimal'); inp.step = isTurn(kind) ? '1' : '0.1';
+  inp.dataset.title = kind === 'turn' ? '⟳  Turn' : isTurn(kind) ? '⟳  Tilt' : kind === 'lev' ? 'Height above the ground' : 'Move ' + dirGlyph(dir);
+  const r = dialRect(); if (r) { inp.style.left = r.x0 + 'px'; inp.style.top = r.y0 + 'px'; inp.style.width = (r.x1 - r.x0) + 'px'; inp.style.height = (r.y1 - r.y0) + 'px'; }
   npPrep(inp); npOpen(inp);
-});
-// The 3D dial's X and Y, as upright labels at the ends of its two positive axes.
-function xfLabels() {
-  placeTfDots();
-  const g = T && T.gXf, on = !!(g && g.visible && v3d);
-  ['X', 'Y'].forEach((t, i) => { let el = document.getElementById('xfLab' + t);
-    if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'xfLab' + t; el.className = 'xfLab'; el.textContent = t; document.body.appendChild(el); }
-    if (!on) { el.style.display = 'none'; return; }
-    g.updateMatrixWorld(true); const q = project3(g.localToWorld(new T.THREE.Vector3(i ? 0 : 1.56, 0, i ? -1.56 : 0)));
-    el.style.display = q[2] < 1 ? 'block' : 'none'; el.style.left = q[0] + 'px'; el.style.top = q[1] + 'px'; el.classList.toggle('on', xfActiveKind === (i ? 'a1' : 'a0')); });
 }
-// After a move has carried the dial under a panel or off the screen, it finds a clear spot again.
-function dialStillFree() {
-  if (!sel || !sel.dialAt) return; if (v3d) placeXf(); const r = dialRect(); if (!r) return;
-  if (r.x0 < 8 || r.x1 > innerWidth - 8 || r.y0 < 70 || r.y1 > innerHeight - 90 || uiRects().some(u => overlaps(u, r))) { sel.dialAt = null; if (v3d) placeXf(); need('live'); }
+// Every mark's own box, with Copy, the height and the figure beside the drop: what the size labels keep clear of.
+function gizBoxes() {
+  const g = 5, out = gizMarks().map(m => { const x = m.s.map(p => p[0]), y = m.s.map(p => p[1]), e = m.kind === 'dot' ? 9 : 3; return { x0: Math.min(...x) - e - g, y0: Math.min(...y) - e - g, x1: Math.max(...x) + e + g, y1: Math.max(...y) + e + g }; });
+  if (out.length) for (const el of [$('#gizChips'), $('#giz text')]) if (el && el.getClientRects().length) { const r = el.getBoundingClientRect(); out.push({ x0: r.left - g, y0: r.top - g, x1: r.right + g, y1: r.bottom + g, text: el.id !== 'gizChips' }); }
+  return out;
 }
-// The dial's box on screen.
-function dialRect() {
-  if (!v3d) { const d = planDial(); if (!d) return null; const r = PDIAL_PX * 1.65; return { x0: d.s[0] - r, y0: d.s[1] - r, x1: d.s[0] + r, y1: d.s[1] + r }; }
-  const g = T && T.gXf; if (!g || !g.visible) return null; g.updateMatrixWorld(true); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, q = project3(g.localToWorld(new T.THREE.Vector3(Math.cos(a) * 1.65, 0, Math.sin(a) * 1.65))); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-  return { x0, y0, x1, y1 };
-}
+// The control's box on screen.
+function dialRect() { const q = gizMarks().filter(m => m.kind !== 'dot').flatMap(m => m.s); return q.length ? { x0: Math.min(...q.map(p => p[0])), y0: Math.min(...q.map(p => p[1])), x1: Math.max(...q.map(p => p[0])), y1: Math.max(...q.map(p => p[1])) } : null; }
 // The arrow as it looks on screen, for the pad's title.
 function dirGlyph(dir) {
-  if (!v3d) return `<svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:-3px;transform:rotate(${(Math.atan2(dir[1], dir[0]) * 180 / Math.PI).toFixed(0)}deg)"><path d="M2 8h10M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const c = T.gXf.position, a = project3(c.clone()), b = project3(c.clone().add(new T.THREE.Vector3(dir[0], 0, dir[1])));
-  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+  const o = gizAt(), a = gizScreen(o), b = gizScreen(V3.add(o, V3.mul(dir, 40 * gizPx(o)))), ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
   return `<svg width="16" height="16" viewBox="0 0 16 16" style="vertical-align:-3px;transform:rotate(${ang.toFixed(0)}deg)"><path d="M2 8h10M8 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 }
-// Typed moves and turns, from the pad.
+// Typed moves, turns and heights, from the pad.
 function xfType(kind, v) {
-  if (!sel || !isFinite(v) || !v) return; commitMove(); if (!sel.pv) sel.pv = selCentre();
-  if (kind === 'turn') sel.rot = v * Math.PI / 180; else { const d = dialDir(kind), L = v * PXM; sel.dx = d[0] * L; sel.dy = d[1] * L; }
-  commitMove(); dialStillFree(); renderSelbar();
+  if (!sel || !isFinite(v) || (!v && kind !== 'lev')) return; commitMove(); if (!sel.pv) sel.pv = selCentre();
+  if (kind === 'turn') sel.rot = v * Math.PI / 180; else if (isTurn(kind)) { const q = gizPlane(kind), t = v * gizSign(kind, q); if (v % 360) sel.tl = { R: R3.turn(q[0], q[1], t * Math.PI / 180), p: gizPivot() }; } else if (kind === 'lev') sel.dz = v - (xfBase() - 0.03); else if (kind === 'z') sel.dz = v;
+  else { const d = dialDir(kind), L = v * PXM; sel.dx = d[0] * L; sel.dy = d[1] * L; }
+  if (Math.abs(sel.dz) < 1e-6) sel.dz = 0; commitMove(); renderSelbar(); need(); render3D();
 }
 
 /* ---------- Number pad ----------
@@ -4616,7 +4662,7 @@ function npOpen(inp) {
   NP.el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
   NP.el.style.top = (below ? r.bottom + 10 : Math.max(8, r.top - h - 10)) + 'px';
 }
-function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); }
+function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); if (dimOn !== null) { dimOn = null; placeDims(); } }
 function npApply() {
   const inp = NP.inp; if (!inp) return; let v;
   try { v = npEval(NP.expr); } catch (e) { NP.el.classList.remove('shake'); void NP.el.offsetWidth; NP.el.classList.add('shake'); return; }
@@ -5293,7 +5339,6 @@ function endTf(apply) {
   if (t.kind === 'repeat' && apply) commitRepeat();
   tf = null; if (t.kind === 'scale' && apply) commitMove();
   if (sel) sel.pv = selCentre(); else document.body.classList.remove('selon');
-  if (sel && sel.dialAt) sel.dialAt = null;
   renderTfBar(); placeTfDots(); if (T) build3D(); need(); renderRail();
 }
 // Where each copy goes, as maps on plan points.
@@ -5321,7 +5366,7 @@ function drawRepeatLive(lx, DPR, V) {
     lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y); lx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     if (!plain) for (const s of src) drawStroke(lx, s, 0.5);
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.strokeStyle = '#F26B1D'; lx.lineWidth = 1.2 / V.z; lx.fillStyle = 'rgba(242,107,29,.12)';
-    for (const l of plain ? [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]] : bs.map(k => k.pts)) { lx.beginPath(); l.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1])); lx.closePath(); lx.fill(); lx.stroke(); }
+    for (const l of plain ? [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]] : bs.map(planRing)) { lx.beginPath(); l.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1])); lx.closePath(); lx.fill(); lx.stroke(); }
   }
 }
 // The dots to drag, where they are on the drawing.
@@ -5551,6 +5596,292 @@ function askNum(btn, title, unit, v, apply) {
   const r = btn.getBoundingClientRect(); Object.assign(inp.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
   inp.addEventListener('change', () => { const x = parseFloat(inp.value); if (isFinite(x) && x > 0) apply(x); }); npPrep(inp); npOpen(inp);
 }
+/* ---------- Dimensions on what is picked ----------
+   A switch in the top bar. While it is on, whatever is picked shows its sizes: the length of each straight side, the radius
+   of circles, arcs and rounded corners, the width and depth of freehand shapes, and in 3D the height of blocks. Tap a size
+   to type another. Worked out from the drawing each time, so nothing is stored and nothing shows in pictures.
+   Every shape is worked on as a path (see toPath). A new length moves the fewest corners it can: the sides next to it
+   slide along rather than tilt. Lines drawn one by one but joined end to end count as one path, so they stay joined. */
+const JOIN_PX = 5;   // ends this close count as joined, as they do for closed shapes
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1]], vadd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k], vdot = (a, b) => a[0] * b[0] + a[1] * b[1], vcross = (a, b) => a[0] * b[1] - a[1] * b[0];
+const vunit = a => { const l = D(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+// The exact shape of a stroke. A held stroke that snapped keeps only its points, so its shape is read back from them;
+// a nearly straight freehand line counts as a line. Null for freehand curves and ellipses.
+const dimGeoCache = new WeakMap();
+function dimGeo(s) {
+  if (s.g) return s.g; if (dimGeoCache.has(s)) return dimGeoCache.get(s);
+  const L = lineOf(s); let g = L && { type: 'line', pts: L };
+  if (!g && s.fit && s.p.length > 3) {
+    const p = s.p.map(q => [q[0], q[1]]), n = p.length, closed = D(p[0][0] - p[n - 1][0], p[0][1] - p[n - 1][1]) < 0.5;
+    const round = c => { const r = p.reduce((t, q) => t + D(q[0] - c[0], q[1] - c[1]), 0) / n; return p.every(q => Math.abs(D(q[0] - c[0], q[1] - c[1]) - r) < 0.25) ? r : 0; };
+    if (s.crisp) { const q = rdp(p, 0.5); g = { type: 'poly', pts: closed ? q.slice(0, -1) : q, closed }; }
+    else if (closed) { const c = bboxMid(p), r = round(c); if (r) g = { type: 'circle', c, r }; }
+    else { const a = { type: 'arc', pts: [p[0], p[n - 1]], m: p[n >> 1] }, k = arcOf(a); if (k && round(k.c)) g = a; }
+  }
+  dimGeoCache.set(s, g || null); return g || null;
+}
+// A shape as a path; an arc is a path with one curved side.
+function dimPath(g) {
+  if (g.type !== 'arc') return toPath(g);
+  const k = arcOf(g); if (!k) return null; const t = k.a0 + k.sweep / 2, [a, b] = g.pts, u = vunit(vsub(b, a)), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], m = [k.c[0] + Math.cos(t) * k.r, k.c[1] + Math.sin(t) * k.r];
+  return { type: 'path', pts: [a, b], b: [vdot(vsub(m, mid), [-u[1], u[0]]) / (D(b[0] - a[0], b[1] - a[1]) / 2)], closed: false };
+}
+/* The path a stroke belongs to: its own, or, when it is open, the one it makes with the lines joined to its ends.
+   parts say which corners belong to which stroke. An end where three or more lines meet is held where it is. */
+function dimChain(sh, s) {
+  const own = dimPath(dimGeo(s) || {}); if (!own) return null;
+  if (own.closed) return { path: own, at: 0, parts: [{ s, from: 0, n: own.pts.length }], hold: [false, false] };
+  const open = sh.strokes.filter(o => !isNote(o) && zOf(o) === zOf(s) && o !== s).map(o => { const g = dimGeo(o), p = g && dimPath(g); return p && !p.closed ? { s: o, p } : null; }).filter(Boolean);
+  const used = new Set(), near = (a, b) => D(a[0] - b[0], a[1] - b[1]) < JOIN_PX, last = p => p.pts[p.pts.length - 1];
+  let closed = false; const hold = [false, false];
+  const walk = (end, home) => {
+    const out = [];
+    for (;;) {
+      const hits = open.filter(o => near(o.p.pts[0], end) || near(last(o.p), end)).filter(o => !out.length || out[out.length - 1].s !== o.s), shut = out.length && near(end, home);
+      if (shut) { closed = true; return { out, held: false }; }
+      if (hits.length !== 1 || used.has(hits[0].s)) return { out, held: hits.length > 0 };
+      const o = hits[0], flip = !near(o.p.pts[0], end), p = flip ? flipPath(o.p) : o.p; used.add(o.s); out.push({ s: o.s, p, flip }); end = last(p);
+    }
+  };
+  const f = walk(last(own), own.pts[0]); hold[1] = f.held; let back = [];
+  if (!closed) { const b = walk(own.pts[0], last(own)); hold[0] = b.held; back = b.out.map(o => ({ s: o.s, p: flipPath(o.p), flip: !o.flip })).reverse(); }
+  const list = [...back, { s, p: own, flip: false }, ...f.out], pts = [], b = [], parts = []; let at = 0;
+  list.forEach((o, i) => {
+    // At a joint the corner is the end of whichever stroke is nearer the one being changed.
+    if (!i) pts.push(o.p.pts[0]); else if (i <= back.length) pts[pts.length - 1] = o.p.pts[0];
+    if (o.s === s) at = pts.length - 1;
+    parts.push({ s: o.s, from: pts.length - 1, n: o.p.pts.length, flip: o.flip }); pts.push(...o.p.pts.slice(1)); b.push(...o.p.b);
+  });
+  if (closed) pts.pop();
+  return { path: { type: 'path', pts, b, closed }, at, parts, hold };
+}
+const isStraight = (g, i) => !(Math.abs(g.b[i] || 0) > 1e-9);
+// Where a rounded corner would be if it were sharp: side i curves between two straight sides that both run smoothly into it.
+function sharpAt(g, i) {
+  const n = g.pts.length, m = segCount(g); if (m < 3 || i < 0 || i >= m || isStraight(g, i) || (!g.closed && (i === 0 || i === m - 1))) return null;
+  const p = (i - 1 + m) % m, q = (i + 1) % m; if (p === q || !isStraight(g, p) || !isStraight(g, q)) return null;
+  const a0 = g.pts[p], a = g.pts[i], c = g.pts[(i + 1) % n], c1 = g.pts[(i + 2) % n], u = vunit(vsub(a, a0)), w = vunit(vsub(c, c1)), den = vcross(u, w); if (Math.abs(den) < 0.02) return null;
+  const t = vcross(vsub(c, a), w) / den, r = vcross(vsub(c, a), u) / den; if (t < 1e-6 || r < 1e-6 || Math.abs(t - r) > 0.02 * Math.max(t, r)) return null;
+  const V = vadd(a, u, t), k = arcOf(sideArc(g, i)), h = D(k.c[0] - V[0], k.c[1] - V[1]); if (Math.abs(h * h - t * t - k.r * k.r) > 0.02 * h * h) return null;
+  return { q: V, t };
+}
+// A straight side as it is measured: to the sharp corners, where its ends are rounded.
+function sideSpan(g, i) {
+  const n = g.pts.length, m = segCount(g), a = g.pts[i], c = g.pts[(i + 1) % n], s0 = i > 0 || g.closed ? sharpAt(g, (i - 1 + m) % m) : null, s1 = i < m - 1 || g.closed ? sharpAt(g, (i + 1) % m) : null;
+  return { a: s0 ? s0.q : a, c: s1 ? s1.q : c };
+}
+// Whether a line crosses itself.
+function crosses(g) {
+  const q = pathPoints(g), n = q.length - 1, hit = (a, b, c, d) => vcross(vsub(b, a), vsub(c, a)) * vcross(vsub(b, a), vsub(d, a)) < -1e-6 && vcross(vsub(d, c), vsub(a, c)) * vcross(vsub(d, c), vsub(b, c)) < -1e-6;
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) if (hit(q[i], q[i + 1], q[j], q[j + 1])) return true; return false;
+}
+// The path with straight side i made d longer (or shorter). Null when the shape has no room for it.
+function stretchSide(g, i, d, hold = [false, false]) {
+  const n = g.pts.length, m = segCount(g), at = j => g.pts[j % n], a = at(i), c = at(i + 1), u = vunit(vsub(c, a)), len = D(c[0] - a[0], c[1] - a[1]); if (len + d < 0.5) return null;
+  const move = (js, k) => { const pts = g.pts.slice(); js.forEach(j => { pts[j % n] = vadd(pts[j % n], u, k); }); return Object.assign({}, g, { pts }); }, run = (x, y) => Array.from({ length: y - x + 1 }, (_, k) => x + k);
+  // A side running the same line, either way, that can take up the change: the corners between slide along together.
+  const takes = (j, way) => { if (!isStraight(g, j % m)) return false; const v = vsub(at(j + 1), at(j)), l = D(v[0], v[1]), k = vdot(v, u); return l > 1e-6 && Math.abs(vcross(v, u)) < 0.02 * l && Math.sign(k) === way && l - way * d > 0.5; };
+  let out = null;
+  if (g.closed) {
+    for (const way of [-1, 1]) for (let j = i + 2; j < i + m - (way > 0 ? 1 : 0) && !out; j++) if (takes(j, way)) out = move(run(i + 1, j), d);
+    // None: the next side slides along, and both its corners stay on their lines, so no side turns.
+    if (!out && n > 2 && isStraight(g, (i + 1) % m) && isStraight(g, (i + 2) % m)) {
+      const c2 = vadd(c, u, d), v = vsub(at(i + 2), c), w = vsub(at(i + 3), at(i + 2)), den = vcross(v, w);
+      if (Math.abs(den) > 1e-6) { const e = vadd(c2, v, vcross(vsub(at(i + 2), c2), w) / den); if (vdot(vsub(e, c2), v) > 0 && vdot(vsub(n === 3 ? a : at(i + 3), e), w) > 0) { const pts = g.pts.slice(); pts[(i + 1) % n] = c2; pts[(i + 2) % n] = e; out = Object.assign({}, g, { pts }); } }
+    }
+  } else {
+    const fwd = run(i + 1, n - 1), back = run(0, i), opts = [];
+    if (!hold[1]) opts.push([fwd, d]); if (!hold[0]) opts.push([back, -d]); opts.sort((x, y) => x[0].length - y[0].length);
+    if (opts.length) out = move(...opts[0]);
+    else { for (let j = i + 2; j < m && !out; j++) if (takes(j, -1) || takes(j, 1)) out = move(run(i + 1, j), d); for (let j = i - 2; j >= 0 && !out; j--) if (takes(j, -1) || takes(j, 1)) out = move(run(j + 1, i), -d); if (!out && (m === 1 || isStraight(g, i + 1 < m ? i + 1 : i - 1))) out = i + 1 < m || m === 1 ? move([i + 1], d) : move([i], -d); }
+  }
+  return out && !(crosses(out) && !crosses(g)) ? out : null;
+}
+// The path with curved side i at radius R: a rounded corner is rounded again, any other curve keeps its two ends. Null when
+// it doesn't fit.
+function setSideRadius(g, i, R) {
+  const n = g.pts.length, m = segCount(g), a = g.pts[i], e = g.pts[(i + 1) % n], c = sharpAt(g, i), k0 = arcOf(sideArc(g, i));
+  if (c) {
+    const t = c.t * R / k0.r, pts = g.pts.slice(), u = vunit(vsub(a, c.q)), w = vunit(vsub(e, c.q)); pts[i] = vadd(c.q, u, t); pts[(i + 1) % n] = vadd(c.q, w, t);
+    const p = (i - 1 + m) % m, q = (i + 2) % n; return vdot(vsub(pts[p], pts[i]), u) < -1e-6 || vdot(vsub(pts[q], pts[(i + 1) % n]), w) < -1e-6 ? null : Object.assign({}, g, { pts });
+  }
+  const h = D(e[0] - a[0], e[1] - a[1]) / 2; if (R < h - 1e-6) return null;
+  const half = Math.asin(Math.min(1, h / R)), b = g.b.slice(); b[i] = Math.sign(b[i]) * Math.tan((Math.abs(b[i]) > 1 ? Math.PI - half : half) / 2); return Object.assign({}, g, { b });
+}
+// A block's outline as a path, its runs of short equal sides read back as curves; a circle when it is one.
+function ringGeo(pts) {
+  const n = pts.length, c = pts.reduce((t, q) => vadd(t, q, 1 / n), [0, 0]), r = pts.reduce((t, q) => t + D(q[0] - c[0], q[1] - c[1]), 0) / n;
+  if (n >= 24 && pts.every(q => Math.abs(D(q[0] - c[0], q[1] - c[1]) - r) < 0.05)) return { type: 'circle', c, r };
+  const v = pts.map((q, i) => vsub(pts[(i + 1) % n], q)), len = v.map(q => D(q[0], q[1])), turn = v.map((q, i) => { const p = v[(i - 1 + n) % n]; return Math.atan2(vcross(p, q), vdot(p, q)); });   // turn[i]: at corner i
+  const runs = i => Math.abs(turn[i]) > 1e-4 && Math.abs(turn[i]) < 0.25 && Math.abs(len[i] - len[(i - 1 + n) % n]) < 1e-3 * len[i] + 1e-3;   // side i goes on the curve of the side before
+  let st = 0; while (st < n && runs(st)) st++; if (st === n) st = 0; const out = [], b = [];
+  for (let i = 0; i < n;) { let k = 1; while (i + k < n && runs((st + i + k) % n)) k++; const a = pts[(st + i) % n];
+    if (k >= 6) { const p = dimPath({ type: 'arc', pts: [a, pts[(st + i + k) % n]], m: pts[(st + i + (k >> 1)) % n] }); out.push(a); b.push(p ? p.b[0] : 0); i += k; } else { out.push(a); b.push(0); i++; } }
+  return { type: 'path', pts: out, b, closed: true };
+}
+// A stroke given its new path: the same stroke, exact shapes staying their kind and freehand ones keeping their pressure.
+function restroke(s, q) {
+  const g0 = dimGeo(s), g = g0.type === 'rect' ? { type: 'rect', pts: [q.pts[0], q.pts[2]] } : g0.type === 'arc' ? { type: 'arc', pts: q.pts, m: sideArc(q, 0).m } : g0.type === 'path' ? q : Object.assign({}, g0, { pts: q.pts });
+  return regeo(s, g);
+}
+function regeo(s, g) {
+  if (s.g) return Object.assign({}, s, { g, p: geoPoints(g).map(q => [q[0], q[1], 0.55]) });
+  if (g.type === 'line' && !s.crisp) { const [a, b] = dimGeo(s).pts, [c, d] = g.pts, u = vsub(b, a), w = vsub(d, c), l = vdot(u, u), k = vdot(u, w) / l, t = vcross(u, w) / l; return Object.assign({}, s, { p: s.p.map(q => { const v = vsub(q, a); return [c[0] + v[0] * k - v[1] * t, c[1] + v[1] * k + v[0] * t, q[2]]; }) }); }
+  return Object.assign({}, s, { p: densify(geoPoints(g), 4).map(q => [q[0], q[1], s.p[0][2]]) });
+}
+// The strokes changed by a change to the path they make: new strokes by id, and where each corner went.
+function chainEdit(sh, s, change) {
+  const ch = dimChain(sh, s); if (!ch) return null; const g0 = ch.path, g1 = change(g0, ch.at, ch.hold); if (!g1) return null;
+  const N = g0.pts.length, next = new Map(), moved = g0.pts.map((q, i) => [q, g1.pts[i]]);
+  for (const p of ch.parts) {
+    const own = dimPath(dimGeo(p.s)), o = p.flip ? flipPath(own) : own, sides = segCount(own), idx = o.pts.map((_, k) => (p.from + k) % N), b = o.b.map((v, k) => g1.b[p.from + k] === g0.b[p.from + k] ? v : g1.b[p.from + k]);
+    if (idx.every(k => D(g1.pts[k][0] - g0.pts[k][0], g1.pts[k][1] - g0.pts[k][1]) < 1e-9) && b.slice(0, sides).every((v, k) => v === o.b[k])) continue;
+    const q = { type: 'path', pts: o.pts.map((v, k) => vadd(v, vsub(g1.pts[idx[k]], g0.pts[idx[k]]))), b, closed: own.closed }; next.set(p.s.id, restroke(p.s, p.flip ? flipPath(q) : q));
+  }
+  return { next, moved };
+}
+
+// What the sizes are for: the selection, or in 3D the block or closed shape that was tapped.
+function dimSubject() {
+  if (!P || !S.dims || tf || shEd || faceEd || floorSel || draft || live || tilt || selMoving()) return null;
+  const from = b => { const sh = sheetOf(b), ids = b.free ? new Set() : outlineStrokes(b); return sh ? sh.strokes.filter(s => ids.has(s.id)) : []; };
+  if (sel) { const sh = P.sheets.find(x => x.id === sel.sheet), bl = selBlocks(), st = new Set(selStrokes()), bare = []; if (!sh) return null; for (const b of bl) { const o = from(b); if (o.length) o.forEach(s => st.add(s)); else bare.push(b); } return { sh, st: [...st], bl, bare }; }
+  if (!v3d) return null; const b = blocks().find(k => k.id === blkSel);
+  if (b && sheetOf(b)) { const st = from(b); return { sh: sheetOf(b), st, bl: [b], bare: st.length ? [] : [b] }; }
+  if (!blkSel && faceSel) { const sh = P.sheets.find(x => x.id === faceSel.sheet); return sh ? { sh, st: from(faceSel), bl: [], bare: [] } : null; }
+  return null;
+}
+let dimCache = { key: '', list: [] }, dimOn = null;   // dimOn: the size being typed
+function dimList() {
+  const sheet = sel ? sel.sheet : '', sh0 = P && P.sheets.find(x => x.id === sheet), on = sel ? [...sel.ids].join() + ';' + [...(sel.blocks || [])].join() : blkSel + ';' + (faceSel ? faceSel.src : '');
+  const quiet = !P || !S.dims || tf || shEd || faceEd || floorSel || draft || live || tilt || selMoving() || (!sel && !(v3d && (blkSel || faceSel))); if (quiet) return [];
+  const key = [sheet, on, v3d, sh0 ? strokesKey(sh0.strokes) : sketchKey(), P.sheets.map(s => s.height).join(), arrKey(blocks())].join('|'); if (dimCache.key === key) return dimCache.list;
+  const sub = dimSubject(), list = []; dimCache = { key, list }; if (!sub) return list;
+  const { sh, st, bl, bare } = sub, held = new Set(); blocks().forEach(b => { if (b.sheet === sh.id && !b.free && hasOps(b)) outlineStrokes(b).forEach(id => held.add(id)); });
+  const all = st.flatMap(s => s.p).concat(bare.flatMap(b => b.pts)), mid = all.length ? bboxMid(all) : [0, 0], push = o => list.push(Object.assign({ key: list.length }, o));
+  // The sides and curves of one path. Of two equal sides facing each other only one is marked (twin: the other one). h: how
+  // tall the block on them is.
+  const sizes = (g, z, lock, set, h) => {
+    const m = segCount(g), left = g.closed ? leftIsOut(g) : 0, seen = [];
+    for (let i = 0; i < m; i++) {
+      if (!isStraight(g, i)) { const k = arcOf(sideArc(g, i)); if (k) push({ kind: 'rad', c: k.c, r: k.r, a: k.a0 + k.sweep / 2, w: Math.abs(k.sweep) * 0.35, z, h, lock, set: v => set((q, at) => setSideRadius(q, at + i, v)), v: k.r }); continue; }
+      const { a, c } = sideSpan(g, i), L = D(c[0] - a[0], c[1] - a[1]), u = vunit(vsub(c, a)); if (L < 0.02 * PXM) continue;
+      const twin = g.closed ? seen.find(o => !o.twin && Math.abs(o.L - L) < 0.01 && vdot(o.u, u) < -0.9999 && Math.abs(vdot(vsub(o.a, c), u)) < 0.05) : null; seen.push({ a, L, u, twin, key: list.length });
+      let n = [-u[1], u[0]]; if (left) n = n.map(x => x * left); else { const d = vdot(vsub([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], mid), n); if (Math.abs(d) > 1 ? d < 0 : n[1] > 1e-6 || (Math.abs(n[1]) <= 1e-6 && n[0] < 0)) n = [-n[0], -n[1]]; }
+      push({ kind: 'len', a, b: c, n, z, h, twin: twin ? twin.key : null, lock, v: L, set: twin ? list[twin.key].set : v => set((q, at, hold) => stretchSide(q, at + i, v - L, hold)) });   // either of two equal sides grows the shape the same way, whichever is marked
+    }
+  };
+  const loose = [], tall = new Map(); for (const b of bl) if (!b.free) outlineStrokes(b).forEach(id => tall.set(id, Math.max(b.h, tall.get(id) || 0)));
+  for (const s of st) {
+    if (isNote(s) || s.t === 'tone' || s.p.length < 2) continue; const g = dimGeo(s), z = sh.height + zOf(s), lock = held.has(s.id), h = tall.get(s.id) || 0, one = ng => commitDim(sh, ng && new Map([[s.id, regeo(s, ng)]]));
+    if (!g) { loose.push(s); continue; }
+    if (g.type === 'circle') push({ kind: 'rad', full: true, c: g.c, r: g.r, a: -Math.PI / 4, z, h, lock, v: g.r, set: v => one(Object.assign({}, g, { r: v })) });
+    else if (g.type === 'polygon') { const q = geoPoints(g), t = g.a0 + 2 * Math.PI / g.n, u = vunit(vsub(q[1], q[0])), L = D(q[1][0] - q[0][0], q[1][1] - q[0][1]);
+      push({ kind: 'len', a: q[0], b: q[1], n: [u[1], -u[0]], z, h, lock, v: L, set: v => one(Object.assign({}, g, { r: g.r * v / L })) }); push({ kind: 'rad', full: true, c: g.c, r: g.r, a: t, z, h, lock, v: g.r, set: v => one(Object.assign({}, g, { r: v })) }); }
+    else { const p = dimPath(g); if (p) sizes(p, z, lock, change => { const e = chainEdit(sh, s, change); return commitDim(sh, e && e.next, e && e.moved); }, h); }
+  }
+  // Freehand curves: the width and depth they take up; more than three of them are measured together.
+  for (const group of loose.length > 3 ? [loose] : loose.map(s => [s])) {
+    const p = group.flatMap(s => s.p), x0 = Math.min(...p.map(q => q[0])), x1 = Math.max(...p.map(q => q[0])), y0 = Math.min(...p.map(q => q[1])), y1 = Math.max(...p.map(q => q[1])), z = sh.height + zOf(group[0]), lock = group.some(s => held.has(s.id));
+    const set = (i, o, k) => commitDim(sh, new Map(group.map(s => [s.id, Object.assign({}, s, { p: s.p.map(q => { const r = q.slice(); r[i] = o + (q[i] - o) * k; return r; }) })])));
+    if (x1 - x0 > 0.1 * PXM) push({ kind: 'len', soft: true, a: [x0, y0], b: [x1, y0], n: [0, -1], z, lock, v: x1 - x0, set: v => set(0, x0, v / (x1 - x0)) });
+    if (y1 - y0 > 0.1 * PXM) push({ kind: 'len', soft: true, a: [x1, y0], b: [x1, y1], n: [1, 0], z, lock, v: y1 - y0, set: v => set(1, y0, v / (y1 - y0)) });
+  }
+  // A block with no lines of its own is measured, and changed, by its outline.
+  for (const b of bare) {
+    const n0 = list.length, g = ringGeo(b.pts), z = baseOf(b), h = b.h, lock = hasOps(b), put = pts => pts && commitRing(b, pts);
+    if (g.type === 'circle') push({ kind: 'rad', full: true, c: g.c, r: g.r, a: -Math.PI / 4, z, h, lock, v: g.r, set: v => put(b.pts.map(q => vadd(g.c, vsub(q, g.c), v / g.r))) });
+    else sizes(g, z, lock, change => { const q = change(g, 0, [false, false]); return put(q && pathPoints(q).slice(0, -1)); }, h);
+    if (b.tilt) list.slice(n0).forEach(d => { d.on = b; });
+  }
+  if (v3d) for (const b of bl) push({ kind: 'h', on: b.tilt && b, pts: b.pts, z: baseOf(b), h: b.h, v: b.h * PXM, set: v => { const h = r2(v / PXM); if (h < 0.1 || h >= 1000) return false; if (isStacked(b)) toast('Height follows the floor stack: the repeating floors change'); setHeight(b.id, h, true); refreshPill(); return true; } });
+  return list;
+}
+// Put changed strokes in place as one step, with the blocks that stand on them and the drawn dimensions that measure them.
+function commitDim(sh, next, moved) {
+  if (!next || !next.size) return false;
+  const on = blocks().filter(b => b.sheet === sh.id && !b.free).map(b => ({ b, ids: outlineStrokes(b) })).filter(x => [...x.ids].some(id => next.has(id)));
+  if (on.some(x => hasOps(x.b))) { toast(DIM_HELD); return null; }
+  const face = faceSel && faceSel.sheet === sh.id ? outlineStrokes(faceSel) : null, before = sh.strokes.slice(), bBefore = blocks().slice();
+  const went = q => { const m = (moved || []).find(([a]) => D(a[0] - q[0], a[1] - q[1]) < 0.5); return m && [q[0] + m[1][0] - m[0][0], q[1] + m[1][1] - m[0][1]]; }, z = zOf(next.values().next().value);
+  sh.strokes = before.map(s => {
+    if (next.has(s.id)) return next.get(s.id); if (s.t !== 'dimension' || zOf(s) !== z) return s;
+    const [a, a2, , b] = s.p, a1 = went(a), b1 = went(b); if (!a1 && !b1) return s;
+    const u = vunit(vsub(b, a)), off = vcross(u, vsub(a2, a)), na = a1 || a, nb = b1 || b, v = vunit(vsub(nb, na)), n = [-v[1] * off, v[0] * off]; return Object.assign({}, s, { p: [na, vadd(na, n), vadd(nb, n), nb].map(q => [q[0], q[1], 0.5]) });
+  });
+  // The closed shape the same lines make now.
+  const regions = on.length || face ? shapeRegions(sh).map(c => ({ c, ids: outlineStrokes({ sheet: sh.id, z: c.z, pts: c.pts, holes: c.holes }) })) : [];
+  const same = (ids, o) => { let best = null, bs = 0.5; for (const r of regions) { if ((r.c.holes || []).length !== (o.holes || []).length || zOf(r.c) !== zOf(o)) continue; const k = [...ids].filter(i => r.ids.has(i)).length, v = k / (ids.size + r.ids.size - k) - 1e-3 * Math.abs(Math.log(polyArea(r.c.pts) / polyArea(o.pts))); if (v > bs) { bs = v; best = r.c; } } return best; };
+  if (on.length) P.blocks = blocks().map(b => { const x = on.find(o => o.b === b), c = x && same(x.ids, b); if (!c) return b; const nb = Object.assign({}, b, { src: c.src, pts: fitFootprint(c.pts, b.sheet), clean: true, fit: true }); if (b.holes && b.holes.length) nb.holes = c.holes.map(h => fitFootprint(h, b.sheet)); return nb; });
+  if (face) { const c = same(face, faceSel); faceSel = c ? { sheet: sh.id, z: c.z, src: c.src, pts: c.pts, holes: c.holes || [] } : null; }
+  H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: on.length ? { before: bBefore, after: blocks().slice() } : undefined }); if (H.length > 300) H.shift(); F = []; dimDone(); return true;
+}
+function commitRing(b, pts) {
+  if ((b.holes || []).some(h => !h.every(q => inPoly(q, pts)))) return false;
+  let nb = Object.assign({}, b, { pts });
+  // Tilted: a corner that keeps its place on the block keeps its place in the model too.
+  if (b.tilt) { const q = pts.find(p => b.pts.some(o => D(o[0] - p[0], o[1] - p[1]) < 1e-6)) || pts[0], p = [q[0] / PXM, q[1] / PXM, baseOf(b)], d = V3.sub(toStand(b, p), toStand(nb, p)); nb = atZ(mapBlock(nb, { a: 1, b: 0, c: 0, d: 1, e: d[0] * PXM, f: d[1] * PXM }), zOf(b) + d[2]); }
+  const before = blocks().slice(); P.blocks = before.map(k => k.id === b.id ? nb : k); recordBlocks(before); dimDone(); return true;
+}
+function dimDone() { if (sel) { sel.pv = selCentre(); } dirty(); renderTL(); renderAreas(); if (T) build3D(); if (v3d) refreshPill(); if (sel) renderSelbar(); need(); }
+const DIM_HELD = 'Pushes and pulls hold this block\'s outline, so its sides can\'t be typed';
+
+/* The marks: a fine line beside each side with ticks at its ends, or a radius from the centre, and the size on a chip to
+   tap. Chips keep clear of each other, the menus and the move control; the longest sides choose first, and one with no room waits
+   until you zoom in. */
+function placeDims() {
+  const box = $('#dims'), list = dimList(), svg = box.firstElementChild, btns = [...box.querySelectorAll('button')]; let out = '', used = 0;
+  if (list.length) {
+    const at = (q, z, b) => { if (b) { const p = toStand(b, [q[0] / PXM, q[1] / PXM, z]); q = [p[0] * PXM, p[1] * PXM]; z = p[2]; } return v3d ? project3(toV(T.THREE, q[0], q[1], z)) : [q[0] * V.z + V.x, q[1] * V.z + V.y, 0]; }, X0 = 10, X1 = innerWidth - 10, Y0 = 66, Y1 = innerHeight - 10, H2 = 13;
+    const giz = gizBoxes(), taken = uiRects().concat(giz), f = v => v.toFixed(1), ln = (a, b, c) => `<path class="${c || ''}" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`;
+    // In 3D a side is marked on the ground when it faces you, and along the top of its block when the block would hide it.
+    // Of two equal sides the one facing you is marked.
+    const eye = v3d ? camNow().position : null, faces = d => { const e = fromStand(d.on, toPlan(eye)); return vdot([e[0] * PXM - (d.a[0] + d.b[0]) / 2, e[1] * PXM - (d.a[1] + d.b[1]) / 2], d.n) > 0; }, up = d => v3d && d.h && d.kind !== 'h' && (d.kind === 'rad' || !faces(d)) ? d.z + d.h : d.z;
+    const shown = list.filter(d => d.kind !== 'len' || (d.twin !== undefined && d.twin !== null ? v3d && d.h && faces(d) && !faces(list[d.twin]) : !(v3d && d.h && !faces(d) && list.some(o => o.twin === d.key && faces(o)))));
+    const marks = shown.map(d => {
+      const z = up(d);
+      if (d.kind === 'rad') { const k = at(d.c, z, d.on), e = at([d.c[0] + d.r * Math.cos(d.a), d.c[1] + d.r * Math.sin(d.a)], z, d.on); return { d, k, px: k[2] < 1 && e[2] < 1 ? D(e[0] - k[0], e[1] - k[1]) * (d.full ? 2 : 0.5) : 0 }; }
+      let A, B, e; if (d.kind === 'h') { let s = null; for (const q of d.pts) { const p = at(q, d.z, d.on), t = at(q, d.z + d.h, d.on); if (p[2] < 1 && t[2] < 1 && (!s || p[0] > s[0][0])) s = [p, t]; } if (!s) return { d, px: 0 }; [A, B] = s; e = [1, 0]; }
+      else { A = at(d.a, z, d.on); B = at(d.b, z, d.on); const m = [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2], p = at(m, z, d.on), q = at(vadd(m, d.n, 0.05 * D(d.b[0] - d.a[0], d.b[1] - d.a[1])), z, d.on); e = vunit(vsub(q, p)); const u = vunit(vsub(B, A)); if (Math.abs(vcross(u, e)) < 0.35) { const s = vcross(u, e) < 0 ? -1 : 1; e = [-u[1] * s, u[0] * s]; } }
+      return { d, A, B, e, px: A[2] < 1 && B[2] < 1 ? D(B[0] - A[0], B[1] - A[1]) : 0 };
+    }).sort((a, b) => (b.d.key === dimOn) - (a.d.key === dimOn) || (a.d.kind === 'rad' && !a.d.full) - (b.d.kind === 'rad' && !b.d.full) || b.px - a.px);
+    for (const k of marks) {
+      if (used >= 60) break; const d = k.d; if (!k.px || (k.px < 18 && shown.length > 2)) continue;
+      const txt = (d.kind === 'rad' ? 'R ' : '') + (d.v / PXM).toFixed(2) + ' m', w = 16 + txt.length * 7.4, on = d.key === dimOn, c = on ? 'on' : '';
+      const free = p => { const r = { x0: p[0] - w / 2 - 2, y0: p[1] - H2 - 2, x1: p[0] + w / 2 + 2, y1: p[1] + H2 + 2 }; return r.x0 > X0 && r.x1 < X1 && r.y0 > Y0 && r.y1 < Y1 && !taken.some(t => overlaps(t, r)) ? r : null; }, reach = e => 9 + Math.abs(e[0]) * w / 2 + Math.abs(e[1]) * H2;
+      let r = null, p = null, art = '';
+      if (d.kind === 'rad') {
+        for (const da of d.full ? [0, Math.PI / 2, Math.PI, -Math.PI / 2] : [0, d.w, -d.w]) {
+          const t = d.a + da, q = at([d.c[0] + d.r * Math.cos(t), d.c[1] + d.r * Math.sin(t)], up(d), d.on), e = vunit(vsub(q, k.k)); p = [q[0] + e[0] * reach(e), q[1] + e[1] * reach(e)]; if (!(r = free(p))) continue;
+          const L = D(q[0] - k.k[0], q[1] - k.k[1]), from = d.full || L < 44 ? k.k : [q[0] - e[0] * 44, q[1] - e[1] * 44], h = [-e[1], e[0]], tip = s => [q[0] - e[0] * 9 + h[0] * 3.5 * s, q[1] - e[1] * 9 + h[1] * 3.5 * s];
+          art = ln(from, p, c) + `<path class="tip ${c}" d="M${f(q[0])} ${f(q[1])}L${tip(1).map(f)}L${tip(-1).map(f)}Z"/>` + (from === k.k ? `<circle class="tip ${c}" cx="${f(from[0])}" cy="${f(from[1])}" r="2.2"/>` : ''); break;
+        }
+      } else {
+        // The part of the side in view, so a side longer than the screen still shows its size.
+        let t0 = 0, t1 = 1; const v = vsub(k.B, k.A); [[v[0], X0 - k.A[0], X1 - k.A[0]], [v[1], Y0 - k.A[1], Y1 - k.A[1]]].forEach(([q, lo, hi]) => { if (Math.abs(q) < 1e-6) { if (lo > 0 || hi < 0) t1 = -1; return; } const a = lo / q, b = hi / q; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b)); }); if (t1 <= t0) continue;
+        // With few sizes, one steps further out, on longer lines, rather than run through the move control.
+        const cuts = (a, b) => giz.some(g => { if (g.text) return false; for (let i = 0; i <= 60; i++) { const x = a[0] + (b[0] - a[0]) * i / 60, y = a[1] + (b[1] - a[1]) * i / 60; if (x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1) return true; } return false; });
+        const tries = shown.length <= 6 && giz.length ? [0, 38, 76, 114].map(x => [x, true]).concat([[0], [38], [76], [114]]) : [[0]];
+        find: for (const [far, clear] of tries) for (const s of [1, -1]) for (const t of [0.5, 0.28, 0.72]) {
+          const q = vadd(k.A, v, t0 + (t1 - t0) * t), g = k.e.map(x => x * s), o = far + reach(k.e), a = vadd(k.A, g, o), b = vadd(k.B, g, o); p = vadd(q, g, o); r = clear && cuts(a, b) ? null : free(p); if (!r) continue;
+          const u = vunit(v), tick = z => ln([z[0] - (u[0] + u[1]) * 4, z[1] - (u[1] - u[0]) * 4], [z[0] + (u[0] + u[1]) * 4, z[1] + (u[1] - u[0]) * 4], 'tk ' + c);
+          art = ln(a, b, c) + ln(vadd(k.A, g, 4), vadd(a, g, 5), 'ext') + ln(vadd(k.B, g, 4), vadd(b, g, 5), 'ext') + tick(a) + tick(b); break find;
+        }
+      }
+      if (!r) continue; taken.push(r); out += art;
+      let el = btns[used]; if (!el) { el = document.createElement('button'); box.appendChild(el); btns.push(el); } used++;
+      el.dim = d; el.textContent = txt; el.className = c + (d.lock ? ' held' : ''); el.setAttribute('aria-label', { rad: 'Radius ', h: 'Height ' }[d.kind] ? { rad: 'Radius ', h: 'Height ' }[d.kind] + txt.replace('R ', '') : 'Length ' + txt); el.style.cssText = `display:block;width:${w}px;left:${f(p[0] - w / 2)}px;top:${f(p[1] - H2)}px`;
+    }
+  }
+  if (box.art !== out) { box.art = out; svg.innerHTML = out; } btns.slice(used).forEach(b => { b.style.display = 'none'; });
+}
+$('#dims').addEventListener('pointerdown', e => { if (e.target.dim) { e.preventDefault(); e.stopPropagation(); } });
+$('#dims').addEventListener('click', e => {
+  const b = e.target.closest('button'), d = b && b.dim; if (!d) return; e.stopPropagation(); closePops();
+  if (d.lock) { toast(DIM_HELD); return; }
+  askNum(b, d.kind === 'rad' ? 'Radius' : d.kind === 'h' ? 'Height' : 'Length', ', in metres', d.v / PXM, v => { if (Math.abs(v * PXM - d.v) < 1e-3 * PXM * 0.5) return; if (d.set(v * PXM) === false) toast(d.kind === 'rad' ? 'That radius doesn\'t fit here' : 'There is no room for that size here'); });
+  dimOn = d.key; placeDims();
+});
 /* ---------- Start ---------- */
 (async function start() {
   resize(); applyTheme(); placeGuides();

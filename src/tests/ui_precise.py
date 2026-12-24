@@ -14,7 +14,7 @@ window.__dbg = () => { const s = activeSheet().strokes.slice(-1)[0]; return { g:
 window.__dbg2 = (x, y) => { const sh = activeSheet(), w = [x * PXM, y * PXM], c = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0]; const bb = q => { const xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
   const st = sh.strokes.filter(s => s.g && s.g.type === 'circle').map(s => ({ bb: bb(geoPoints(s.g)), a: polyArea(geoPoints(s.g)) })); return { c: c && { bb: bb(c.pts), a: polyArea(c.pts), n: c.pts.length }, st }; };
 window.__blockAt = (x, y) => { const sh = activeSheet(), w = [x * PXM, y * PXM], c = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0]; if (!c) return null; faceSel = { sheet: sh.id, src: c.src, pts: c.pts }; const b = blockFromFace(3); return { n: b.pts.length, a: polyAreaM2(b.pts) }; };
-window.__h = () => { const d = planDial(); return d && { X: [d.s[0] + Math.cos(d.r) * PDIAL_PX * 1.56, d.s[1] + Math.sin(d.r) * PDIAL_PX * 1.56] }; };
+window.__h = () => { const k = gizMarks().find(q => q.kind === 'a0'); return k && { X: k.c }; };
 """
 async def main():
     src = open(os.path.join(SITE, 'index.html')).read(); mk = '/* ---------- Start ---------- */'

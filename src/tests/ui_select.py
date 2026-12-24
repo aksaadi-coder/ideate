@@ -2,17 +2,17 @@
  1. a tap inside a closed shape picks its lines and the block on it, with the dial beside it, clear of the panels;
  2. a loop around nothing selects nothing (no empty selection, no dial);
  3. a loop around a shape on the other sheet picks it there, even with its lines drawn past the corners;
- 4. dragging the dial moves the lines and the block together.
+ 4. dragging the square moves the lines and the block together.
 Pictures: /tmp/sel*.png."""
 import asyncio, json, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.environ.get('SITE') or os.path.join(HERE, '..', 'dist', 'site'); PORT = 8798
 FIX = os.path.join(HERE, 'fixtures', 'ak_two_sheets_2026-12-22.json')
 HOOK = """window.__S = () => ({ sel: sel && { n: sel.ids.size, nb: sel.blocks ? sel.blocks.size : 0, sheet: sel.sheet }, active: P.active, V: [V.x, V.y, V.z],
-  ui: (() => { const r = dialRect(); return r ? uiRects().filter(u => overlaps(u, r)).length : -1; })(),
+  ui: (() => { const r = dialRect(); return r ? [...document.querySelectorAll('.panel, #vcube')].filter(el => el.id !== 'numpad' && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).opacity !== '0').filter(el => { const q = el.getBoundingClientRect(); return q.width > 10 && !(q.right <= r.x0 || q.left >= r.x1 || q.bottom <= r.y0 || q.top >= r.y1); }).length : -1; })(),
   blk: Object.fromEntries(blocks().map(b => [b.id, b.pts[0].slice()])) });
 window.__load = p => load(p);
-window.__h = () => { const d = planDial(); return d && { c: d.s, a0: [d.s[0] + Math.cos(d.r) * PDIAL_PX * 0.6, d.s[1] + Math.sin(d.r) * PDIAL_PX * 0.6] }; };
+window.__h = () => { const k = gizMarks(), f = n => k.find(q => q.kind === n); return k.length ? { c: f('free').c, a0: f('a0').c } : null; };
 """
 async def main():
     src = open(os.path.join(SITE, 'index.html')).read(); mk = '/* ---------- Start ---------- */'
@@ -41,7 +41,7 @@ async def main():
             await m.click(*S(-466, 407)); await pg.wait_for_timeout(600)
             st = await pg.evaluate("__S()")
             check('a tap inside the L1 rectangle picks its 4 lines and its block', st['sel'] and st['sel']['n'] == 4 and st['sel']['nb'] == 1, st['sel'])
-            check('the dial shows beside it, clear of the panels and view cube', bool(await pg.evaluate("__h()")) and st['ui'] == 0, st['ui'])
+            check('the control shows, clear of the panels and view cube', bool(await pg.evaluate("__h()")) and st['ui'] == 0, st['ui'])
             await pg.screenshot(path='/tmp/sel1.png')
             # 4. Drag the dial: lines and block move together
             h = await pg.evaluate("__h()"); b0 = st['blk']['em0krhu4zmw0']
@@ -50,12 +50,12 @@ async def main():
                 for i in range(1, 17): await m.move(h['c'][0] + i * 6, h['c'][1] + i * 4); await asyncio.sleep(0.01)
                 await m.up(); await pg.wait_for_timeout(600)
             st = await pg.evaluate("__S()"); b1 = st['blk']['em0krhu4zmw0']
-            check('dragging the dial moves the block with its lines', bool(h) and abs(b1[0] - b0[0]) > 5 and st['sel'] and st['sel']['n'] == 4, (b0, b1, st['sel']))
+            check('dragging the square moves the block with its lines', bool(h) and abs(b1[0] - b0[0]) > 5 and st['sel'] and st['sel']['n'] == 4, (b0, b1, st['sel']))
             await pg.screenshot(path='/tmp/sel2.png')
             await done()
             # 2. A loop around nothing
             await loop(-1100, 300, -950, 450)
-            st = await pg.evaluate("__S()"); check('a loop around nothing selects nothing (no dial)', st['sel'] is None and not await pg.evaluate("!!__h()"), st['sel'])
+            st = await pg.evaluate("__S()"); check('a loop around nothing selects nothing (no control)', st['sel'] is None and not await pg.evaluate("!!__h()"), st['sel'])
             # 3. A loop around the block on Ground (L1 still active), lines drawn past the corners
             await loop(-400, 420, -150, 530)
             st = await pg.evaluate("__S()")
