@@ -34,10 +34,10 @@ async def main():
                     check(n + 'groups stand apart', len(between) == 4 and min(between) >= max(inside) + 4, gaps)
                     if not in3d: await pg.screenshot(path=f'{OUT}/bar_{w}.png', clip={'x': 0, 'y': 0, 'width': w, 'height': 90})
                 await pg.set_viewport_size({'width': 1204, 'height': 1000})
-            for k, pop in (('grid', '#gridPop'), ('export', '#exportPop')):
+            for k, pop in (('snap', '#snapPop'), ('grid', '#gridPop'), ('export', '#exportPop')):
                 await pg.click(f'#top [data-k={k}]'); await pg.wait_for_timeout(400); r = await pg.evaluate("([k, p]) => { const a = document.querySelector(`#top [data-k=${k}]`).getBoundingClientRect(), q = document.querySelector(p).getBoundingClientRect(); return [a.left + a.width / 2, q.left, q.right]; }", [k, pop])
                 check(f'{k} opens under its button', await pg.is_visible(pop) and r[1] < r[0] < r[2], r); await pg.click(f'#top [data-k={k}]')
-            for k in ('snap', 'floors', 'dims', 'layers'):
+            for k in ('floors', 'dims', 'layers'):   # the magnet opens a menu: ui_snap.py
                 on = lambda: pg.evaluate("k => document.querySelector(`#top [data-k=${k}]`).classList.contains('on')", k); a = await on(); await pg.click(f'#top [data-k={k}]'); c = await on(); await pg.click(f'#top [data-k={k}]'); check(f'{k} switches and switches back', a != c and await on() == a, (a, c))
             await pg.click('#planBtn'); await pg.wait_for_timeout(900)
             for th in ('light', 'dark'):

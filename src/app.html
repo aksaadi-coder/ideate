@@ -29,7 +29,7 @@ svg{display:block}
 .ib:active{background:var(--soft)}
 .ib.on{background:var(--soft)}
 .ib.off svg{opacity:.38}
-#top [data-k=snap].on{color:#D9580F}.dark #top [data-k=snap].on{color:#FF9A5C}
+#top [data-k=snap].lit{color:#D9580F}.dark #top [data-k=snap].lit{color:#FF9A5C}
 /* Upright, the bar shares its row with the corners: closer buttons, and on a small screen only those that work. */
 #top .tgrp{display:flex;gap:2px;align-items:center}
 #top .tgrp+.tgrp::before{content:'';width:1px;height:24px;margin:0 5px;background:var(--hair)}
@@ -80,6 +80,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 #numpad button:disabled{opacity:.3}
 input[type=number].npOn{outline:2px solid #F26B1D;outline-offset:1px}
 input[type=number][data-np]{caret-color:transparent;cursor:pointer}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 </style>
 </head>
 <body>
@@ -146,7 +147,8 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 .pal button.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .preset{display:flex;gap:6px}.preset button{flex:1;height:40px;border-radius:12px;background:var(--hair);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-.preset button.on{background:var(--ink);color:var(--onInk)}
+.preset button.on{background:var(--ink);color:var(--onInk)}.preset button.edit{outline:2px solid #F26B1D;outline-offset:1px}
+.val{display:flex;align-items:center;gap:6px}
 .tog{width:51px;height:31px;border-radius:16px;background:var(--hair);position:relative;flex:none;transition:background .2s}
 .tog::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
 .tog.on{background:var(--ink)}.tog.on::after{transform:translateX(20px)}
@@ -179,8 +181,8 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 #sheetMenu .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .srow .sb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
 .addrow{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;font-size:13px;font-weight:600;color:var(--sub)}
-#gridPop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
-#gridPop.open,#exportPop.open,#sheetMenu.open{display:flex}
+#snapPop,#gridPop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
+#snapPop.open,#gridPop.open,#exportPop.open,#sheetMenu.open{display:flex}
 .mbtn{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;text-align:left;width:100%}
 .mbtn:active{background:var(--soft)}
 .mbtn b{display:block;font-size:14px;font-weight:600}.mbtn i{font-style:normal;font-size:12px;color:var(--sub)}
@@ -221,6 +223,7 @@ body.selon #toast{bottom:auto;top:calc(84px + env(safe-area-inset-top));transfor
 body.selon #toast.show{transform:translate(-50%,0)}
 </style>
 <div id="sheets" class="panel chrome"></div>
+<div id="snapPop" class="panel chrome"></div>
 <div id="gridPop" class="panel chrome"></div>
 <div id="exportPop" class="panel chrome"></div>
 <div id="sheetMenu" class="panel chrome"></div>
@@ -425,7 +428,7 @@ const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C
 // The top bar, in groups with a hairline between them: what is drawn, drawing aids, building and its measures, 3D, sending out.
 const TOPGROUPS = [
   ['Layers', [['layers', 'Layers', null], ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage']]],
-  ['Drawing aids', [['snap', 'Smart snapping', null], ['grid', 'Canvas grid', null]]],
+  ['Drawing aids', [['snap', 'Snapping', null], ['grid', 'Canvas grid', null]]],
   ['Measures', [['floors', 'Floor lines', null], ['areas', 'Areas', null], ['dims', 'Dimensions', null]]],
   ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['site', 'Site context', 'Site context arrives in a later stage']]],
   ['Export', [['export', 'Export', null]]]
@@ -1757,8 +1760,8 @@ function renderTL() {
 }
 function renderTop() {
   const btn = ([k, label, later]) => {
-    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && S.smart) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
-    return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-pressed="${!!S.smart}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
+    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
+    return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}${k === 'snap' && snapLit() ? ' lit' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-expanded="${$('#snapPop').classList.contains('open')}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   };
   $('#top').innerHTML = TOPGROUPS.map(([name, items]) => `<div class="tgrp" role="group" aria-label="${name}">${items.map(btn).join('')}</div>`).join('');
   $('#tr').children[0].innerHTML = LINE.settings;
@@ -1769,10 +1772,10 @@ function renderTop() {
   const ev = $('#elevTag'); if (ev) { ev.classList.toggle('open', !!(v3d && T && T.cam.elev)); if (T && T.cam.elev) ev.innerHTML = `<span>${T.cam.elev === 'T' ? 'Plan, from above' : T.cam.elev === 'B' ? 'From below' : ELEV[T.cam.elev].name + ' elevation'}</span><button class="sb2" data-act="elevOff" aria-label="Leave the elevation">×</button>`; }
   $('#hint').innerHTML = MARK;
 }
-function popOpen() { return ['#gridPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
+function popOpen() { return ['#snapPop', '#gridPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
 function closePops(keep) {
   let ch = false;
-  for (const s of ['#gridPop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
+  for (const s of ['#snapPop', '#gridPop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
   if (panel && keep !== 'panel') { panel = null; ch = true; renderPanel(); renderRail(); }
   if (ch) renderTop();
 }
@@ -1793,11 +1796,19 @@ function topAction(k) {
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (T) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
   if (k === 'dims') { setDims(!S.dims, S.dims ? 'Dimensions off: hidden, not deleted' : 'Dimensions on: pick something, then tap a size to change it'); return; }
-  if (k === 'snap') { S.smart = !S.smart; saveSettings(); renderTop(); toast(S.smart ? 'Smart snapping on: things line up with what is around them' : 'Smart snapping off: things move freely'); return; }
+  if (k === 'snap') { const o = !$('#snapPop').classList.contains('open'); closePops('#snapPop'); $('#snapPop').classList.toggle('open', o); if (o) { renderSnapPop(); anchorUnder($('#snapPop'), 'snap'); } renderTop(); return; }
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
   if (k === 'export') { const o = !$('#exportPop').classList.contains('open'); closePops('#exportPop'); $('#exportPop').classList.toggle('open', o); if (o) { renderExportPop(); anchorUnder($('#exportPop'), 'export'); } renderTop(); }
+}
+// The magnet is lit while anything snaps.
+const snapLit = () => S.smart || !!(P && snapsToGrid());
+function renderSnapPop() {
+  const row = (act, on, t, d) => `<div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">${t}</span><span class="sub">${d}</span></span><button class="tog${on ? ' on' : ''}" data-act="${act}" aria-pressed="${!!on}" aria-label="${t}"></button></div>`;
+  $('#snapPop').innerHTML = `<span class="lbl">Snapping</span>` +
+    row('smart', S.smart, 'Smart snapping', 'Things you move or draw line up with what is around them') +
+    row('gridSnap', S.gridSnap, 'Snap precise shapes to the grid', P.grid.style === 'none' ? 'Works when the canvas grid is showing' : 'Corners, ends and centres land on grid points when close to one');
 }
 function renderGridPop() {
   const g = P.grid, presets = [0.5, 1, 2, 5];
@@ -1807,7 +1818,6 @@ function renderGridPop() {
   <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl" style="font-weight:500">Spacing</span>
   <div class="seg">${presets.map(v => `<button data-act="gSp" data-v="${v}" class="${g.spacing === v ? 'on' : ''}">${v} m</button>`).join('')}</div>
   <label class="row sub" style="font-size:13px">Or type a spacing<span style="display:flex;align-items:center;gap:6px"><input class="num" id="gSpIn" type="number" inputmode="decimal" min="0.1" max="50" step="0.1" value="${g.spacing}" aria-label="Grid spacing in metres"><span style="color:var(--ink)">m</span></span></label></div>
-  <div class="row"><span style="display:flex;flex-direction:column"><span class="lbl" style="font-weight:500">Snap precise shapes to the grid</span><span class="sub">Corners, ends and centres land on grid points when close to one</span></span><button class="tog${S.gridSnap ? ' on' : ''}" data-act="gridSnap" aria-pressed="${S.gridSnap}" aria-label="Snap precise shapes to the grid"></button></div>
   <label style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Opacity</span><span class="sub" id="gOpV">${Math.round(g.opacity * 100)}%</span></span>
   <input type="range" id="gOp" min="10" max="100" step="5" value="${Math.round(g.opacity * 100)}" aria-label="Grid opacity"></label>`;
   $('#gSpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v <= 50) { P.grid.spacing = Math.round(v * 100) / 100; dirty(); need(); renderGridPop(); } });
@@ -1870,7 +1880,22 @@ function renderRail() {
   
   <button class="gb${panel === 'guides' || guide ? ' on' : ''}" data-act="panel" data-v="guides" aria-label="Ruler, protractor and set square">${glyph('guides', 46, 23)}</button>`;
 }
-const fmtSize = s => s < 1 ? s.toFixed(2).replace(/0$/, '') : (Math.round(s * 10) / 10).toString();
+const fmtSize = s => String(Math.round(s * 100) / 100);
+// A panel's figure, typed on the number pad.
+const valField = (id, v, label, unit, step) => `<span class="val"><input class="num" id="${id}" type="number" inputmode="decimal" step="${step}" value="${v}" aria-label="${label}" data-beside="rp"><span class="sub">${unit}</span></span>`;
+// A typed figure, to two decimals and within the limits; it says so when it had to be changed. Null if it is no number.
+function typedIn(txt, a, b, unit) {
+  const v = parseFloat(txt); if (!isFinite(v)) return null; const r = Math.round(clamp(v, a, b) * 100) / 100;
+  if (v < a || v > b) toast(`This goes from ${fmtSize(a)} to ${fmtSize(b)}${unit}`); return r;
+}
+// Type a preset's own number: it is kept in that place and used straight away.
+function presetPad(bt) {
+  let inp = $('#psIn'); if (inp) inp.remove(); inp = document.createElement('input'); inp.type = 'number'; inp.id = 'psIn'; inp.className = 'xfIn'; document.body.appendChild(inp);
+  const i = +bt.dataset.i, k = tool, box = bt.getBoundingClientRect(); inp.value = fmtSize(pen().presets[i]); inp.step = '0.01'; inp.dataset.beside = 'rp'; inp.dataset.title = `Preset ${i + 1}`;
+  inp.setAttribute('aria-label', `Preset ${i + 1}, in millimetres`); Object.assign(inp.style, { left: box.left + 'px', top: box.top + 'px', width: box.width + 'px', height: box.height + 'px' });
+  inp.addEventListener('change', () => { const r = typedIn(inp.value, ...PENS[k].range, ' mm'); if (r === null) return; const pr = pen(k).presets.slice(); pr[i] = r; setPen(k, { presets: pr, s: r }); });
+  npPrep(inp); npOpen(inp); bt.classList.add('edit');
+}
 function renderPanel() {
   const rp = $('#rp');
   rp.classList.toggle('open', !!panel);
@@ -1881,7 +1906,7 @@ function renderPanel() {
     rp.style.width = '320px';
     rp.innerHTML = `<span class="lbl">Shapes</span><div class="tgrid">${SHAPES.map(([k, n]) => `<button class="tcell${k === S.shape ? ' on' : ''}" data-act="shape" data-v="${k}" style="color:var(--ink)">${shapeIcon(k, 48, 32)}<b>${n}</b></button>`).join('')}</div>
     ${S.shape === 'polygon' ? `<div class="row"><span class="lbl" style="font-weight:500">Sides</span><span class="preset">${[3, 4, 5, 6, 8, 12].map(n => `<button data-act="sides" data-v="${n}" class="${n === S.sides ? 'on' : ''}">${n}</button>`).join('')}</span></div>` : ''}
-    <div class="sub">With the magnet on, precise shapes catch ends, midpoints, corners and centres, keep square, and line up with what is around them. They also follow the grid. Tap the size under a shape you have just drawn to type it. Polyline: tap each corner; tap the first to close, or Finish.</div>`;
+    <div class="sub">With smart snapping on, precise shapes catch ends, midpoints, corners and centres, keep square, and line up with what is around them. They follow the grid too, when that is switched on under the magnet. Tap the size under a shape you have just drawn to type it. Polyline: tap each corner; tap the first to close, or Finish.</div>`;
   }
   if (panel === 'tools') {
     rp.style.width = '320px';
@@ -1911,42 +1936,46 @@ function renderPanel() {
   if (panel === 'size' && editing) {
     rp.style.width = '300px';
     const [a, b] = def.range;
-    rp.innerHTML = `<div class="row"><span class="lbl">${selStrokes().every(lettered) ? 'Text size' : 'Line size'}</span><span class="sub" id="szV">${fmtSize(p.s)} mm</span></div>
+    rp.innerHTML = `<div class="row"><span class="lbl">${selStrokes().every(lettered) ? 'Text size' : 'Line size'}</span>${valField('szN', fmtSize(p.s), 'Size of the selection in millimetres', 'mm', 0.01)}</div>
     <div class="preset">${(selStrokes().every(lettered) ? [2.5, 3.5, 5, 7, 10] : [0.18, 0.35, 0.7, 1.4, 3]).map(v => `<button data-act="selSize" data-v="${v}" class="${Math.abs(v - p.s) < 1e-6 ? 'on' : ''}">${fmtSize(v)}</button>`).join('')}</div>
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(clamp(p.s, a, b) / a) / Math.log(b / a) * 1000)}" aria-label="Line size of the selection">
     <div class="sub">${selStrokes().every(lettered) ? 'Sets the lettering of every selected text and dimension.' : 'Sets every selected line to this size. Pressure strokes keep their light and heavy parts; text keeps its own size.'}</div>`;
-    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000), r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; selSize(r); $('#szV').textContent = fmtSize(r) + ' mm'; });
+    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000), r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; selSize(r); $('#szN').value = fmtSize(r); });
     $('#sz').addEventListener('change', () => { selCommit(); renderPanel(); });
+    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r !== null && selEditing()) { selSize(r); selCommit(); } renderPanel(); });
   } else if (panel === 'size') {
     rp.style.width = '300px';
     const [a, b] = def.range;
     const prev = def.sizeLabel ? '' : `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="round"/></svg>`;
-    rp.innerHTML = `<div class="row"><span class="lbl">${def.sizeLabel || 'Line size'}</span><span class="sub">${fmtSize(p.s)} mm</span></div>${prev}
+    rp.innerHTML = `<div class="row"><span class="lbl">${def.sizeLabel || 'Line size'}</span>${valField('szN', fmtSize(p.s), (def.sizeLabel || 'Line size') + ' in millimetres', 'mm', 0.01)}</div>${prev}
     <div class="preset">${p.presets.map((v, i) => `<button data-act="preset" data-i="${i}" class="${Math.abs(v - p.s) < 1e-6 ? 'on' : ''}">${fmtSize(v)}</button>`).join('')}</div>
-    <div class="sub">Tap a preset to use it. Press and hold one to save the current size there.</div>
+    <div class="sub">Tap a preset to use it. Tap it again, or press and hold, to type your own number.</div>
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(p.s / a) / Math.log(b / a) * 1000)}" aria-label="Line size">
     ${def.prLabel ? `<div class="row"><span style="font-size:14px">${def.prLabel}</span><button class="tog${p.pr ? ' on' : ''}" data-act="pr" aria-label="${def.prLabel}" aria-pressed="${p.pr}"></button></div>` : ''}
-    ${p.sm !== undefined ? `<div class="hair"></div><label style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Smoothing</span><span class="sub" id="smV">${Math.round(p.sm * 100)}%</span></span><input type="range" id="smIn" min="0" max="100" step="5" value="${Math.round(p.sm * 100)}" aria-label="Smoothing"><span class="sub">Steadies the line as you draw. Higher is smoother, with the ink trailing a little behind the tip.</span></label>` : ''}`;
-    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000); const r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; P.pens[tool] = Object.assign(pen(), { s: r }); dirty(true); renderRail(); rp.querySelector('.sub').textContent = fmtSize(r) + ' mm'; });
+    ${p.sm !== undefined ? `<div class="hair"></div><div style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Smoothing</span>${valField('smN', Math.round(p.sm * 100), 'Smoothing in percent', '%', 1)}</span><input type="range" id="smIn" min="0" max="100" step="5" value="${Math.round(p.sm * 100)}" aria-label="Smoothing"><span class="sub">Steadies the line as you draw. Higher is smoother, with the ink trailing a little behind the tip.</span></div>` : ''}`;
+    $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000); const r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; P.pens[tool] = Object.assign(pen(), { s: r }); dirty(true); renderRail(); $('#szN').value = fmtSize(r); });
     $('#sz').addEventListener('change', () => renderPanel());
-    const smIn = $('#smIn'); if (smIn) smIn.addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { sm: e.target.value / 100 }); $('#smV').textContent = e.target.value + '%'; dirty(true); });
+    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r === null) renderPanel(); else setPen(tool, { s: r }); });
+    const smIn = $('#smIn'); if (smIn) smIn.addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { sm: e.target.value / 100 }); $('#smN').value = e.target.value; dirty(true); });
+    if (smIn) $('#smN').addEventListener('change', e => { const r = typedIn(e.target.value, 0, 100, '%'); if (r === null) renderPanel(); else setPen(tool, { sm: Math.round(r) / 100 }); });
     rp.querySelectorAll('[data-act=preset]').forEach(bt => {
       let t = 0;
-      bt.addEventListener('pointerdown', () => { t = setTimeout(() => { t = -1; const pr = pen().presets.slice(); pr[+bt.dataset.i] = pen().s; setPen(tool, { presets: pr }); toast('Saved ' + fmtSize(pen().s) + ' mm as a preset'); }, 550); });
+      bt.addEventListener('pointerdown', () => { t = setTimeout(() => { t = -1; presetPad(bt); }, 550); });
       const stop = () => { if (t > 0) clearTimeout(t); };
-      bt.addEventListener('pointerup', stop); bt.addEventListener('pointerleave', stop);
-      bt.addEventListener('click', e => { if (t === -1) { e.stopPropagation(); t = 0; return; } setPen(tool, { s: pen().presets[+bt.dataset.i] }); }, true);
+      for (const k of ['pointerup', 'pointerleave', 'pointercancel']) bt.addEventListener(k, stop);
+      bt.addEventListener('click', e => { if (t === -1) { e.stopPropagation(); t = 0; return; } if (bt.classList.contains('on')) presetPad(bt); else setPen(tool, { s: pen().presets[+bt.dataset.i] }); }, true);
     });
   }
   if (panel === 'opacity') {
     rp.style.width = '280px';
-    rp.innerHTML = `<div class="row"><span class="lbl">Opacity</span><span class="sub" id="opV">${Math.round(p.o * 100)}%</span></div>
+    rp.innerHTML = `<div class="row"><span class="lbl">Opacity</span>${valField('opN', Math.round(p.o * 100), 'Opacity in percent', '%', 1)}</div>
     <div style="height:34px;border-radius:10px;background:repeating-conic-gradient(var(--hair) 0 25%,transparent 0 50%) 0 0/12px 12px;overflow:hidden"><div id="opBar" style="height:100%;background:linear-gradient(90deg,transparent,${inkOf(p.c)})"></div></div>
     <input type="range" id="op" min="5" max="100" step="1" value="${Math.round(p.o * 100)}" aria-label="Opacity">`;
     if (editing) {
-      $('#op').addEventListener('input', e => { const o = e.target.value / 100; selLive(() => ({ o })); $('#opV').textContent = e.target.value + '%'; });
+      $('#op').addEventListener('input', e => { const o = e.target.value / 100; selLive(() => ({ o })); $('#opN').value = e.target.value; });
       $('#op').addEventListener('change', () => { selCommit(); });
-    } else $('#op').addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { o: e.target.value / 100 }); $('#opV').textContent = e.target.value + '%'; dirty(true); renderRail(); });
+    } else $('#op').addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { o: e.target.value / 100 }); $('#opN').value = e.target.value; dirty(true); renderRail(); });
+    $('#opN').addEventListener('change', e => { const r = typedIn(e.target.value, 5, 100, '%'), o = Math.round(r) / 100; if (r === null) renderPanel(); else if (editing) { if (selEditing()) { selLive(() => ({ o })); selCommit(); } renderPanel(); } else setPen(tool, { o }); });
   }
   if (panel === 'guides') {
     rp.style.width = '300px';
@@ -2111,7 +2140,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.27 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.29 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2250,9 +2279,10 @@ document.addEventListener('click', async e => {
     case 'protK': G.protractor.k = +v; renderGuides(); renderGuideBar(); break;
     case 'ssA': G.setsquare.a = +v; renderGuides(); renderGuideBar(); break;
     case 'ssFlip': G.setsquare.flip = !G.setsquare.flip; renderGuides(); break;
-    case 'gStyle': P.grid.style = v; dirty(); need(); renderGridPop(); break;
+    case 'gStyle': P.grid.style = v; dirty(); need(); renderGridPop(); renderTop(); break;
     case 'gSp': P.grid.spacing = +v; dirty(); need(); renderGridPop(); break;
-    case 'gridSnap': S.gridSnap = !S.gridSnap; saveSettings(); renderGridPop(); break;
+    case 'gridSnap': S.gridSnap = !S.gridSnap; saveSettings(); renderSnapPop(); renderTop(); break;
+    case 'smart': S.smart = !S.smart; saveSettings(); renderSnapPop(); renderTop(); break;
     case 'exView': closePops(); exportPNG(false); break;
     case 'exAll': closePops(); exportPNG(true); break;
     case 'exFile': closePops(); exportFile(); break;
@@ -4505,7 +4535,7 @@ function xfHit(x, y) {
 let xfActiveKind = null;
 function xfActive(kind) { if (xfActiveKind !== kind) { xfActiveKind = kind; need('live'); } }
 /* Smart snapping: what is being moved catches the edges and middles of what is around it, and equal gaps, along its own
-   two ways. All in metres. The magnet in the top bar turns it on and off. */
+   two ways. All in metres. The magnet's menu in the top bar turns it on and off. */
 let smart = null, guides = null;   // what there is to line up with, worked out once for each drag; the lines shown now
 function smartEnd() { smart = null; if (guides) { guides = null; need('live'); } }
 // Where points fall along a way: first, last, middle, and every corner between when there are few.
@@ -4734,7 +4764,7 @@ function xfType(kind, v) {
    Fields stay read-only to the system keyboard. Applying sets the field and sends it a change event, so each field's
    own handling (limits, rounding, undo) stays as it was. */
 const NP = { el: null, inp: null, expr: '', sel: true, unit: '' };
-function npUnitOf(inp) { const l = (inp.getAttribute('aria-label') || '').toLowerCase(); return /metres?\b/.test(l) ? 'm' : /degree/.test(l) ? 'deg' : ''; }
+function npUnitOf(inp) { const l = (inp.getAttribute('aria-label') || '').toLowerCase(); return /millimetres?\b/.test(l) ? 'mm' : /metres?\b/.test(l) ? 'm' : /degree/.test(l) ? 'deg' : ''; }
 function npPrep(inp) { inp.dataset.np = '1'; inp.readOnly = true; inp.setAttribute('inputmode', 'none'); }
 function npBuild() {
   const el = document.createElement('div'); el.id = 'numpad'; el.className = 'panel'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Number pad');
@@ -4749,10 +4779,10 @@ function npBuild() {
   el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const b = e.target.closest('[data-np]'); if (b) npKey(b.dataset.np); else if (e.target.closest('.npd')) { NP.sel = true; npShow(); } });
   NP.el = el;
 }
-// Sums with units: each number may carry mm, cm, m or deg; lengths come out in metres.
+// Sums with units: each number may carry mm, cm, m or deg; lengths come out in metres, or in millimetres for a line size.
 function npEval(s) {
   const t = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-').replace(/\s+/g, ''); let i = 0;
-  const num = () => { const m = /^(\d+\.?\d*|\.\d+)(mm|cm|m|deg)?/.exec(t.slice(i)); if (!m) throw 0; i += m[0].length; return +m[1] * (m[2] === 'mm' ? 0.001 : m[2] === 'cm' ? 0.01 : 1); };
+  const num = () => { const m = /^(\d+\.?\d*|\.\d+)(mm|cm|m|deg)?/.exec(t.slice(i)); if (!m) throw 0; i += m[0].length; const k = NP.unit === 'mm' && m[2] ? 1000 : 1; return +m[1] * k * (m[2] === 'mm' ? 0.001 : m[2] === 'cm' ? 0.01 : 1); };
   const fac = () => { if (t[i] === '-') { i++; return -fac(); } if (t[i] === '+') { i++; return fac(); } if (t[i] === '(') { i++; const v = sum(); if (t[i] !== ')') throw 0; i++; return v; } return num(); };
   const prod = () => { let v = fac(); while (t[i] === '*' || t[i] === '/') { const o = t[i++], w = fac(); v = o === '*' ? v * w : v / w; } return v; };
   const sum = () => { let v = prod(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], w = prod(); v = o === '+' ? v + w : v - w; } return v; };
@@ -4761,7 +4791,7 @@ function npEval(s) {
 const npFmt = v => String(Math.round(v * 1e6) / 1e6);
 function npShow() {
   const x = $('#npX'), r = $('#npR'); x.textContent = (NP.expr || '0').replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/(\d)(mm|cm|m|deg)/g, '$1 $2'); x.classList.toggle('sel', NP.sel && !!NP.expr);
-  let res = ''; if (/[-+*/()a-z]/.test(NP.expr.replace(/^-/, ''))) { try { res = '= ' + npFmt(npEval(NP.expr)) + (NP.unit === 'm' ? ' m' : NP.unit === 'deg' ? '°' : ''); } catch (e) { res = ''; } }
+  let res = ''; if (/[-+*/()a-z]/.test(NP.expr.replace(/^-/, ''))) { try { res = '= ' + npFmt(npEval(NP.expr)) + (NP.unit === 'deg' ? '°' : NP.unit && ' ' + NP.unit); } catch (e) { res = ''; } }
   r.textContent = res;
 }
 function npOpen(inp) {
@@ -4769,14 +4799,16 @@ function npOpen(inp) {
   NP.inp = inp; NP.expr = inp.value; NP.sel = true; NP.unit = npUnitOf(inp); inp.classList.add('npOn');
   const tt = $('#npT'); tt.innerHTML = inp.dataset.title || ''; tt.hidden = !inp.dataset.title;
   const intOnly = inp.getAttribute('inputmode') === 'numeric' || inp.dataset.int === '1' || (inp.step && +inp.step >= 1 && NP.unit !== 'm');
-  NP.el.querySelectorAll('#npU .u').forEach(b => { const u = b.dataset.np; b.hidden = NP.unit === 'm' ? u === 'deg' : NP.unit === 'deg' ? u !== 'deg' : true; });
+  NP.el.querySelectorAll('#npU .u').forEach(b => { const u = b.dataset.np; b.hidden = NP.unit === 'm' ? u === 'deg' : NP.unit === 'mm' ? u !== 'mm' && u !== 'cm' : NP.unit === 'deg' ? u !== 'deg' : true; });
   NP.el.querySelector('[data-np="."]').disabled = intOnly;
   NP.el.classList.add('open'); npShow();
   const r = inp.getBoundingClientRect(), w = NP.el.offsetWidth, h = NP.el.offsetHeight, below = r.bottom + 10 + h < innerHeight - 8;
   NP.el.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px';
   NP.el.style.top = (below ? r.bottom + 10 : Math.max(8, r.top - h - 10)) + 'px';
+  const side = inp.dataset.beside && $('#' + inp.dataset.beside).getBoundingClientRect();   // beside its panel where there is room, so the panel stays in view
+  if (side && side.right + 10 + w < innerWidth - 8) { NP.el.style.left = side.right + 10 + 'px'; NP.el.style.top = clamp(r.top - 10, 8, Math.max(8, innerHeight - h - 8)) + 'px'; }
 }
-function npClose() { if (NP.inp) NP.inp.classList.remove('npOn'); NP.inp = null; if (NP.el) NP.el.classList.remove('open'); if (dimOn !== null) { dimOn = null; placeDims(); } }
+function npClose() { if (NP.inp) { NP.inp.classList.remove('npOn'); document.querySelectorAll('.preset .edit').forEach(b => b.classList.remove('edit')); } NP.inp = null; if (NP.el) NP.el.classList.remove('open'); if (dimOn !== null) { dimOn = null; placeDims(); } }
 function npApply() {
   const inp = NP.inp; if (!inp) return; let v;
   try { v = npEval(NP.expr); } catch (e) { NP.el.classList.remove('shake'); void NP.el.offsetWidth; NP.el.classList.add('shake'); return; }
