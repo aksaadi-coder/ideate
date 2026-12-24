@@ -409,7 +409,7 @@ const PENS = {
   tone: { title: 'Tone', sub: 'Soft wash', range: [5, 60], colour: true, def: { c: '#7FB37C', s: 20, o: 0.35, pr: false, sm: 0.5, presets: [10, 20, 40] } },
   shape: { title: 'Precise', sub: 'Exact lines and shapes', range: [0.05, 2], colour: true, def: { c: '#1D1D1F', s: 0.35, o: 1, pr: false, presets: [0.18, 0.35, 0.7] } },
   eraser: { title: 'Eraser', sub: 'Stroke or part', range: [2, 40], colour: false, def: { c: '#000000', s: 10, o: 1, pr: false, presets: [4, 10, 24] }, prLabel: 'Erase part of a stroke' },
-  cutter: { title: 'Cutter', sub: 'Select or slice', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
+  cutter: { title: 'Lasso', sub: 'Draw round lines to pick them', range: [0.35, 2], colour: false, def: { c: '#000000', s: 0.35, o: 1, pr: false, presets: [] } },
   text: { title: 'Text', sub: 'Notes, labels', range: [2, 30], colour: true, sizeLabel: 'Text size', def: { c: '#1D1D1F', s: 5, o: 1, pr: false, presets: [3.5, 5, 10] } },
   dimension: { title: 'Dimension', sub: 'Measured line', range: [2, 12], colour: true, sizeLabel: 'Text size', def: { c: '#5B5A57', s: 3.5, o: 1, pr: false, presets: [2.5, 3.5, 5] } },
   arrow: { title: 'Arrow', sub: 'Straight, curved', range: [0.35, 2], colour: true, def: { c: '#1D1D1F', s: 0.7, o: 1, pr: false, dash: false, two: false, presets: [0.35, 0.7, 1.4] } }
@@ -431,7 +431,7 @@ const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Gr
 const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow' };
 const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true, dims: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
-// What the knife's loop keeps. Every new loop starts with everything; the selection bar narrows it.
+// What the lasso's loop keeps. Every new loop starts with everything; the selection bar narrows it.
 const ALL_KINDS = ['lines', 'pencil', 'marker', 'tone', 'shapes', 'dims', 'text', 'arrows'];
 let cutKinds = ALL_KINDS.slice();
 const kindOf = s => isNote(s) ? { text: 'text', dimension: 'dims', arrow: 'arrows' }[s.t] : (s.fit || s.crisp) ? 'shapes' : s.t === 'fineliner' ? 'lines' : s.t;
@@ -666,7 +666,7 @@ function drawGrid(ctx, w, h, v, dpr) {
   }
 }
 
-/* ---------- Live layer: current stroke, cutter path, eraser, selection ---------- */
+/* ---------- Live layer: current stroke, lasso, eraser, selection ---------- */
 let live = null; // { kind:'ink'|'cut'|'erase', stroke, pts, at }
 function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || (live && live.kind === 'shape'))) drawShapeLive(lx, DPR, V); if (!v3d && P && shEd) drawShapeEditLive(lx, DPR, V); placeShapeChip(); if (!v3d) { drawGiz(); placeDims(); } }
 // keep: draw over what is there already (in 3D, the selected lines), rather than start afresh.
@@ -682,15 +682,15 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   if (live && live.kind === 'cut' && live.pts.length > 1) {
     lx.setTransform(DPR, 0, 0, DPR, 0, 0);
     lx.globalAlpha = 1; lx.strokeStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.lineWidth = 1.4; lx.setLineDash([5, 5]);
-    // Show which way the loop is going: solid for "inside", dashed for "touching".
+    // Show what the lasso will take: solid for "inside", dashed for "touching". It closes itself when let go, so the
+    // closing side is drawn too.
     const pts = live.pts, n = pts.length, sc = pts.map(q => [q[0] * V.z + V.x, q[1] * V.z + V.y]);
-    let span = 0; for (let i = 1; i < n; i++) span += D(sc[i][0] - sc[i - 1][0], sc[i][1] - sc[i - 1][1]);
-    const area = signedArea(sc), looping = n > 8 && Math.abs(area) > 900 && Math.abs(area) > span * 4;
-    const mode = area >= 0 ? 'inside' : 'touch';
+    const looping = n > 8 && !flatLoop(sc, 1), mode = loopMode(sc);
     lx.beginPath(); sc.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1]));
     if (looping) { lx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.05)'; lx.fill(); }
     lx.setLineDash(looping && mode === 'inside' ? [] : [5, 5]); lx.stroke(); lx.setLineDash([]);
     if (looping) {
+      lx.globalAlpha = 0.35; lx.beginPath(); lx.moveTo(sc[n - 1][0], sc[n - 1][1]); lx.lineTo(sc[0][0], sc[0][1]); lx.stroke(); lx.globalAlpha = 1;
       const l = sc[n - 1], txt = mode === 'inside' ? 'Inside only' : 'Touching';
       lx.font = '600 12px Inter, -apple-system, sans-serif'; const tw = lx.measureText(txt).width;
       lx.fillStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.beginPath(); lx.roundRect ? lx.roundRect(l[0] + 14, l[1] + 10, tw + 16, 22, 8) : lx.rect(l[0] + 14, l[1] + 10, tw + 16, 22); lx.fill();
@@ -1270,46 +1270,33 @@ function eraseAt(w) {
   if (changed) { sh.strokes = out; need(); }
 }
 
-/* Cutter: loop selects, a line slices */
+/* Lasso: whatever is drawn selects, and never changes a line. A loop left open closes itself. */
 function polyArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += (p[j][0] + p[i][0]) * (p[j][1] - p[i][1]); return Math.abs(a / 2); }
 function finishCut(pts) {
   if (!pts.length) return;
   const sh = activeSheet(), f = pts[0], l = pts[pts.length - 1];
   let len = 0; for (let i = 1; i < pts.length; i++) len += D(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
   if (len < 12 / V.z) { tapSelect(f); return; }
-  if (pts.length < 3) return;
-  const closed = D(f[0] - l[0], f[1] - l[1]) < Math.max(40 / V.z, len * 0.22) && polyArea(pts) > 400 / (V.z * V.z);
-  if (closed) {
-    cutKinds = ALL_KINDS.slice();
-    // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
-    const mode = loopMode(pts); let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
+  cutKinds = ALL_KINDS.slice();
+  // A stroke with no real inside, straight across some lines, takes the lines it crosses.
+  const flat = flatLoop(pts, V.z), open = D(f[0] - l[0], f[1] - l[1]) >= Math.max(40 / V.z, len * 0.22);
+  // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
+  const catchAll = mode => {
+    let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
     for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode), gb = blocksInLoop(o.id, pts); if (got.size + gb.size > ids.size + bl.size) { ids = got; bl = gb; from = o; } }
-    // A loop around nothing selects nothing: no empty selection, no control.
-    if (!ids.size && !bl.size) { toast(cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop'); return; }
-    if (from !== sh) { P.active = from.id; renderSheets(); need(); }
-    sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
-    if (T) build3D();
-    selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active layer');
-    renderSelbar(); renderRail(); renderPanel();
-    return;
-  }
-  const before = sh.strokes.slice(), out = []; let cut = 0;
-  for (const s of sh.strokes) {
-    if (isNote(s)) { out.push(s); continue; }
-    const p = s.p, pieces = []; let cur = [p[0]];
-    for (let i = 1; i < p.length; i++) {
-      const a = p[i - 1], b = p[i]; let hitAt = null;
-      for (let j = 1; j < pts.length && !hitAt; j++) hitAt = segX(a, b, pts[j - 1], pts[j]);
-      if (hitAt) { cur.push([hitAt[0], hitAt[1], a[2]]); pieces.push(cur); cur = [[hitAt[0], hitAt[1], b[2]], b]; }
-      else cur.push(b);
-    }
-    pieces.push(cur);
-    if (pieces.length === 1) { out.push(s); continue; }
-    cut++;
-    for (const pc of pieces) if (pc.length > 1) out.push(Object.assign({}, s, { id: uid(), g: undefined, p: pc }));
-  }
-  if (cut) { sh.strokes = out; record(sh, before); toast(cut === 1 ? 'Cut 1 stroke' : 'Cut ' + cut + ' strokes'); }
-  else toast('Draw a loop to select, or a line across strokes to cut them');
+    return { from, ids, bl, mode };
+  };
+  let got = catchAll(flat ? 'touch' : loopMode(pts));
+  // A bent stroke across a line holds nothing whole: it takes what it crosses too.
+  if (open && got.mode === 'inside' && !got.ids.size && !got.bl.size) got = catchAll('touch');
+  const { from, ids, bl, mode } = got;
+  // A loop around nothing selects nothing: no empty selection, no control.
+  if (!ids.size && !bl.size) { toast(flat ? 'Draw round lines to pick them, or across them' : 'Nothing inside the loop'); return; }
+  if (from !== sh) { P.active = from.id; renderSheets(); need(); }
+  sel = { sheet: from.id, ids, dx: 0, dy: 0, rot: 0, loop: pts, mode, blocks: bl, xf: true }; sel.pv = selCentre();
+  if (T) build3D();
+  selToast(); if (from !== sh) toast((ids.size === 1 ? '1 stroke' : ids.size + ' strokes') + ' selected on ' + from.name + ', now the active layer');
+  renderSelbar(); renderRail(); renderPanel();
 }
 /* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
    it, ready to move or turn. The active layer is looked at first, then the other visible layers from the top down. */
@@ -1345,6 +1332,8 @@ function segX(a, b, c, d) {
 }
 // Clockwise loop: only what is inside it. Anticlockwise loop: anything it touches.
 function signedArea(p) { let a = 0; for (let i = 0, j = p.length - 1; i < p.length; j = i++) a += p[j][0] * p[i][1] - p[i][0] * p[j][1]; return a / 2; }
+// Too thin to hold anything: under 20 px square, or a sliver for its length. z turns the points into screen px.
+function flatLoop(p, z) { let len = 0; for (let i = 1; i < p.length; i++) len += D(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); const a = Math.abs(signedArea(p)) * z * z; return a <= 400 || a <= len * z * 4; }
 const loopMode = p => signedArea(p) >= 0 ? 'inside' : 'touch';
 function pickInLoop(sh, loop, mode) {
   const ids = new Set(), kinds = new Set(cutKinds);
@@ -1836,7 +1825,7 @@ function renderRail() {
   ${S.mode === 'precise' ? `<button class="tool${tool === 'shape' ? ' on' : ''}" data-act="shapeBtn" aria-label="${SHAPES.find(x => x[0] === S.shape)[1]}${tool === 'shape' ? ', tap for all shapes' : ''}" style="color:var(--ink)">${shapeIcon(S.shape, 40, 27)}<span class="more"></span></button>` : `<button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>`}
   <button class="tool q${NOTE_TOOLS.includes(tool) ? ' on' : ''}" data-act="noteBtn" aria-label="${PENS[lastNote].title}${NOTE_TOOLS.includes(tool) ? ', tap for text, dimension and arrow' : ''}">${glyph(lastNote, 50, 25)}<span class="more"></span></button>
   <button class="tool q${tool === 'eraser' ? ' on' : ''}" data-act="quick" data-v="eraser" aria-label="Eraser" aria-pressed="${tool === 'eraser'}">${glyph('eraser', 50, 25)}</button>
-  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Cutter" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
+  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Lasso" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
   ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
   ${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}" aria-label="Rub out part of a stroke" data-tip>${WORD_IC.part}</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}" aria-label="Rub out whole strokes" data-tip>${WORD_IC.whole}</button></div>` : ''}
   <div class="div"></div>
@@ -1863,7 +1852,7 @@ function renderPanel() {
   if (panel === 'tools') {
     rp.style.width = '320px';
     rp.innerHTML = `<span class="lbl">Pens</span><div class="tgrid">${Object.keys(PENS).filter(k => INK_TOOLS.includes(k)).map(k => `<button class="tcell${k === tool ? ' on' : ''}" data-act="tool" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b><i>${PENS[k].sub}</i></button>`).join('')}</div>
-    <div class="sub">Hold the Pencil still at the end of a stroke to snap it into a clean line, arc, circle or rectangle. With the cutter, a clockwise loop selects only what's inside it; an anticlockwise loop selects anything it touches.</div>`;
+    <div class="sub">Hold the Pencil still at the end of a stroke to snap it into a clean line, arc, circle or rectangle. With the lasso, a clockwise loop selects only what's inside it; an anticlockwise loop, or a stroke across lines, selects anything it touches.</div>`;
   }
   if (panel === 'notes') {
     rp.style.width = '320px'; const a = pen('arrow');
@@ -2088,7 +2077,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.20 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.21 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -4072,7 +4061,7 @@ function prepSheets() { clearTimeout(prepT); prepT = setTimeout(() => { if (T &&
   // Send the new pictures to the graphics card now (drawn once with the sheets showing, then again without, in the same moment), so the tilt doesn't stall on them.
   if (S3) { S3.g.visible = true; T.r.render(T.scene, cam); S3.g.visible = false; T.r.render(T.scene, cam); }
 } }, 450); }
-// The live layer in 3D: the stroke being drawn, the knife's loop, the eraser, and a selection being moved.
+// The live layer in 3D: the stroke being drawn, the lasso's loop, the eraser, and a selection being moved.
 function liveBox() {
   let b = null; const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
   if (live && live.kind === 'ink' && live.stroke.p.length) { const w = live.stroke.w * 2; live.stroke.p.forEach(q => add(q[0] - w, q[1] - w, q[0] + w, q[1] + w)); }
@@ -4120,7 +4109,7 @@ function penPlane(x, y) {
   if (best === null && tool === 'cutter') { const under = zs.filter(z => { const h = planeHit(x, y, sh.height + z); return h && closedShapes(sh).some(c => zOf(c) === z && inPoly(h, c.pts)); }); if (under.length) best = under[under.length - 1]; }
   return sh.height + (best !== null ? best : zs.length === 1 ? zs[0] : 0);
 }
-/* The Pencil on the active sheet in 3D: the plan's pens, eraser and knife, fed with points on the sheet. */
+/* The Pencil on the active sheet in 3D: the plan's pens, eraser and lasso, fed with points on the sheet. */
 let sh3 = null;
 function v3Synth(e, y = sh3.y) {
   const h = planeHit(e.clientX, e.clientY, y); if (!h) return null;
@@ -4249,7 +4238,7 @@ function drawFootprints(ctx, v, dpr) {
 }
 
 /* ---------- Move and turn ----------
-   A selection can hold lines and blocks: the knife's loop takes the blocks standing inside it with the lines, and a
+   A selection can hold lines and blocks: the lasso's loop takes the blocks standing inside it with the lines, and a
    block's own menu has Move for the block alone. The selection is dragged as before, or moved and turned with the
    control below: arrows, a square for free moves, and an arc to turn. Each drag is one
    step in the history; Copy leaves the original where it was. */

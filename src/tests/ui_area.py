@@ -1,5 +1,5 @@
 """Interface check for shape areas: draw a closed rectangle, pick it in 3D (the pull-up panel shows its area), pick its
-lines with the knife in plan (the selection bar shows its area), and check both against the block it becomes."""
+lines with the lasso in plan (the selection bar shows its area), and check both against the block it becomes."""
 import asyncio, os, re, subprocess, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.path.join(HERE, '..', 'dist', 'site'); PORT = 8797

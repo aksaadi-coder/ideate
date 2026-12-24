@@ -7,14 +7,14 @@ GLYPH = {
  "marker": '<rect x="3" y="10" width="31" height="12" rx="3.5" fill="{{gBody}}"/><rect x="3" y="10" width="6" height="12" rx="2.5" fill="{{gCap}}"/><rect x="33" y="10.5" width="6" height="11" rx="1.5" fill="{{gMetal}}"/><path d="M39 12H49L57.5 17.2 49 20.6H39Z" fill="{{gTip}}"/>',
  "tone": '<rect x="3" y="12.5" width="29" height="7" rx="3.5" fill="{{gBody}}"/><path d="M31 12L41 13.2V18.8L31 20Z" fill="{{gMetal}}"/><path d="M41 13.2C50 12.6 59 14.6 61 16 59 17.4 50 19.4 41 18.8Z" fill="{{gTip}}"/>',
  "eraser": BODY + '<rect x="33" y="10.5" width="4" height="11" rx="1" fill="{{gMetal}}"/><rect x="37" y="10.5" width="18" height="11" rx="4" fill="#ECE8E1" stroke="{{gCap}}" stroke-width="0.8"/>',
- "cutter": '<rect x="3" y="13" width="32" height="6" rx="3" fill="{{gBody}}"/><path d="M9 16H30" stroke="{{gCap}}" stroke-width="0.8" stroke-dasharray="1.6 1.6"/><path d="M35 13.6H49C55 13.6 60 15.4 61 17.6L35 18.4Z" fill="#D5D8DD" stroke="{{gMetal}}" stroke-width="0.8" stroke-linejoin="round"/>',
+ "cutter": '<path d="M24 20.6C17.5 19.4 13.5 16.6 13.5 13.2 13.5 8.2 21.8 4.6 32.5 4.6S51.5 8.2 51.5 13.2 43.2 21.8 32.5 21.8C31 21.8 29.6 21.7 28.2 21.6" fill="{{gBody}}" fill-opacity="0.35" stroke="{{gTip}}" stroke-width="1.7" stroke-linecap="round"/><circle cx="26" cy="21.2" r="2.5" fill="{{bg}}" stroke="{{gTip}}" stroke-width="1.6"/><path d="M25.2 23.6C24.6 26.6 21.6 28.4 17.4 28" fill="none" stroke="{{gTip}}" stroke-width="1.7" stroke-linecap="round"/>',
  "text": '<text x="32" y="21.5" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="15" font-weight="600" fill="{{gTip}}">Aa</text><path d="M20 25H44" stroke="{{gCap}}" stroke-width="1.2" stroke-linecap="round"/>',
  "dimension": '<path d="M10 16H54M10 11V21M54 11V21" stroke="{{gTip}}" stroke-width="1.4"/><path d="M15 13L10 16 15 19M49 13L54 16 49 19" fill="none" stroke="{{gTip}}" stroke-width="1.4" stroke-linejoin="round"/>',
  "arrow": '<path d="M8 22C20 22 30 12 50 12" fill="none" stroke="{{gTip}}" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 3"/><path d="M45 7.5L52 12 45 16.5" fill="none" stroke="{{gTip}}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
  "guides": '<path d="M13 26.5H44V5.5Z" fill="{{gBody}}" fill-opacity="0.45" stroke="{{gTip}}" stroke-width="1.5" stroke-linejoin="round"/><path d="M22.5 23.2H40.6V10.9Z" fill="{{bg}}" stroke="{{gTip}}" stroke-width="1.1" stroke-linejoin="round"/><path d="M17 26.5v-2.2M21 26.5v-1.4M25 26.5v-2.2M29 26.5v-1.4M33 26.5v-2.2M37 26.5v-1.4" stroke="{{gTip}}" stroke-width="1"/><path d="M44 21.5h-2.6v5" fill="none" stroke="{{gTip}}" stroke-width="1"/>',
 }
 NAMES = [("fineliner", "Fineliner", "Crisp ink"), ("pencil", "Pencil", "Soft graphite"), ("marker", "Marker", "Felt tip"),
-         ("tone", "Tone", "Soft wash"), ("eraser", "Eraser", "Stroke or part"), ("cutter", "Cutter", "Select or slice"),
+         ("tone", "Tone", "Soft wash"), ("eraser", "Eraser", "Stroke or part"), ("cutter", "Lasso", "Draw round lines"),
          ("text", "Text", "Notes and labels"), ("dimension", "Dimension", "Measured lines"), ("arrow", "Arrow", "Diagram arrows")]
 
 def glyph(name, w=64, h=32, label=None):

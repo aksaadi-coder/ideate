@@ -1,7 +1,7 @@
 """Interface check for moving and turning: draw a rectangle, pull it up, then
  1. Move from the block's menu: drag the along arrow, the across arrow, the centre pad and the ring of the 3D handle;
  2. typed Along / Across / Turn; Copy; With its lines; undo;
- 3. the knife in plan takes the block with its lines, and dragging the selection moves both.
+ 3. the lasso in plan takes the block with its lines, and dragging the selection moves both.
 Pictures: /tmp/mv*.png."""
 import asyncio, json, math, os, subprocess, sys, time
 from playwright.async_api import async_playwright
@@ -47,14 +47,14 @@ async def main():
             for a, bb in [((500, 400), (740, 400)), ((740, 400), (740, 560)), ((740, 560), (500, 560)), ((500, 560), (500, 400))]: await line(m, a, bb)
             # A second closed shape, lines only
             for a, bb in [((860, 420), (980, 420)), ((980, 420), (980, 520)), ((980, 520), (860, 520)), ((860, 520), (860, 420))]: await line(m, a, bb)
-            # The knife on lines alone gives the dial too
+            # The lasso on lines alone gives the dial too
             await pg.click('[data-act=quick][data-v=cutter]'); await pg.wait_for_timeout(200)
             pts = [(830, 390), (1010, 390), (1010, 550), (830, 550), (830, 392)]
             await m.move(*pts[0]); await m.down()
             for a_, b_ in zip(pts, pts[1:]):
                 for k in range(1, 11): await m.move(a_[0] + (b_[0] - a_[0]) * k / 10, a_[1] + (b_[1] - a_[1]) * k / 10)
             await m.up(); await pg.wait_for_timeout(400)
-            st = await pg.evaluate("__st()"); check('the knife on lines alone gives the dial', st['sel'] and st['sel']['n'] == 4 and st['sel']['xf'], st['sel'])
+            st = await pg.evaluate("__st()"); check('the lasso on lines alone gives the dial', st['sel'] and st['sel']['n'] == 4 and st['sel']['xf'], st['sel'])
             h = await pg.evaluate("__handle()"); check('the dial shows for lines in plan', bool(h and h.get('a0')), h)
             if h:
                 sb = st['strokes'][-1]; p_ = h['a0']; cc = h['centre']; d = (p_[0] - cc[0], p_[1] - cc[1]); L = math.hypot(*d)
@@ -196,7 +196,7 @@ async def main():
             for a_, b_ in zip(pts, pts[1:]):
                 for k in range(1, 11): await m.move(a_[0] + (b_[0] - a_[0]) * k / 10, a_[1] + (b_[1] - a_[1]) * k / 10)
             await m.up(); await pg.wait_for_timeout(400)
-            st = await pg.evaluate("__st()"); check('the knife takes the block with its lines', st['sel'] and st['sel']['nb'] == 1 and st['sel']['n'] == 4, st['sel'])
+            st = await pg.evaluate("__st()"); check('the lasso takes the block with its lines', st['sel'] and st['sel']['nb'] == 1 and st['sel']['n'] == 4, st['sel'])
             check('the selection bar shows the block', '1 block' in await pg.inner_text('#selbar'), await pg.inner_text('#selbar'))
             cbk = st['blocks'][0]['c']; sbk = st['strokes']; zoom = 1
             mid = ((bx[0] + bx[2]) / 2 - 24, (bx[1] + bx[3]) / 2 + 24)   # beside the dot, which has a drag of its own
