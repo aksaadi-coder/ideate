@@ -19,7 +19,7 @@ window.__ways = () => gizWays().map(k => [k, dialDir(k)]);
 window.__g = () => guides && { n: guides.lines.length, gaps: guides.gaps.map(g => +g[2].toFixed(4)), svg: document.querySelectorAll('#giz .gd').length, tags: [...document.querySelectorAll('#giz .gt')].map(t => t.textContent) };
 window.__last = () => { const g = activeSheet().strokes.at(-1).g; return g.pts.map(q => q.map(v => v / PXM)); };
 window.__draw = t => { S.mode = 'precise'; S.shape = t; tool = 'shape'; clearSel(); renderRail(); };
-window.__S = () => S.smart; window.__H = () => H.length; window.__undo = () => undo(); window.__base = id => baseOf(P.blocks.find(b => b.id === id)); window.__three = () => v3d;
+window.__S = () => S.smart; window.__GS = () => S.gridSnap; window.__H = () => H.length; window.__undo = () => undo(); window.__base = id => baseOf(P.blocks.find(b => b.id === id)); window.__three = () => v3d;
 window.__cost = () => { smartStart(); const t = performance.now(); smart = smartStart(); const a = performance.now(); for (let i = 0; i < 100; i++) smartFit([.3 + i / 100, .2], .2, [true, true]); const b = performance.now(); smartEnd(); return [a - t, (b - a) / 100]; };
 """
 near = lambda a, b, e=1e-6: abs(a - b) < e
@@ -45,8 +45,17 @@ async def main():
             K = 36   # px on screen for a metre in the plan scenes
             async def hand(id, grab, dx, dy, shot=None):   # picks a shape and drags it by metres
                 await ev('i => __pick(i)', id); await pg.wait_for_timeout(120); a = await ev('([x,y]) => __scr(x,y)', grab); return await drag(a, (a[0] + dx * K, a[1] + dy * K), shot)
-            magnet = pg.locator('#top [data-k=snap]')
-            check('the magnet is on to begin with', await magnet.get_attribute('aria-pressed') == 'true')
+            magnet = pg.locator('#top [data-k=snap]'); lit = lambda: ev("document.querySelector('#top [data-k=snap]').classList.contains('lit')"); shown = lambda k: pg.locator(k).is_visible()
+            async def flip(act='smart'): await magnet.click(); await pg.click(f'#snapPop [data-act={act}]'); await magnet.click()
+            check('the magnet is on to begin with', await lit() and await ev('__S()'))
+            # ---- its menu, which also holds the grid's snapping
+            await magnet.click(); check('a tap on the magnet opens its menu and changes nothing', await shown('#snapPop') and await ev('__S()')); r = await ev("[...document.querySelectorAll('#snapPop .tog')].map(t => t.dataset.act)"); check('the menu has both switches', r == ['smart', 'gridSnap'], r)
+            await pg.wait_for_timeout(200); await pg.screenshot(path='/tmp/sn_menu.png')
+            await pg.click('#snapPop [data-act=smart]'); check('smart snapping off: still lit for the grid', not await ev('__S()') and await lit()); await pg.click('#snapPop [data-act=gridSnap]'); check('both off: the magnet is grey', not await ev('__GS()') and not await lit())
+            await pg.screenshot(path='/tmp/sn_menu_off.png'); await pg.click('#snapPop [data-act=gridSnap]'); check('the grid alone lights it', await ev('__GS()') and await lit())
+            await pg.click('#top [data-k=grid]'); check('the grid button closes it, and no longer has the snapping switch', await shown('#gridPop') and not await shown('#snapPop') and await pg.locator('#gridPop [data-act=gridSnap]').count() == 0); await pg.screenshot(path='/tmp/sn_grid.png')
+            await pg.click('#gridPop [data-v=none]'); check('with no grid there is nothing to light it', not await lit()); await pg.click('#gridPop [data-v=dots]'); await pg.click('#top [data-k=grid]')
+            await flip(); check('and back on', await ev('__S()') and not await shown('#snapPop'))
             # ---- plan, by hand
             two = [[4, 3, 6, 4], [14, 8, 5, 3]]
             for loose in (False, True):
@@ -63,9 +72,9 @@ async def main():
             await ev('([r]) => __scene(r)', [row]); g = await hand('C', [16.1, 5.6], -1.9, 0.02, 'plan_gap'); q = await ev('__box()'); check('the next in a row takes the same gap', near(q[0], 14) and g and g['gaps'].count(2) >= 2, (q, g))
             await ev('([r]) => __scene(r)', [[[2, 4, 4, 4], [16, 5, 4, 5], [8, 5.7, 3, 2]]]); g = await hand('C', [8.1, 5.8], 1.43, 0.0); q = await ev('__box()'); check('between two it finds the middle', near(q[0] - 6, 16 - q[2]) and g and len(g['gaps']) == 2, (q, g))
             # ---- magnet off
-            await magnet.click(); await pg.wait_for_timeout(100); check('a tap turns it off', await magnet.get_attribute('aria-pressed') == 'false' and not await ev('__S()'))
+            await flip(); check('its switch turns it off', not await ev('__S()'))
             await ev('([r]) => __scene(r)', [two]); g = await hand('B', [14.1, 8.1], 1.03, -4.87); q = await ev('__box()'); check('off: nothing catches', g is None and near(q[1], 3.13, 0.02), (g, q))
-            await pg.reload(); await pg.wait_for_timeout(1500); check('off is remembered', not await ev('__S()')); await magnet.click()
+            await pg.reload(); await pg.wait_for_timeout(1500); check('off is remembered', not await ev('__S()')); await flip()
             # ---- blocks standing at an angle line up along their own sides
             for t in (0, 7):
                 await ev('([r,o]) => __scene(r,o)', [[[6, 3, 6, 4], [15, 5, 5, 3]], {'blocks': True, 'turn': t}]); await ev("__pick('B')"); await pg.wait_for_timeout(120); c, s = math.cos(math.radians(t)), math.sin(math.radians(t))
@@ -81,10 +90,10 @@ async def main():
             g = await three(ky, (0, -3.1, 0), shot='3d_arrow'); B = await ev('__along("B",0)'); check('3D: an arrow stops in line with the other block', (near(B[1], 4) or near(B[3], 9) or near((B[1] + B[3]) / 2, 6.5)) and near(B[0], 14) and g and g['svg'] >= 1, (B, g))
             g = await three('free', (1.0, -3.0, 0), shot='3d_square'); B = await ev('__along("B",0)'); check('3D: the square lines up too', (near(B[1], 4) or near(B[3], 9) or near((B[1] + B[3]) / 2, 6.5)) and g and g['svg'] >= 1, (B, g))
             await three('z', (0, 0, 9.75)); z = await ev('__base("B")'); check('3D: the height still catches the other roof', near(z, 9), z)
-            await magnet.click(); g = await three(ky, (0, -3.1, 0)); B = await ev('__along("B",0)'); check('3D, off: the arrow does not catch', g is None and not near(B[1], 4, 0.004), (B, g)); await magnet.click()
+            await flip(); g = await three(ky, (0, -3.1, 0)); B = await ev('__along("B",0)'); check('3D, off: the arrow does not catch', g is None and not near(B[1], 4, 0.004), (B, g)); await flip()
             # ---- drawing
             await ev('([r]) => __scene(r)', [[[4, 3, 6, 4]]]); await ev("__draw('rect')"); a, c = await ev('[__scr(13, 3.12), __scr(17, 6.9)]'); await drag(a, c, 'draw'); q = await ev('__last()'); check('a rectangle drawn beside another takes its top and bottom', near(q[0][1], 3) and near(q[1][1], 7), q)
-            await magnet.click(); await ev('([r]) => __scene(r)', [[[4, 3, 6, 4]]]); await ev("__draw('rect')"); await drag(a, c); q = await ev('__last()'); check('off: it is drawn where the Pencil goes', near(q[0][1], 3.12, 0.02) and near(q[1][1], 6.9, 0.02), q); await magnet.click()
+            await flip(); await ev('([r]) => __scene(r)', [[[4, 3, 6, 4]]]); await ev("__draw('rect')"); await drag(a, c); q = await ev('__last()'); check('off: it is drawn where the Pencil goes', near(q[0][1], 3.12, 0.02) and near(q[1][1], 6.9, 0.02), q); await flip()
             # ---- speed in a full drawing
             many = [[2 + (i % 16) * 1.9, 2 + (i // 16) * 1.0, 1.2, 0.6] for i in range(300)]; await ev('([r]) => __scene(r)', [many]); await ev("__pick('A')"); t = await ev('__cost()'); print('      300 shapes: first', round(t[0], 1), 'ms, then', round(t[1], 2), 'ms a frame'); check('quick with 300 shapes', t[0] < 250 and t[1] < 6, t)
             # ---- the bar, on each iPad
