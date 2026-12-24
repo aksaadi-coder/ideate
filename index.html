@@ -1670,7 +1670,7 @@ const SEL_IC = {
 const fmtArea = a => (a < 1000 ? a.toFixed(1) : Math.round(a).toLocaleString('en-GB')) + ' m²';
 // The closed shapes the picked lines make on their own, measured as the block they would become (corners fitted).
 function selShapesArea() {
-  const polys = selStrokes().filter(s => s.p.length > 1 && !isNote(s)).map(s => rdp(s.p.map(q => [q[0], q[1]]), 1.2));
+  const polys = selStrokes().filter(encloses).map(s => rdp(s.p.map(q => [q[0], q[1]]), 1.2));
   let faces = []; try { faces = findFaces(polys, { tol: 5, minArea: (PXM * 0.6) ** 2 }); } catch (e) { faces = []; }
   return { n: faces.length, a: faces.reduce((t, f) => t + polyAreaM2(cleanFootprint(f)), 0) };
 }
@@ -2390,7 +2390,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.34 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.35 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2803,13 +2803,15 @@ function findFaces(polys, opt) {
   return faces;
 }
 
+// Watercolour is colour, not an outline: it encloses nothing, and doesn't cut up a shape it is laid over.
+const encloses = s => s.p.length > 1 && !isNote(s) && s.t !== 'tone';
 // Every area enclosed by the sketch on a sheet: closed strokes, or lines that cross or meet.
 const faceCache = new WeakMap();
 function closedShapes(sh) {
   // Strokes can be added to the same list, so the cache also checks its length and last stroke.
   const hit = faceCache.get(sh.strokes), tag = sh.strokes.length + ':' + (sh.strokes.length ? sh.strokes[sh.strokes.length - 1].id : ''); if (hit && hit.tag === tag) return hit.res;
   // Lines at different heights don't meet, so each height makes its own shapes.
-  const lines = sh.strokes.filter(s => s.p.length > 1 && !isNote(s)), res = [];
+  const lines = sh.strokes.filter(encloses), res = [];
   for (const z of zsOf(lines)) {
     let out = [];
     try { out = findFaces(lines.filter(s => zOf(s) === z).map(s => rdp(s.p.map(q => [q[0], q[1]]), 1.2)), { tol: 5, minArea: (PXM * 0.6) ** 2 }); } catch (e) { out = []; }

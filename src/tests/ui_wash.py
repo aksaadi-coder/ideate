@@ -1,7 +1,8 @@
 """Watercolour in place of Tone (0.9.32).
  1. A wash is soft inside, with a crisp ragged edge; it is deeper where the Pencil presses and where it goes over itself.
  2. Thin washes keep their hue. It looks the same after moving the view, undo, a reload, and it shows in 3D.
- 3. Tone strokes drawn before are left as they were; saved pen settings carry over.
+ 3. In 3D, washes that cross make no shapes to raise and no angular patches, and don't cut up a shape they cross.
+ 4. Tone strokes drawn before are left as they were; saved pen settings carry over.
 Pictures: OUT (default /tmp/ws)/*.png."""
 import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
@@ -38,8 +39,16 @@ async def main():
             g0 = await ev(grab % (900, 360)); await ev("(() => { V.x += 40; V.y += 20; need(); })()"); await settle(); g1 = await ev(grab % (980, 400)); d = max(abs(u - v) for u, v in zip(g0, g1)); check('moving the view changes nothing in it', d <= 3, d); await ev("(() => { V.x -= 40; V.y -= 20; need(); })()")
             await ev("document.querySelector('[data-act=undo]').click()"); await ev("document.querySelector('[data-act=redo]').click()"); await settle()
             await ev("(() => { zoomAt(560, 300, 3); need(); })()"); await settle(700); await pg.screenshot(path=f'{OUT}/zoom.png'); await ev("(() => { zoomAt(560, 300, 1 / 3); need(); })()")
-            await ev("(() => { S.theme = 'dark'; applyTheme(); })()"); await settle(700); await pg.screenshot(path=f'{OUT}/dark.png'); await ev("(() => { S.theme = 'light'; applyTheme(); enterUnified(false); })()"); await settle(1500); await pg.screenshot(path=f'{OUT}/3d.png')
-            q = await ev("(() => { const o = [...S3.sheets.values()].find(e => e.near.m.visible), c = o.near.cv, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; })()"); check('it shows in 3D', q > 20000, q); await ev("backToPlan()"); await settle(1500)
+            await ev("(() => { window.__was = activeSheet().strokes; S.theme = 'dark'; applyTheme(); })()"); await settle(700); await pg.screenshot(path=f'{OUT}/dark.png'); await ev("(() => { S.theme = 'light'; applyTheme(); enterUnified(false); })()"); await settle(1500); await pg.screenshot(path=f'{OUT}/3d.png')
+            q = await ev("(() => { const o = [...S3.sheets.values()].find(e => e.near.m.visible), c = o.near.cv, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; })()"); check('it shows in 3D', q > 20000, q)
+            # Ak's picture: washes gone over again in 3D, with a rectangle drawn in pen beneath them
+            await ev("(() => { activeSheet().strokes = []; S.theme = 'dark'; applyTheme(); setPen('tone', { c: '#7FB37C', s: 20, o: 0.5 }); tool = 'tone'; const m = toWorld(560, 480), q = [[-110, -80], [110, -80], [110, 80], [-110, 80], [-110, -80]].map(v => [m[0] + v[0], m[1] + v[1], 0.5]); activeSheet().strokes.push({ id: 'box', t: 'fineliner', c: '#1D1D1F', w: 2, o: 1, pr: false, k: 'line', crisp: true, p: q }); activeSheet().strokes = activeSheet().strokes.slice(); need(); })()"); await settle(900)
+            cands = "T.gCand.children.filter(m => m.userData.kind === 'cand').map(m => Math.round(regionArea(m.userData) * 100))"
+            one = await ev(cands); check('a rectangle in pen is a shape to raise', len(one) == 1, one)
+            for i in range(3): await ev(f"__pen(Array.from({{ length: 160 }}, (_, j) => [330 + j * 3 + 70 * Math.sin(j / 5 + {i}), 540 + {i} * 35 + 90 * Math.cos(j / 7 + {i} * 2), 0.5]))"); await settle(900)
+            n = await ev("activeSheet().strokes.filter(s => s.tip === 'wash').length"); two = await ev(cands); await pg.screenshot(path=f'{OUT}/3d-over.png')
+            check('washes over it in 3D add no patches and leave it whole', n == 3 and two == one, (n, one, two))
+            await ev("(() => { activeSheet().strokes = window.__was; S.theme = 'light'; applyTheme(); need(); })()"); await ev("backToPlan()"); await settle(1500)
             t = await ev("""(() => { const all = []; for (let j = 0; j < 800; j++) all.push([-300 + 300 * Math.cos(j / 60) * j / 800, 200 * Math.sin(j / 40), 0.1 + 0.7 * j / 800]);
               live = { kind: 'ink', pred: [], stroke: makeStroke('tone', all.slice(0, 700), { pr: true, w: 85, o: 1 }) }; const shot = () => lx.getImageData(0, 0, lx.canvas.width, lx.canvas.height).data; drawLive(); drawLive(); shot();
               const t = performance.now(); for (let i = 700; i < 800; i += 10) { live.stroke.p.push(...all.slice(i, i + 10)); drawLive(); lx.getImageData(0, 0, 1, 1); } const ms = Math.round((performance.now() - t) / 10);
