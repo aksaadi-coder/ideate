@@ -156,11 +156,12 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 .srow .nm{min-height:32px;overflow:hidden}.srow .nm i{font-style:normal;font-size:12px;font-weight:400;color:var(--sub);margin-left:6px}
 .srow.off .nm,.srow.off .lop{opacity:.45}
 .srow .lop{min-width:42px;height:32px;border-radius:9px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
-.lgrip{width:22px;height:32px;margin-left:-4px;display:flex;align-items:center;justify-content:center;color:var(--sub);opacity:.6;touch-action:none;cursor:grab}
+.lgrip{width:36px;height:44px;margin:-6px -6px -6px -8px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--sub);opacity:.6;touch-action:none;cursor:grab}
 .lrow{border-radius:12px}.lrow.drag{background:var(--soft);box-shadow:0 6px 18px rgba(0,0,0,.14)}
 .lrow input[type=range]{width:calc(100% - 24px);margin:2px 12px 6px;display:block}
 .llist{display:flex;flex-direction:column;gap:2px;max-height:min(420px,50vh);overflow-y:auto}
 #sheetMenu{z-index:7}
+#sheetMenu .mv{display:flex;gap:6px}#sheetMenu .mv button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:12px;background:var(--soft);font-size:14px;font-weight:600}#sheetMenu .mv button:active{background:var(--hair)}#sheetMenu .mv button:disabled{opacity:.35}
 #sheetMenu .ht{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--sub)}
 #sheetMenu .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .srow .sb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
@@ -1991,13 +1992,24 @@ function layerDrag(e) {
 function openSheetMenu(id, btn) {
   const s = P.sheets.find(x => x.id === id), m = $('#sheetMenu'), r = btn.getBoundingClientRect();
   m.innerHTML = `<span class="lbl" style="padding:0 4px">${esc(s.name)}</span>
+  <div class="mv">${[['1', 'Up', 'M12 19V5M6 11l6-6 6 6'], ['-1', 'Down', 'M12 5v14M6 13l6 6 6-6']].map(([d, t, path]) => `<button data-act="shMove" data-v="${id}" data-d="${d}" aria-label="Move ${esc(s.name)} ${t.toLowerCase()} in the list">${toolIc(`<path d="${path}"/>`)}${t}</button>`).join('')}</div>
   <button class="mbtn" data-act="shRename" data-v="${id}">${LINE.pencil}<span><b>Rename</b></span></button>
   <button class="mbtn" data-act="shDup" data-v="${id}">${LINE.copy}<span><b>Duplicate</b><i>With everything on it</i></span></button>
-  <label class="mbtn">${LINE.up}<span style="flex:1"><b>Height</b><i>Lifts it all</i></span><span class="ht"><input type="number" inputmode="decimal" step="0.1" value="${r2(s.height)}" id="layH" aria-label="Height of ${esc(s.name)} in metres">m</span></label>
+  <label class="mbtn">${toolIc('<path d="M5 4h14M5 20h14M12 8v8M9.5 10.5L12 8l2.5 2.5M9.5 13.5L12 16l2.5-2.5"/>')}<span style="flex:1"><b>Height</b><i>Lifts it all</i></span><span class="ht"><input type="number" inputmode="decimal" step="0.1" value="${r2(s.height)}" id="layH" aria-label="Height of ${esc(s.name)} in metres">m</span></label>
   <button class="mbtn" data-act="shDel" data-v="${id}" style="color:#C8372D">${LINE.trash}<span><b>Delete layer</b></span></button>`;
   $('#layH').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (sel) clearSel(); s.height = r2(v); dirty(); need(); renderSheets(); if (T) build3D(); });
-  m.style.width = '260px'; m.style.left = clamp(r.right - 260, 12, W - 272) + 'px'; m.style.top = Math.min(r.bottom + 6, Hh - 290) + 'px';
-  m.classList.add('open');
+  // Beside the list, or below it on a narrow screen, so the layer can be seen moving up and down.
+  m.style.width = '260px'; m.classList.add('open'); const l = $('#sheets').getBoundingClientRect(), h = m.offsetHeight, side = l.left >= 280, below = !side && l.bottom + h + 20 <= Hh;
+  m.style.left = (side ? l.left - 268 : clamp(r.right - 260, 12, W - 272)) + 'px'; m.style.top = Math.max(12, Math.min(side ? r.top - 10 : (below ? l : r).bottom + 8, Hh - h - 12)) + 'px'; layerEnds();
+}
+// In a layer's menu, Up is off at the top of the list and Down at the bottom.
+function layerEnds() { document.querySelectorAll('#sheetMenu [data-act=shMove]').forEach(b => { b.disabled = !P.sheets[P.sheets.findIndex(x => x.id === b.dataset.v) + +b.dataset.d]; }); }
+// One place up (1) or down (-1) in the list. The menu stays open where it is, so the button can be tapped again.
+function moveLayer(id, d) {
+  const old = P.sheets, i = old.findIndex(x => x.id === id), l = old.slice(); if (i < 0 || !l[i + d]) return;
+  l.splice(i + d, 0, l.splice(i, 1)[0]); P.sheets = l; recordLayers(old, P.active, blocks().slice()); renderSheets(); layerEnds();
+  const row = document.querySelector(`#sheets [data-l="${id}"]`); if (row) row.scrollIntoView({ block: 'nearest' });
+  need(); if (T) build3D();
 }
 // The layers as a list to pick from, top layer first, with the current one marked.
 function layerItems(act, here) {
@@ -2064,7 +2076,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.14 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.16 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2220,6 +2232,7 @@ document.addEventListener('click', async e => {
     case 'fade': fadeRow = fadeRow === v ? null : v; renderSheets(); break;
     case 'sheetMenu': closePops(); openSheetMenu(v, b); break;
     case 'addSheet': { if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, s = newLayer(activeSheet()); P.active = s.id; recordLayers(was, a0, blocks().slice()); need(); renderSheets(); if (T) build3D(); toast(s.name + ' added'); break; }
+    case 'shMove': moveLayer(v, +b.dataset.d); break;
     case 'shRename': { closePops(); const s = P.sheets.find(x => x.id === v); const n = await ask('Rename layer', s.name); if (n && n.trim()) { s.name = n.trim(); dirty(); renderSheets(); } break; }
     case 'shDup': {
       closePops(); if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, bb = blocks().slice(), s = P.sheets.find(x => x.id === v), c = Object.assign(newLayer(s), { name: s.name + ' copy', visible: true, strokes: s.strokes.map(k => Object.assign({}, k, { id: uid() })) }); if (s.op) c.op = s.op;
