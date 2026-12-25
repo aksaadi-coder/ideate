@@ -63,6 +63,7 @@ input[type=range]{width:100%;accent-color:var(--ink);height:28px}
 #dims button{position:fixed;height:26px;padding:0;border-radius:8px;pointer-events:auto;touch-action:none;background:var(--panelSolid);border:1px solid var(--edge);color:var(--ink);font:600 13px/24px Inter,-apple-system,system-ui,sans-serif;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #dims button::before{content:"";position:absolute;inset:-7px -3px}#dims button.on{background:#F26B1D;border-color:#F26B1D;color:#fff}#dims button.held{color:var(--sub)}
 .xfIn{position:fixed;width:40px;height:40px;opacity:0;pointer-events:none;outline:none!important}
+.shapeChip span{display:inline-block;margin:0 -6px;padding:0 6px}
 .shapeChip{position:fixed;z-index:6;display:none;height:30px;padding:0 12px;border-radius:10px;border:0;background:var(--ink);color:var(--onInk);font:600 13px/30px Inter,-apple-system,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18)}
 .shapeBar{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:28px;display:none;align-items:center;gap:8px;padding:8px;border-radius:18px}
 #numpad .npd{background:var(--field);border-radius:14px;padding:8px 12px;min-height:46px;display:flex;flex-direction:column;justify-content:center}
@@ -350,6 +351,9 @@ body.v3d #viewSeg{display:flex}
 #fdim{position:fixed;display:none;padding:6px 10px;border-radius:10px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none;z-index:9;white-space:nowrap}
 #fdim.open{display:block}
 #hp .ftool{display:flex}
+.fsz{position:fixed;display:none;align-items:center;height:36px;padding:0 10px 0 2px;border-radius:11px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;z-index:6;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.fsz:has(.npOn){outline:2px solid #F26B1D;outline-offset:1px}
+.fsz input{outline:none!important;width:52px;height:36px;border:0;background:none;color:inherit;text-align:center;font:inherit;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer}
 #hp .pill.dark{background:var(--ink);color:var(--onInk)}
 </style><div id="vcube" class="chrome"></div>
 <style>
@@ -1832,7 +1836,7 @@ function applyEntry(e, key) {
   if (key === 'after') layers();
   if (e.blk) {
     // Undoing a push or pull made on the face you're editing keeps you on that face.
-    if (faceEd && e.face === faceEd.sid) { P.blocks = e[key].slice(); const b = blocks().find(k => k.id === faceEd.id), op = b && (b.ops || []).find(o => o.id === faceEd.opId); faceEd.d = op ? op.d : 0; if (!op) faceEd.opId = null; build3D(); renderAreas(); refreshPill(); return; }
+    if (faceEd && e.face === faceEd.sid) { P.blocks = e[key].slice(); const b = blocks().find(k => k.id === faceEd.id), op = b && (b.ops || []).find(o => o.id === faceEd.opId); faceEd.d = op ? op.d : 0; if (!op) faceEd.opId = null; else if (op.shape && faceEd.regions[faceEd.sel]) { const c = faceShape(op.shape); if (c) faceEd.regions = faceEd.regions.map((q, i) => i === faceEd.sel ? c : q); } build3D(); renderAreas(); refreshPill(); return; }
     faceEd = null; fdraw = null; P.blocks = e[key].slice(); if (blkSel && !P.blocks.some(b => b.id === blkSel)) { blkSel = null; stkOpen = false; } floorSel = null; if (T) build3D(); if (v3d) { refreshPill(); renderStack(); } renderAreas(); return; }
   for (const x of (e.multi || [e])) { const sh = P.sheets.find(s => s.id === x.id); if (sh) sh.strokes = x[key].slice(); }
   layers();
@@ -2398,7 +2402,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.36 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.37 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -3063,7 +3067,7 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
     for (const o of T.gBlocks.children) { if (o.userData.bid === undefined) continue;
       if (mv && sel.blocks.has(o.userData.bid)) { standBlock(o, sel.tl || { m, dz: sel.dz }); o.userData.xfm = 1; }
       else if (o.userData.xfm) { standBlock(o); o.userData.xfm = 0; } } }
-  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam(); if (v3d) placeDims();
+  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam(); if (v3d) { placeDims(); placeShapeChip(); }
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
@@ -3333,14 +3337,14 @@ function placeClear(el, at, avoids) {
 }
 /* Height pill: drag the arrows up or down, type a height, or step a floor at a time. */
 function placePill() {
-  const el = $('#hp');
+  const el = $('#hp'), sizes = placeFaceSizes(faceEd && v3d ? gizmoRect() : null);
   if (faceEd && v3d) {
     const prof = faceProfile(), pl = faceEd.plane; let cu = 0, cv = 0, n = 0, mv = -Infinity; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; mv = Math.max(mv, q[1]); })); cu /= n; cv /= n;
     const top = project3(toThree(T.THREE, faceAt(cu, Math.abs(pl.N[2]) > 0.99 ? cv : mv, (faceEd.d || 0) + 0.05)));
     if (!el.classList.contains('open') || el.dataset.id !== 'face') { el.dataset.id = 'face'; renderFacePill(el); el.classList.add('open'); }
 
     const g = gizmoRect(), fr = screenRect(prof.flat().map(q => faceAt(q[0], q[1], faceEd.d || 0)));
-    placeClear(el, top, [unionRect([g, fr]), g]);
+    placeClear(el, top, [unionRect([g, fr, ...sizes]), unionRect([g, ...sizes]), g]);
     return;
   } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, z: faceSel.z, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
@@ -4176,15 +4180,53 @@ function faceTap(q0) {
     refreshPill(); build3D(); return true;
   }
 }
+// A rectangle or circle on the face as outlines, kept within the face. It remembers what it was drawn as, so its size can be typed.
+function faceShape(g) {
+  let c;
+  if (g.type === 'circle') { const l = roundLoop(g.c, g.r), whole = l.every(q => inLoops(q, faceEd.loops)); c = whole ? [l] : clipToFace(l); if (c && whole) c.round = true; }
+  else c = clipToFace([[g.a[0], g.a[1]], [g.b[0], g.a[1]], [g.b[0], g.b[1]], [g.a[0], g.b[1]]]);
+  // A rectangle that reached past the face is remembered at the size it was kept to.
+  if (c && g.type === 'rect') { const l = c.flat(), lo = [0, 1].map(i => Math.min(...l.map(q => q[i]))), hi = [0, 1].map(i => Math.max(...l.map(q => q[i]))), fit = q => q.map((v, i) => clamp(v, lo[i], hi[i])); g = { type: 'rect', a: fit(g.a), b: fit(g.b) }; }
+  if (c) c.shape = g; return c;
+}
+// Typing a size: a rectangle keeps the corner it was started from, a circle its centre. One already pushed or pulled is made again at that depth.
+function sizeFaceShape(k, v) {
+  const f = faceEd, reg = f && f.sel >= 0 && f.regions[f.sel], g = reg && reg.shape; if (!g || !(v >= 0.05 && v < 1000)) { refreshPill(); return; }
+  const n = Object.assign({}, g); if (k === 'r') n.r = v; else { const i = k === 'w' ? 0 : 1; n.b = g.b.slice(); n.b[i] = g.a[i] + (Math.sign(g.b[i] - g.a[i]) || 1) * v; }
+  const c = faceShape(n); if (!c) { refreshPill(); return; }
+  const l = c.flat(), i = k === 'h' ? 1 : 0, got = Math.max(...l.map(q => q[i])) - Math.min(...l.map(q => q[i])); if (Math.abs(got - (k === 'r' ? 2 * v : v)) > 0.02) toast('It reaches past the face, so it stops at the edge');
+  if (!f.d) faceSnap(); f.regions = f.regions.map((q, j) => j === f.sel ? c : q);
+  if (f.d) { f.before = blocks().slice(); previewDepth(f.d); saveFaceStep(); } refreshPill(); build3D();
+}
+// The sizes of the picked shape, beside it: tap one to type it.
+const FACE_SIZES = [['w', 'Width'], ['h', 'Height'], ['r', 'Radius']];
+function placeFaceSizes(gz) {
+  const reg = v3d && faceEd && !fdraw && faceEd.sel >= 0 && faceEd.regions[faceEd.sel], g = reg && reg.shape, out = [];
+  for (const [k, name] of FACE_SIZES) {
+    let el = $('#fs-' + k); const on = g && (g.type === 'circle') === (k === 'r');
+    if (!on) { if (el) el.style.display = 'none'; continue; }
+    if (!el) { el = document.createElement('label'); el.id = 'fs-' + k; el.className = 'fsz'; el.innerHTML = '<input type="number" inputmode="decimal" step="0.01"><span>m</span>'; document.body.appendChild(el); el.firstChild.addEventListener('change', e => sizeFaceShape(k, parseFloat(e.target.value))); }
+    const inp = el.firstChild, t = k === 'h' && !isWall() ? 'Depth' : name, val = k === 'r' ? g.r : Math.abs(g.b[k === 'w' ? 0 : 1] - g.a[k === 'w' ? 0 : 1]);
+    inp.dataset.title = t; inp.setAttribute('aria-label', t + ' of the shape, in metres'); if (NP.inp !== inp) inp.value = (Math.round(val * 100) / 100).toFixed(2).replace(/0$/, '');
+    // On whichever side of the shape is further from the arrow, a little way out from it.
+    const at = (u, v) => project3(toThree(T.THREE, faceAt(u, v, faceEd.d || 0))), m = g.type === 'circle' ? g.c : [(g.a[0] + g.b[0]) / 2, (g.a[1] + g.b[1]) / 2], c = at(...m), ends = k === 'r' ? [at(m[0], m[1] - g.r), at(m[0], m[1] + g.r)] : k === 'w' ? [at(m[0], g.a[1]), at(m[0], g.b[1])] : [at(g.a[0], m[1]), at(g.b[0], m[1])];
+    el.style.display = 'flex'; const w = el.offsetWidth, h = 36, tip = gz ? [(gz.x0 + gz.x1) / 2, (gz.y0 + gz.y1) / 2] : c;
+    const spot = e => { const dx = e[0] - c[0], dy = e[1] - c[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, o = Math.min(w / 2 / Math.max(Math.abs(ux), 0.01), h / 2 / Math.max(Math.abs(uy), 0.01)) + 10; return [clamp(e[0] + ux * o - w / 2, 8, innerWidth - w - 8), clamp(e[1] + uy * o - h / 2, 70, innerHeight - h - 8)]; };
+    const bad = p => out.concat(gz || []).reduce((t, q) => t + Math.max(0, Math.min(p[0] + w, q.x1) - Math.max(p[0], q.x0)) * Math.max(0, Math.min(p[1] + h, q.y1) - Math.max(p[1], q.y0)), 0), far = p => Math.hypot(p[0] + w / 2 - tip[0], p[1] + h / 2 - tip[1]);
+    const p = ends.map(spot).sort((x, y) => bad(x) - bad(y) || far(y) - far(x))[0];
+    el.style.left = p[0] + 'px'; el.style.top = p[1] + 'px'; out.push({ x0: p[0] - 6, y0: p[1] - 6, x1: p[0] + w + 6, y1: p[1] + h + 6 });
+  }
+  return out;
+}
 function faceDrawn(d) {
   const a = d.a, b = d.b; if (!b) { build3D(); return true; }
   if (faceEd.tool === 'circle') {
     const R = Math.hypot(b[0] - a[0], b[1] - a[1]); if (R < 0.2) { toast('Draw a little bigger'); build3D(); return true; }
-    const l = roundLoop(a, R), whole = l.every(q => inLoops(q, faceEd.loops)), c = whole ? [l] : clipToFace(l);
-    if (c) { if (whole) c.round = true; faceSnap(); faceEd.regions.push(c); faceEd.sel = faceEd.regions.length - 1; faceEd.d = 0; faceEd.opId = null; }
+    const c = faceShape({ type: 'circle', c: a, r: R });
+    if (c) { faceSnap(); faceEd.regions.push(c); faceEd.sel = faceEd.regions.length - 1; faceEd.d = 0; faceEd.opId = null; }
   } else if (faceEd.tool === 'rect') {
     if (Math.abs(b[0] - a[0]) < 0.3 || Math.abs(b[1] - a[1]) < 0.3) { toast('Draw a little bigger'); build3D(); return true; }
-    const r = clipToFace([[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]);
+    const r = faceShape({ type: 'rect', a, b });
     if (r) { faceSnap(); faceEd.regions.push(r); faceEd.sel = faceEd.regions.length - 1; faceEd.d = 0; faceEd.opId = null; }
   } else {
     // Split whichever drawn shape the line runs across, or the whole face (a picked floor's strip doesn't count).
@@ -4317,7 +4359,7 @@ function previewDepth(d) {
   const pl = faceEd.plane, base = baseOf(b), zlo = Math.min(...prof.flat().map(q => pl.o[2] + q[1] * pl.V[2] + q[0] * pl.U[2]));
   const fl = expandStack(stackOf(b)), topFl = fl.length ? fl[fl.length - 1].h : b.h;
   const top = zlo >= base + b.h - 0.02 || (pl.N[2] > 0.999 && zlo > base + b.h - topFl + 0.02);
-  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], pl.o[2] - (top ? base + b.h : base)], top, poly: prof.map(l => l.map(q => [q[0], q[1]])), face: faceEd.loops.map(l => l.map(q => [q[0], q[1]])), d: faceEd.d, h0: b.h }; if (prof.round) op.round = true;
+  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], pl.o[2] - (top ? base + b.h : base)], top, poly: prof.map(l => l.map(q => [q[0], q[1]])), face: faceEd.loops.map(l => l.map(q => [q[0], q[1]])), d: faceEd.d, h0: b.h }; if (prof.round) op.round = true; if (prof.shape) op.shape = prof.shape;
   const ops = (b.ops || []).filter(o => o.id !== op.id).concat(faceEd.d ? [op] : []);
   P.blocks = blocks().map(k => k.id === b.id ? Object.assign({}, k, { ops }) : k);
   build3D(); renderAreas();
@@ -4747,7 +4789,7 @@ async function enter3D() {
   if (!T) { try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; } init3D(); }
   enterUnified(true);
 }
-function exit3D() { if (faceEd) { saveFaceStep(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); renderTop(); renderAreas(); need(); }
+function exit3D() { if (faceEd) { saveFaceStep(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); placeFaceSizes(); renderTop(); renderAreas(); need(); }
 addEventListener('resize', () => resize3D());
 
 /* Plan: blocks show as a light footprint with their floors and height. */
@@ -5446,15 +5488,15 @@ function drawShapeLive(lx, DPR, V) {
 function placeShapeChip() {
   let el = $('#shapeChip'); const s = lastShape && P && P.sheets.find(x => x.id === lastShape.sheet)?.strokes.find(x => x.id === lastShape.id);
   const show = precise() && !v3d && s && s.g && !(live && live.kind === 'shape') && !draft && ['line', 'rect', 'circle', 'polygon'].includes(s.g.type);
-  if (!el) { if (!show) return; el = document.createElement('button'); el.id = 'shapeChip'; el.className = 'shapeChip'; el.addEventListener('click', e => { e.stopPropagation(); typeShape(); }); document.body.appendChild(el); }
+  if (!el) { if (!show) return; el = document.createElement('button'); el.id = 'shapeChip'; el.className = 'shapeChip'; el.addEventListener('click', e => { e.stopPropagation(); typeShape(e.target.dataset && e.target.dataset.k); }); document.body.appendChild(el); }
   if (!show) { el.style.display = 'none'; return; }
   const q = geoPoints(s.g), xs = q.map(p => p[0] * V.z + V.x), ys = q.map(p => p[1] * V.z + V.y);
-  el.textContent = shapeSize(s.g); el.style.display = 'block';
+  { const t = shapeSize(s.g).split(' × '); el.innerHTML = t.length === 2 ? `<span data-k="w">${t[0]}</span> × <span data-k="h">${t[1]}</span>` : t[0]; } el.style.display = 'block';
   el.style.left = clamp((Math.min(...xs) + Math.max(...xs)) / 2 - el.offsetWidth / 2, 80, innerWidth - el.offsetWidth - 80) + 'px';
   el.style.top = clamp(Math.max(...ys) + 12, 80, innerHeight - 120) + 'px';
 }
 // Typing a size: the shape keeps its first corner (a line its start and direction; a circle or polygon its centre).
-function typeShape() {
+function typeShape(k) {
   const sh = lastShape && P.sheets.find(x => x.id === lastShape.sheet), s = sh && sh.strokes.find(x => x.id === lastShape.id); if (!s || !s.g) return;
   const g = s.g, ask = (title, v, apply) => {
     let inp = $('#shIn'); if (!inp) { inp = document.createElement('input'); inp.type = 'number'; inp.id = 'shIn'; inp.className = 'xfIn'; document.body.appendChild(inp); }
@@ -5467,7 +5509,8 @@ function typeShape() {
   const edit = ng => { const before = sh.strokes.slice(); sh.strokes = sh.strokes.map(x => x.id === s.id ? atZ(preciseStroke(ng, s.id), zOf(s)) : x); record(sh, before); need(); placeShapeChip(); };
   if (g.type === 'line') { const [a, b] = g.pts, L = D(b[0] - a[0], b[1] - a[1]); ask('Length', L, v => edit({ type: 'line', pts: [a, [a[0] + (b[0] - a[0]) / L * v, a[1] + (b[1] - a[1]) / L * v]] })); }
   if (g.type === 'rect') { const [a, b] = g.pts, sx = Math.sign(b[0] - a[0]) || 1, sy = Math.sign(b[1] - a[1]) || 1;
-    ask('Width', Math.abs(b[0] - a[0]), v => { edit({ type: 'rect', pts: [a, [a[0] + sx * v, b[1]]] }); setTimeout(() => { const s2 = sh.strokes.find(x => x.id === s.id); ask('Height', Math.abs(s2.g.pts[1][1] - a[1]), h => edit({ type: 'rect', pts: [a, [s2.g.pts[1][0], a[1] + sy * h]] })); }, 60); }); }
+    const tall = () => { const s2 = sh.strokes.find(x => x.id === s.id), a2 = s2.g.pts[0]; ask('Height', Math.abs(s2.g.pts[1][1] - a2[1]), h => edit({ type: 'rect', pts: [a2, [s2.g.pts[1][0], a2[1] + sy * h]] })); };
+    if (k === 'h') tall(); else ask('Width', Math.abs(b[0] - a[0]), v => { edit({ type: 'rect', pts: [a, [a[0] + sx * v, b[1]]] }); setTimeout(tall, 60); }); }
   if (g.type === 'circle') ask('Radius', g.r, v => edit(Object.assign({}, g, { r: v })));
   if (g.type === 'polygon') ask('Radius', g.r, v => edit(Object.assign({}, g, { r: v })));
 }
