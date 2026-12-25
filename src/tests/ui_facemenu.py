@@ -40,7 +40,7 @@ async def main():
                                 ok = await pg.evaluate(f"__pick({json.dumps(pt)}, {json.dumps(nn)}, {str(whole).lower()})")
                                 if not ok: continue
                                 r = await pg.evaluate("__gz()"); n += 1
-                                if await pg.evaluate("!!document.querySelector('#hp .ftool')"): bad.append((vw, name, 'drawing tools still in the menu'))
+                                if not await pg.evaluate("!!document.querySelector('#hp .ftool')"): bad.append((vw, name, 'drawing tools missing from the menu'))
                                 g, m = r['g'], r['m']
                                 if not r['open'] or not g: bad.append((vw, name, th, ph, d, 'menu or arrow missing')); continue
                                 over = not (m['x1'] <= g['x0'] or m['x0'] >= g['x1'] or m['y1'] <= g['y0'] or m['y0'] >= g['y1'])

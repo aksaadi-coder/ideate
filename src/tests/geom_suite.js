@@ -436,6 +436,69 @@ window.__suite = async function (only, foot) {
         check('pulled and pushed, then ' + name, m1, { vol: m0.vol * kk, planes: m0.planes, fa: m0.fa.map(x => x * kk) });
       }
     },
+    // 0.9.36: drawing on faces. A window pushed in, a door cut right through, a bay pulled out; a round recess and a round shaft.
+    face_shapes(f) {
+      const A = f.w * f.dpt, V = A * 3 * FH, { u, v } = frame(f), roof = (a, b) => V3.add(V3.add(V3.mul(u, a), V3.mul(v, b)), [0, 0, 3 * FH]);
+      const draw = (tool, a, b) => { faceEd.tool = tool; faceDrawn({ a, b }); }, q = (a, z) => { const L = faceEd.loops.flat(); return [Math.min(...L.map(k => k[0])) + a, Math.min(...L.map(k => k[1])) + z]; };
+      const go = d => { faceEd.before = blocks().slice(); previewDepth(d); saveFaceStep(); commitFace(); };
+      for (const side of ['S', 'E']) {
+        const start = () => { makeBlock(f, 3); const w = wallPoint(f, side, 4, 2); tap(w.p, w.n, true); };
+        start(); draw('rect', q(2, 1), q(5, 3)); go(-0.5); check('window in the ' + side + ' wall, half a metre deep', measure(), { vol: V - 3, planes: 11 });
+        start(); draw('rect', q(2, 0), q(4, 2.5)); go(side === 'S' ? -f.dpt - 0.5 : -f.w - 0.5); check('door right through from ' + side, measure(), { vol: V - 5 * (side === 'S' ? f.dpt : f.w) });
+        start(); draw('rect', q(2, 4), q(5, 8)); go(1.5); check('bay on the ' + side + ' wall', measure(), { vol: V + 18, planes: 11 });
+      }
+      const ring = r => 32 * r * r * Math.sin(2 * Math.PI / 64), round = m => { m.bad = m.bad.filter(x => !/tilted|^128 stray/.test(x)); return m; };   // the sides of a circle face every way; its two rims are its only lines
+      makeBlock(f, 3); tap(roof(6, 4), [0, 0, 1], true); draw('circle', q(6, 4), q(8, 4)); if (faceEd.sel < 0 || !faceEd.regions[faceEd.sel].round) throw new Error('no circle'); go(-3); check('round recess in the roof', round(measure()), { vol: V - ring(2) * 3 });
+      makeBlock(f, 3); tap(roof(6, 4), [0, 0, 1], true); draw('circle', q(6, 4), q(8, 4)); go(-3 * FH - 0.5); check('round shaft right through', round(measure()), { vol: V - ring(2) * 3 * FH, fa: [A - ring(2), A - ring(2), A - ring(2)] });
+      { const w = wallPoint(f, 'S', 9, 2 * FH + 2); tap(w.p, w.n); go(2); check('and the top floor pulled out after it', round(measure()), { vol: V - ring(2) * 3 * FH + f.w * 2 * FH }); }
+    },
+    // Split in two by a line on the roof or a wall: nothing gained or lost, and each half behaves like any block.
+    split(f) {
+      const { u, v } = frame(f), roof = (a, b, h) => V3.add(V3.add(V3.mul(u, a), V3.mul(v, b)), [0, 0, h || 3 * FH]), vol = b => volumeOf(b), sum = () => blocks().reduce((t, b) => t + vol(b), 0);
+      const inFace = p => { const r = V3.sub(p, faceEd.plane.o); return [V3.dot(r, faceEd.plane.U), V3.dot(r, faceEd.plane.V)]; };
+      const cutAt = (a, b) => { faceEd.tool = 'line'; faceDrawn({ a: inFace(a), b: inFace(b) }); splitAtLine(); };
+      const each = (name, vols, fas) => { const all = blocks().slice(); if (all.length !== vols.length) { check(name, { bad: ['made ' + all.length + ' blocks, not ' + vols.length] }, {}); return; }
+        all.forEach((b, i) => { P.blocks = [b]; build3D(); check(name + ', part ' + (i + 1), measure(), Object.assign({ vol: vols[i] }, fas ? { fa: fas[i] } : {})); }); P.blocks = all; build3D(); };
+      makeBlock(f, 3); tap(roof(6, 4), [0, 0, 1], true); cutAt(roof(5, 0), roof(5, 8)); { const o = [40, 56].map(x => x * 3 * FH); if (Math.abs(vol(blocks()[0]) - o[1]) < 1) o.reverse(); each('split across the roof', o); }
+      // With edits: a floor pulled out, a recess, a roof cut; split upright through them, then level through them.
+      const made = () => { makeBlock(f, 3); let w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3); w = wallPoint(f, 'E', 4, 2); tap(w.p, w.n); push(-1.5); tap(roof(3, 4), [0, 0, 1], true); push(-1); };
+      made(); let V = vol(blk()); const b0 = blk();
+      tap(roof(6, 4, 3 * FH - 1), [0, 0, 1], true); cutAt(roof(5, 0, 3 * FH - 1), roof(5, 8, 3 * FH - 1)); if (blocks().length !== 2) check('edited block split upright', { bad: ['not split'] }, {}); else { check('edited block split upright: nothing lost', { bad: Math.abs(sum() - V) < 0.01 ? [] : ['volume ' + sum() + ' of ' + V] }, {}); each('edited block split upright', blocks().map(vol)); }
+      made(); V = vol(blk()); { const w = wallPoint(f, 'W', 4, 5), g = wallPoint(f, 'W', 1, FH), h = wallPoint(f, 'W', 7, FH); tap(w.p, w.n, true); cutAt(g.p, h.p); }
+      if (blocks().length !== 2) check('edited block split level', { bad: ['not split'] }, {}); else { check('edited block split level: nothing lost', { bad: Math.abs(sum() - V) < 0.01 && floorsOf(blocks()[0]) === 1 && floorsOf(blocks()[1]) === 2 ? [] : ['volume ' + sum() + ' of ' + V + ', floors ' + blocks().map(floorsOf)] }, {}); each('edited block split level', blocks().map(vol)); 
+        P.blocks = [withFloors(blocks()[1], 4)]; build3D(); check('two more floors on the upper part', measure(), {}); }
+      undo(); undo();
+      // Half a floor up: the floor is shared between the two.
+      makeBlock(f, 3); { const g = wallPoint(f, 'S', 1, 2), h = wallPoint(f, 'S', 11, 2), w = wallPoint(f, 'S', 6, 5); tap(w.p, w.n, true); cutAt(g.p, h.p); }
+      each('split two metres up', [96 * 2, 96 * (3 * FH - 2)], [[96], [96, 96, 96]]);
+      // A U split down the middle of its open side leaves three pieces from two cuts' worth: one bar and two arms.
+      makeBlock(f, 2, [[0, 0], [12, 0], [12, 8], [8, 8], [8, 3], [4, 3], [4, 8], [0, 8]]); tap(roof(6, 1, 2 * FH), [0, 0, 1], true); cutAt(roof(0, 3, 2 * FH), roof(12, 3, 2 * FH));
+      check('U split into its bar and two arms', { bad: blocks().length === 3 && Math.abs(sum() - 76 * 2 * FH) < 0.01 ? [] : [blocks().length + ' blocks, ' + sum()] }, {}); each('U split', blocks().map(vol));
+    },
+    // Two blocks joined, cut and overlapped.
+    combine(f) {
+      const { u, v } = frame(f), T2 = (b, dx, dy, dz) => atZ(Object.assign(mapBlock(b, { a: 1, b: 0, c: 0, d: 1, e: (u[0] * dx + v[0] * dy) * PX, f: (u[1] * dx + v[1] * dy) * PX }), { id: 'second', name: 'Second' }), dz || 0);
+      const two = (dx, dy, dz, n) => { makeBlock(f, 3); const a = blk(); P.blocks = [a, T2(withFloors(a, n || 3), dx, dy, dz)]; return P.blocks; };
+      const run = (name, how, set, want, k) => { const r = combined(set[0], set[1], how); if (typeof r === 'string') { check(name, { bad: [r] }, {}); return; } if (r.length !== (k || 1)) { check(name, { bad: [r.length + ' blocks'] }, {}); return; } P.blocks = [r[0]]; build3D(); check(name, measure(), want); };
+      const H3 = 3 * FH;
+      run('joined side by side, overlapping', 'join', two(6, 3), { vol: (96 * 2 - 30) * H3, fa: [162, 162, 162] });
+      run('joined where they only touch', 'join', two(12, 0), { vol: 192 * H3, planes: 6 });
+      run('low one joined to a tall one', 'join', two(6, 3, 0, 1), { vol: 96 * H3 + 66 * FH, fa: [162, 96, 96] });
+      run('one stood on the other', 'join', two(2, 0, H3, 1), { vol: 96 * H3 + 96 * FH, fa: [96, 96, 96, 96] });
+      run('cut out at a corner', 'cut', two(6, 3), { vol: 66 * H3, fa: [66, 66, 66] });
+      run('lower floor cut out at a corner', 'cut', two(6, 3, 0, 1), { vol: 96 * H3 - 30 * FH, fa: [66, 96, 96] });
+      run('overlap only', 'both', two(6, 3), { vol: 30 * H3, planes: 6, fa: [30, 30, 30] });
+      // The result is a block like any other: a wall pulled, floors added, moved and turned, saved and opened.
+      { const r = combined(...two(6, 3), 'join'); P.blocks = [r[0]]; build3D(); const w = wallPoint(f, 'W', 4, 2 * FH + 2); tap(w.p, w.n); push(2); check('joined, then its top floor pulled out', measure(), { vol: 162 * H3 + 16 * FH, fa: [162, 162, 178] });
+        const e = blk(); P.blocks = [withFloors(e, 5)]; build3D(); check('joined, pulled, then two more floors', measure(), { vol: (162 * 5 + 16 * 3) * FH });
+        P.blocks = [withFloors(e, 2)]; build3D(); check('joined, then a floor taken off', measure(), { vol: 162 * 2 * FH });
+        const c = Math.cos(0.5), sn = Math.sin(0.5), m = mapBlock(e, { a: c, b: sn, c: -sn, d: c, e: 300, f: -90 }); P.blocks = [JSON.parse(JSON.stringify(m))]; build3D(); const saved = FOOT[cur]; FOOT[cur] = Object.assign({}, saved, { rot: saved.rot + 0.5 }); const mm = measure(); FOOT[cur] = saved; check('joined, moved, turned and saved', mm, { vol: 162 * H3 + 16 * FH, fa: [162, 162, 178] }); }
+      // A bar cut across its middle by a narrower one leaves two equal pieces, each its own block.
+      makeBlock(f, 2); { const a = blk(), nar = [[5, -2], [7, -2], [7, 10], [5, 10]].map(q => { const p = V3.add(V3.mul(u, q[0]), V3.mul(v, q[1])); return [p[0] * PX, p[1] * PX]; }), b = Object.assign({}, a, { id: 'second', pts: nar }), r = combined(a, b, 'cut');
+        const ok = Array.isArray(r) && r.length === 2 && r.every(k => Math.abs(volumeOf(k) - 40 * 2 * FH) < 0.01); check('cut across the middle: two blocks', { bad: ok ? [] : [Array.isArray(r) ? r.map(volumeOf).join() : r] }, {}); if (ok) for (const k of r) { P.blocks = [k]; build3D(); check('cut across the middle, one half', measure(), { planes: 6 }); } }
+      // Kept apart, or only near: a reason, and nothing changed.
+      check('apart: not joined', { bad: typeof combined(...two(20, 0), 'join') === 'string' && typeof combined(...two(20, 0), 'cut') === 'string' ? [] : ['joined'] }, {});
+    },
     sketch_moves(f) {
       makeBlock(f, 3); const w = wallPoint(f, 'S', 6, 2 * FH + 2); tap(w.p, w.n); push(3);
       const before = JSON.stringify(blk().pts); blk().src = 'gone'; followSketch(); build3D();
