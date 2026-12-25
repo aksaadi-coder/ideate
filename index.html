@@ -1567,10 +1567,11 @@ function tapSelect(w, quiet) {
         sel = { sheet: sh.id, ids: new Set([best.id]), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre();
         if (T) build3D(); selToast(); renderSelbar(); renderRail(); renderPanel(); need(); return true; } }
     // The region under the tap (a ring between two circles is its own region); a second tap on it picks the whole shape.
-    let hit = shapeRegions(sh).filter(c => !c.wholeOnly && inPoly(w, c.pts) && !(c.holes || []).some(h => inPoly(w, h))).sort((a, b) => regionArea(a) - regionArea(b))[0];
+    let hit = tapRegions(sh).filter(c => !c.part && inPoly(w, c.pts) && !(c.holes || []).some(h => inPoly(w, h))).sort((a, b) => regionArea(a) - regionArea(b))[0];
     if (!hit) continue;
-    const now = performance.now(), again = hit.whole && lastSelTap && lastSelTap.src === hit.src && now - lastSelTap.t < 450; lastSelTap = { src: hit.src, t: now };
+    const now = performance.now(), twice = lastSelTap && lastSelTap.src === hit.src && now - lastSelTap.t < 450, again = twice && hit.whole; lastSelTap = { src: hit.src, t: now };
     if (again) hit = Object.assign({}, hit.whole, { holes: hit.holes });   // the whole: its outline and everything drawn inside it
+    else if (twice && hit.parts) hit = partAt(sh, hit.z, w) || hit;   // only the part under the tap
     const ids = outlineStrokes({ sheet: sh.id, z: hit.z, pts: hit.pts, holes: hit.holes }), bl = new Set(blocks().filter(b => b.sheet === sh.id && (b.src === hit.src || (again && blockArea(b) <= regionArea(hit) * 1.01 && inPoly(bboxMid(b.pts), hit.pts))) && !b.free).map(b => b.id));
     if (!ids.size && !bl.size) continue;
     if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
@@ -1790,11 +1791,13 @@ function selBox() {
 // The closed shape a block stands on: same height, same place and size within a few per cent.
 function shapeUnder(b, shapes) {
   const mid = q => q.reduce((t, p) => [t[0] + p[0] / q.length, t[1] + p[1] / q.length], [0, 0]), c = mid(b.pts), A = Math.abs(polyArea(b.pts));
-  return shapes.find(cs => { const cc = mid(cs.pts); return zOf(cs) === zOf(b) && Math.hypot(cc[0] - c[0], cc[1] - c[1]) < 0.12 * Math.sqrt(A) && Math.abs(Math.abs(polyArea(cs.pts)) - A) / A < 0.15; });
+  let best, bs = Infinity;
+  for (const cs of shapes) { const cc = mid(cs.pts), dC = Math.hypot(cc[0] - c[0], cc[1] - c[1]) / Math.sqrt(A), dA = Math.abs(Math.abs(polyArea(cs.pts)) - A) / A; if (zOf(cs) === zOf(b) && dC < 0.12 && dA < 0.15 && dC + dA < bs) { bs = dC + dA; best = cs; } }
+  return best;
 }
 // Blocks that moved with their lines, tied again to the closed shapes those lines now make; one that fits none is let go.
 function tieBlocks(sh, nbIds) {
-  const shapes = closedShapes(sh);
+  const shapes = standShapes(sh);
   P.blocks = P.blocks.map(b => { if (!nbIds.has(b.id)) return b; const hit = b.tilt ? null : shapeUnder(b, shapes);   // a tilted block has left its lines
     return hit ? Object.assign({}, b, { src: hit.src, free: undefined }) : Object.assign({}, b, { free: true }); });
 }
@@ -2409,7 +2412,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.40 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.41 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2618,7 +2621,7 @@ document.addEventListener('click', async e => {
       const fb = from.strokes.slice(), tb = to.strokes.slice(), bb = blocks().slice(), was = new Set(shapeRegions(from).map(c => c.src)), moving = from.strokes.filter(x => sel.ids.has(x.id));
       from.strokes = from.strokes.filter(x => !sel.ids.has(x.id)); to.strokes = to.strokes.concat(moving.map(x => toLayer(x, from, to)));
       // A block built on the moved strokes goes with them.
-      const here = new Set(shapeRegions(from).map(c => c.src)), there = closedShapes(to), go = new Set();
+      const here = new Set(shapeRegions(from).map(c => c.src)), there = standShapes(to), go = new Set();
       P.blocks = bb.map(k => { if (k.sheet !== from.id) return k; const n = Object.assign(toLayer(k, from, to), { sheet: to.id });
         if (!(sel.blocks && sel.blocks.has(k.id)) && (k.free || !was.has(k.src) || here.has(k.src) || !shapeUnder(n, there))) return k; go.add(k.id); return n; });
       const nb = go.size; tieBlocks(to, go);
@@ -2843,14 +2846,47 @@ function closedShapes(sh) {
   const lines = sh.strokes.filter(encloses), res = [];
   for (const z of zsOf(lines)) {
     let out = [];
-    try { out = findFaces(lines.filter(s => zOf(s) === z).map(s => rdp(s.p.map(q => [q[0], q[1]]), 1.2)), { tol: 5, minArea: (PXM * 0.6) ** 2 }); } catch (e) { out = []; }
+    try { out = findFaces(lines.filter(s => zOf(s) === z).map(s => rdp(s.p.map(q => [q[0], q[1]]), 1.2)), FACE_OPT); } catch (e) { out = []; }
     for (const pts of out) {
-      const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, cy = pts.reduce((a, q) => a + q[1], 0) / pts.length;
-      res.push(atZ({ src: 'f' + Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(polyArea(pts) / 10) + (z ? '@' + z : ''), pts }, z));
+      res.push(atZ({ src: srcOf(pts, z), pts }, z));
     }
   }
   faceCache.set(sh.strokes, { tag, res }); return res;
 }
+const srcOf = (pts, z) => { const n = pts.length, cx = pts.reduce((a, q) => a + q[0], 0) / n, cy = pts.reduce((a, q) => a + q[1], 0) / n; return 'f' + Math.round(cx) + ',' + Math.round(cy) + ',' + Math.round(polyArea(pts) / 10) + (z ? '@' + z : ''); };
+/* Shapes drawn over one another: the lines of each divide the other into parts, but a shape is still one shape. This gives
+   the whole of every shape that another, partly outside it, lies over. A line drawn across a shape is no such shape: it
+   divides it on purpose, and the parts stay as they are. */
+// Is one shape drawn inside another? Corners alone can't tell: a shape next door shares its corners with this one's edge.
+const nested = (g, f) => g !== f && zOf(g) === zOf(f) && polyArea(g.pts) < polyArea(f.pts) && g.pts.every(q => inPoly(q, f.pts)) && inPoly(deepIn(g.pts), f.pts);
+const wholeCache = new WeakMap(), loopCache = new WeakMap();
+const FACE_OPT = { tol: 5, minArea: (PXM * 0.6) ** 2 };
+function wholeShapes(sh) {
+  const faces = closedShapes(sh), hit = wholeCache.get(faces); if (hit) return hit;
+  const out = [], find = l => { try { return findFaces(l, FACE_OPT); } catch (e) { return []; } }, thin = s => rdp(s.p.map(q => [q[0], q[1]]), 1.2), all = sh.strokes.filter(encloses);
+  for (const z of zsOf(all)) {
+    const parts = faces.filter(f => zOf(f) === z), at = parts.map(f => deepIn(f.pts)); if (parts.length < 3) continue;   // two shapes over one another make three parts or more
+    const own = s => { let l = loopCache.get(s); if (!l) loopCache.set(s, l = find([thin(s)])); return l; };
+    const lines = all.filter(s => zOf(s) === z), closed = lines.filter(s => own(s).length), loose = lines.filter(s => !own(s).length).map(thin);
+    const shapes = closed.flatMap(s => own(s).map(pts => ({ pts }))).concat((loose.length > 1 ? find(loose) : []).map(pts => ({ pts, loose: true })));
+    shapes.forEach(c => { c.in = new Set(at.map((q, i) => inPoly(q, c.pts) ? i : -1).filter(i => i >= 0)); });
+    const beyond = (a, b) => [...a.in].some(i => !b.in.has(i)), draws = (l, c) => l.slice(1).some((q, i) => { const m = [(q[0] + l[i][0]) / 2, (q[1] + l[i][1]) / 2]; return c.pts.some((a, j) => segDist(m, a, c.pts[(j + 1) % c.pts.length]) < 2); });
+    for (const c of shapes) {
+      if (c.in.size < 2 || !shapes.some(o => o !== c && beyond(o, c) && beyond(c, o) && [...o.in].some(i => c.in.has(i)))) continue;
+      // Lines that only divide: not part of a shape that reaches outside this one.
+      const over = shapes.filter(o => o.loose && o !== c && beyond(o, c)), cut = loose.filter(l => !(c.loose && draws(l, c)) && !over.some(o => draws(l, o)));
+      const split = cut.length ? find([c.pts.concat([c.pts[0]])].concat(cut)).filter(f => inPoly(deepIn(f), c.pts)) : [];
+      // Divided on purpose: each side of the line is then a shape of its own, and whole.
+      for (const pts of split.length > 1 ? split : [c.pts]) {
+        const mine = [...c.in].filter(i => inPoly(at[i], pts)).map(i => parts[i]), top = mine.filter(f => !mine.some(o => nested(f, o))), src = srcOf(pts, z);
+        if (top.length > 1 && !out.some(o => o.src === src)) out.push(atZ({ src, pts, parts: top.map(f => f.src) }, z));
+      }
+    }
+  }
+  wholeCache.set(faces, out); return out;
+}
+// Every shape a block can stand on: the closed shapes, and the whole of those that others lie over.
+const standShapes = sh => closedShapes(sh).concat(wholeShapes(sh));
 /* Shapes inside shapes: a closed shape with others drawn inside it gives a region with holes (a ring between two circles,
    a courtyard), picked with one tap; a double tap picks the whole shape, holes and all. */
 const regionCache = new WeakMap();
@@ -2872,18 +2908,33 @@ function dropStrayHoles(b) {
 }
 function shapeRegions(sh) {
   const faces = closedShapes(sh), hit = regionCache.get(faces); if (hit) return hit;
-  const A = faces.map(f => polyArea(f.pts)), inside = (g, f) => g !== f && zOf(g) === zOf(f) && A[faces.indexOf(g)] < A[faces.indexOf(f)] && g.pts.every(q => inPoly(q, f.pts)) && inPoly(deepIn(g.pts), f.pts);   // corners alone can't tell: a shape next door shares its corners with this one's edge
   // A shape drawn in Precise is given back exactly (a circle with all its points), so areas and blocks are true.
-  const out = [], ex = p => exactFootprint(sh.id, p) || p;
+  const out = [], ex = p => exactFootprint(sh.id, p) || p, kidsOf = f0 => { const kids = faces.filter(g => nested(g, f0)); return kids.filter(g => !kids.some(k => nested(g, k))); };
+  // The whole of a shape others lie over, less any shape drawn inside one of its parts.
+  for (const w of wholeShapes(sh)) {
+    const kids = faces.filter(f => w.parts.includes(f.src) && zOf(f) === zOf(w)).flatMap(kidsOf), pts = ex(w.pts), push = o => out.push(atZ(o, zOf(w)));
+    if (!kids.length) { push({ src: w.src, pts, holes: [], parts: w.parts }); continue; }
+    push({ src: w.src + '|' + kids.map(g => g.src).sort().join('|'), pts, holes: kids.map(g => ex(g.pts)), whole: { src: w.src, pts, holes: [] }, parts: w.parts });
+    push({ src: w.src, pts, holes: [], wholeOnly: true });
+  }
   for (const f0 of faces) {
     const f = { src: f0.src, pts: ex(f0.pts) }, push = o => out.push(atZ(o, zOf(f0)));
-    const kids = faces.filter(g => inside(g, f0)), direct = kids.filter(g => !kids.some(k => k !== g && inside(g, k)));
+    const direct = kidsOf(f0);
     if (!direct.length) { push({ src: f.src, pts: f.pts, holes: [] }); continue; }
     push({ src: f.src + '|' + direct.map(g => g.src).sort().join('|'), pts: f.pts, holes: direct.map(g => ex(g.pts)), whole: { src: f.src, pts: f.pts, holes: [] } });
     push({ src: f.src, pts: f.pts, holes: [], wholeOnly: true });
   }
   regionCache.set(faces, out); return out;
 }
+/* What a tap can pick on a layer now. A shape others lie over is picked whole, and its parts wait for a second tap (part);
+   but where a block already stands on one of the parts, that shape goes by its parts. */
+const usedSrc = () => new Set(blocks().filter(b => !b.free).map(b => b.sheet + '|' + b.src));
+function tapRegions(sh) {
+  const used = usedSrc(), has = c => used.has(sh.id + '|' + c.src) || !!(c.whole && used.has(sh.id + '|' + c.whole.src)), all = shapeRegions(sh).filter(c => !c.wholeOnly), first = c => c.src.split('|')[0];
+  const wholes = all.filter(c => c.parts && (has(c) || !all.some(p => !p.parts && zOf(p) === zOf(c) && c.parts.includes(first(p)) && has(p))));
+  return all.filter(c => !c.parts || wholes.includes(c)).map(c => !c.parts && !has(c) && wholes.some(w => zOf(w) === zOf(c) && w.parts.includes(first(c))) ? Object.assign({}, c, { part: true }) : c);
+}
+const partAt = (sh, z, w) => tapRegions(sh).filter(c => c.part && zOf(c) === (z || 0) && inPoly(w, c.pts) && !c.holes.some(h => inPoly(w, h))).sort((a, b) => regionArea(a) - regionArea(b))[0];
 const bboxMid = pts => { const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
 const regionArea = r => (Math.abs(polyArea(r.pts)) - (r.holes || []).reduce((t, h) => t + Math.abs(polyArea(h)), 0)) / (PXM * PXM);
 function init3D() {
@@ -2997,19 +3048,20 @@ function build3D() {
   { const n = gBlocks.children.length; drawFaceOverlay(THREE, gBlocks, dark); const fb = faceBlock(); if (fb && fb.tilt) for (const o of gBlocks.children.slice(n)) seatBlock(o, fb); } buildGizmo(THREE);
   // Lines lie at their own height; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
-  const used = new Set(blocks().filter(b => !b.free).map(b => useKey(b.sheet, b.src)));
+  const used = usedSrc();
   for (const sh of P.sheets) {
     if (!sh.visible) continue;
     const act = sh.id === P.active;
-    for (const cs of shapeRegions(sh)) {
-      if (cs.wholeOnly || used.has(useKey(sh.id, cs.src)) || (cs.whole && used.has(useKey(sh.id, cs.whole.src)))) continue;
+    for (const cs of tapRegions(sh)) {
+      if (used.has(useKey(sh.id, cs.src)) || (cs.whole && used.has(useKey(sh.id, cs.whole.src)))) continue;
+      if (cs.part && !(faceSel && faceSel.sheet === sh.id && faceSel.src === cs.src)) continue;
       const y = sh.height + zOf(cs);
       const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts, cs.holes)); g.rotateX(-Math.PI / 2);
       const on = faceSel && faceSel.sheet === sh.id && (faceSel.src === cs.src || (cs.whole && faceSel.src === cs.whole.src));
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: on ? SEL_TINT : pc.cand, transparent: true, opacity: on ? 0.5 : (act ? 0.09 : 0.04) * opOf(sh), depthWrite: false, side: THREE.DoubleSide }));
       if (on) [cs.pts].concat(faceSel.src === cs.src ? cs.holes : []).forEach(l => gCand.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(l.map(q => toV(THREE, q[0], q[1], y + 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }))));
       if (on && faceSel.src !== cs.src) { const g2 = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts)); g2.rotateX(-Math.PI / 2); m.geometry.dispose(); m.geometry = g2; }   // the whole shape picked: shown filled
-      m.position.y = y + 0.01; m.userData = { kind: 'cand', sheet: sh.id, z: zOf(cs), src: cs.src, pts: cs.pts, holes: cs.holes, whole: cs.whole };
+      m.position.y = y + 0.01; m.userData = { kind: 'cand', sheet: sh.id, z: zOf(cs), src: cs.src, pts: cs.pts, holes: cs.holes, whole: cs.whole, parts: cs.parts, part: cs.part };
       gCand.add(m);
     }
   }
@@ -3108,7 +3160,9 @@ function pick(x, y) {
   raycaster.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
   const hits = raycaster.intersectObjects([...T.gBlocks.children.filter(o => o.userData.kind === 'block'), ...T.gCand.children], false);
   // Outlines drawn round a picked shape carry no meaning of their own: take the first thing that does.
-  const h = hits.find(k => k.object.userData.kind);
+  let h = hits.find(k => k.object.userData.kind);
+  // Shapes that lie over one another share a height: the smallest under the tap wins, as in plan.
+  if (h && h.object.userData.kind === 'cand') h = hits.filter(k => k.object.userData.kind === 'cand' && !k.object.userData.part && Math.abs(k.distance - h.distance) < 1e-3 * h.distance).sort((a, b) => regionArea(a.object.userData) - regionArea(b.object.userData))[0] || h;
   return h ? Object.assign({ point: h.point, raw: h }, h.object.userData) : null;
 }
 
@@ -3195,10 +3249,10 @@ function tap3(x, y) {
   }
   if (hit && hit.kind === 'cand') {
     // A second tap on the same region within a moment picks the whole shape, holes and all.
-    const now = performance.now(), again = lastCandTap && lastCandTap.src === hit.src && now - lastCandTap.t < 450 && hit.whole;
+    const now = performance.now(), twice = lastCandTap && lastCandTap.src === hit.src && now - lastCandTap.t < 450, again = twice && hit.whole, w = toPlan(hit.point), part = twice && !again && hit.parts && partAt(P.sheets.find(x => x.id === hit.sheet), hit.z, [w[0] * PXM, w[1] * PXM]);
     lastCandTap = { src: hit.src, t: now }; blkSel = null;
-    faceSel = again ? { sheet: hit.sheet, z: hit.z, src: hit.whole.src, pts: hit.whole.pts, holes: [] } : { sheet: hit.sheet, z: hit.z, src: hit.src, pts: hit.pts, holes: hit.holes || [] };
-    build3D(); renderAreas(); toast(again ? 'The whole shape' : hit.whole ? 'Double-tap for the whole shape' : 'Drag the arrows up to pull it up'); return; }
+    faceSel = part ? { sheet: hit.sheet, z: hit.z, src: part.src, pts: part.pts, holes: part.holes } : again ? { sheet: hit.sheet, z: hit.z, src: hit.whole.src, pts: hit.whole.pts, holes: [] } : { sheet: hit.sheet, z: hit.z, src: hit.src, pts: hit.pts, holes: hit.holes || [] };
+    build3D(); renderAreas(); toast(part ? 'Only this part' : again ? 'The whole shape' : hit.whole ? 'Double-tap for the whole shape' : hit.parts ? 'The whole shape. Double-tap for this part alone' : 'Drag the arrows up to pull it up'); return; }
   if (floorSel) { floorSel = null; refreshPill(); build3D(); return; }
   if (blkSel || faceSel) { blkSel = null; faceSel = null; stkOpen = false; renderStack(); build3D(); renderAreas(); return; }
   setChrome(!chrome);
@@ -3217,6 +3271,7 @@ function exactFootprint(sheetId, pts) {
     const g = st.g; if (!g || !(g.type === 'circle' || g.type === 'rect' || g.type === 'polygon' || ((g.type === 'poly' || g.type === 'path') && g.closed))) continue;
     const q = geoPoints(g).slice(0, -1), b1 = bb(q); if (b1.some((v, i) => Math.abs(v - b0[i]) > tol)) continue;
     if (Math.abs(polyArea(q) - a0) > 0.15 * a0) continue;   // the outline found in the drawing is simplified, so it is a little smaller
+    if (pts.some(p => q.every((a, i) => segDist(p, a, q[(i + 1) % q.length]) > 6))) continue;   // a corner of it is taken by another shape: this is only a part
     return q.map(p => [p[0], p[1]]);
   }
   return null;
