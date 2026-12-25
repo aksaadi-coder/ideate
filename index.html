@@ -210,6 +210,9 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #selPop .tcell{color:var(--ink)}
 #holdTip{position:fixed;z-index:40;padding:7px 11px;border-radius:10px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
 #holdTip.show{opacity:1}
+/* Two blocks picked: join, cut and overlap make the bar longer, so on an iPad it moves clear of the boxes either side. */
+@media (max-width:1300px){#selbar.pair{left:calc((100vw - 188px)/2);width:max-content;max-width:calc(100vw - 200px);gap:5px}#selbar.pair .shArea{display:none}body.selon:has(#selbar.pair) #areas{bottom:calc(84px + env(safe-area-inset-bottom))}}
+@media (max-width:900px){#selbar.pair{gap:3px}#selbar.pair .sdiv{display:none}}
 #selbar .selArea{font-weight:600;font-variant-numeric:tabular-nums;padding:0 8px;white-space:nowrap}
 #selbar .sdiv{width:1px;height:28px;background:var(--hair);margin:0 2px}
 @media (max-width:800px){#selbar .sdiv{display:none}#selbar .selArea{padding:0 3px}}
@@ -1535,8 +1538,8 @@ function finishCut(pts) {
   const flat = flatLoop(pts, V.z), open = D(f[0] - l[0], f[1] - l[1]) >= Math.max(40 / V.z, len * 0.22);
   // The sheet the loop catches most of (lines and blocks), the active one when it is a tie; it becomes the active sheet.
   const catchAll = mode => {
-    let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts);
-    for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode), gb = blocksInLoop(o.id, pts); if (got.size + gb.size > ids.size + bl.size) { ids = got; bl = gb; from = o; } }
+    let from = sh, ids = pickInLoop(sh, pts, mode), bl = blocksInLoop(sh.id, pts, mode, ids);
+    for (const o of P.sheets) { if (o.id === sh.id || !o.visible) continue; const got = pickInLoop(o, pts, mode), gb = blocksInLoop(o.id, pts, mode, got); if (got.size + gb.size > ids.size + bl.size) { ids = got; bl = gb; from = o; } }
     return { from, ids, bl, mode };
   };
   let got = catchAll(flat ? 'touch' : loopMode(pts));
@@ -1615,7 +1618,7 @@ function selToast() { const n = selCount(), nb = sel.blocks ? sel.blocks.size : 
 function reselect() {
   if (!sel || !sel.loop) return;
   if (sel.dx || sel.dy) commitMove();
-  const sh = P.sheets.find(s => s.id === sel.sheet); sel.ids = pickInLoop(sh, sel.loop, sel.mode); sel.blocks = blocksInLoop(sh.id, sel.loop); sel.pv = selCentre(); selToast(); renderSelbar(); renderRail(); renderPanel(); need();
+  const sh = P.sheets.find(s => s.id === sel.sheet); sel.ids = pickInLoop(sh, sel.loop, sel.mode); sel.blocks = blocksInLoop(sh.id, sel.loop, sel.mode, sel.ids); sel.pv = selCentre(); selToast(); renderSelbar(); renderRail(); renderPanel(); need();
 }
 const KIND_IC = {
   all: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
@@ -1694,12 +1697,13 @@ function renderSelbar() {
   const label = (all ? 'All' : one ? KINDS.find(k => k[0] === one)[1] : cutKinds.length + ' kinds') + ' · ' + n + (nb ? ' · ' + bl : '');
   const fromBlock = !sel.loop;
   const words = !nb && n === 1 && seenStrokes()[0].t === 'text';
+  $('#selbar').classList.toggle('pair', nb === 2);
   $('#selbar').innerHTML = `${fromBlock ? `<span class="selArea">${[n ? n + (n === 1 ? ' line' : ' lines') : '', bl].filter(Boolean).join(' · ')}</span>` : `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>`}
   <span class="sdiv"></span>
   ${toolBtn(LINE.copy, 'Copy: moves leave the original', 'data-act="selCopy"', !!sel.copy)}
   ${fromBlock && nb === 1 ? toolBtn(TOOL_IC.lines, 'With its lines', 'data-act="selLines"', !!sel.lines) : ''}${words ? toolBtn(LINE.pencil, 'Change the text', 'data-act="selText"') : ''}
   <span class="sdiv"></span>
-  ${(() => { const sa = selShapesArea(); return sa.n ? `<span class="selArea" aria-label="Area of the closed shape${sa.n > 1 ? 's' : ''}: ${fmtArea(sa.a)}">${sa.n > 1 ? sa.n + ' shapes · ' : ''}${fmtArea(sa.a)}</span><span class="sdiv"></span>` : ''; })()}
+  ${(() => { const sa = selShapesArea(); return sa.n ? `<span class="selArea shArea" aria-label="Area of the closed shape${sa.n > 1 ? 's' : ''}: ${fmtArea(sa.a)}">${sa.n > 1 ? sa.n + ' shapes · ' : ''}${fmtArea(sa.a)}</span><span class="sdiv shArea"></span>` : ''; })()}
   ${(() => { const sh = P.sheets.find(x => x.id === sel.sheet), pr = sh ? [...sel.ids].map(id => sh.strokes.find(x => x.id === id)).filter(s => s && s.g) : []; const ln = sh ? [...sel.ids].map(id => sh.strokes.find(x => x.id === id)).filter(Boolean).map(chainOf).filter(Boolean) : [], far = joinReach(ln), pairs = ln.some((a, i) => ln.some((b, j) => j > i && pairCorners(a, b, far).length));
     const fil = pr.some(s => cornersOf(s.g).length) || pairs;
     return pr.length || fil ? `${pr.length ? toolBtn(TOOL_IC.offset, 'Offset', 'data-act="selOffset"') : ''}${fil ? toolBtn(TOOL_IC.fillet, 'Fillet', 'data-act="selFillet"') : ''}<span class="sdiv"></span>` : ''; })()}
@@ -1737,7 +1741,8 @@ function renderSelPop(kind) {
     const st = selStrokes(), nb = selBlocks().length, cell = (act, ic, t, ok) => `<button class="tcell${ok ? '' : ' na'}" data-act="${act}"${ok ? '' : ' disabled'}>${ic}<b>${t}</b></button>`;
     pop.innerHTML = `<div class="mgrid">${cell('selScale', TOOL_IC.scale, 'Scale', true)}${cell('selRepeat', TOOL_IC.repeat, 'Repeat', true)}${cell('selDup', TOOL_IC.dup, 'Duplicate', true)}
       ${cell('selFlip" data-v="h', SEL_IC.flip, 'Flip across', true)}${cell('selFlip" data-v="v', TOOL_IC.flipV, 'Flip down', true)}${cell('selPopSheet', SEL_IC.sheet, 'To layer', st.length || nb)}
-      ${cell('selClean', TOOL_IC.clean, 'Clean up', st.some(canClean))}${cell('selSmooth', SEL_IC.smooth, 'Smooth', st.some(canSmooth))}${cell('selTrim', TOOL_IC.trim, 'Trim, extend', st.some(s => !isNote(s)))}</div>`;
+      ${cell('selClean', TOOL_IC.clean, 'Clean up', st.some(canClean))}${cell('selSmooth', SEL_IC.smooth, 'Smooth', st.some(canSmooth))}${cell('selTrim', TOOL_IC.trim, 'Trim, extend', st.some(s => !isNote(s)))}
+      ${[['join', 'Join'], ['cut', 'Cut out'], ['both', 'Overlap']].map(([k, t]) => `<button class="tcell${nb === 2 ? '' : ' na'}" data-act="selJoin" data-v="${k}" aria-disabled="${nb !== 2}">${TOOL_IC[k]}<b>${t}</b></button>`).join('')}</div>`;
   } else if (kind === 'smooth') {
     const sh = P.sheets.find(x => x.id === sel.sheet), list = sh.strokes.filter(x => sel.ids.has(x.id) && canSmooth(x));
     if (!smoothSess || smoothSess.sel !== sel || smoothSess.sheet !== sh.id) smoothSess = { sel, sheet: sh.id, before: sh.strokes.slice(), orig: new Map(list.map(x => [x.id, x.p])), level: 0, entry: null };
@@ -1755,7 +1760,8 @@ function renderSelPop(kind) {
   pop.classList.add('open');
   const btn = document.querySelector(kind === 'filter' ? '#selFilter' : '#selbar [data-act=selMore]'), r = btn.getBoundingClientRect(), pw = kind === 'smooth' ? 280 : kind === 'more' ? 300 : 230;
   pop.style.width = pw + 'px';
-  pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 12, W - pw - 12) + 'px';
+  // Clear of the compass and camera box on the right, where there is room.
+  pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 12, W - pw - (W - pw > 300 ? 200 : 12)) + 'px';
   pop.style.bottom = (Hh - $('#selbar').getBoundingClientRect().top + 8) + 'px';
 }
 // One tap of Smooth: resample evenly, then relax each point towards its neighbours. Ends stay put.
@@ -2402,7 +2408,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.37 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.38 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2513,7 +2519,7 @@ document.addEventListener('click', async e => {
     case 'chrome': setChrome(true); break;
     case 'top': topAction(b.dataset.k); break;
     case 'panel': { const n = panel === v ? null : v; closePops('panel'); panel = n; renderRail(); renderPanel(); break; }
-    case 'selMore': { const pop = $('#selPop'); if (pop.classList.contains('open')) pop.classList.remove('open'); else renderSelPop('more'); break; }
+    case 'selMore': { const pop = $('#selPop'); if (pop.classList.contains('open')) pop.classList.remove('open'); else { closePops('panel'); renderSelPop('more'); } break; }
     case 'selScale': startTf('scale'); break;
     case 'selRepeat': startTf('repeat'); break;
     case 'selTrim': startTf('trim'); break;
@@ -4340,7 +4346,7 @@ function combined(A, B, how) {
   return out.map(o => o.nb);
 }
 function combineBlocks(how) {
-  const two = selBlocks(); if (two.length !== 2) return;
+  if (selBlocks().length !== 2) { toast('Draw a loop round two blocks first'); return; }
   if (!MF) { toast('Loading the modelling tools…'); ensureManifold().then(() => combineBlocks(how)).catch(() => {}); return; }
   commitMove(); const [A, B] = selBlocks(), res = combined(A, B, how); if (typeof res === 'string') { toast(res); return; }
   const before = blocks().slice(), sh = sheetOf(A), named = []; res.forEach(k => named.push(k.name ? k : Object.assign({}, k, { name: nextName(named) })));
@@ -4824,9 +4830,17 @@ function selMat() {
 }
 const mapPt = (m, q) => [m.a * q[0] + m.c * q[1] + m.e, m.b * q[0] + m.d * q[1] + m.f];
 function unmapPt(m, q) { const x = q[0] - m.e, y = q[1] - m.f, det = m.a * m.d - m.b * m.c; return [(m.d * x - m.c * y) / det, (-m.b * x + m.a * y) / det]; }
-// Blocks standing inside a loop (every corner inside).
 function inPoly(q, poly) { let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
-function blocksInLoop(sheetId, loop) { return new Set(blocks().filter(b => b.sheet === sheetId && planRing(b).every(q => inPoly(q, loop))).map(b => b.id)); }
+/* The blocks a loop picks: those standing wholly inside it, and those whose whole outline it picked (ids), so a block always
+   comes with its lines. One with no lines of its own is also picked by a loop that takes what it touches. */
+function blocksInLoop(sheetId, loop, mode, ids) {
+  return new Set(blocks().filter(b => {
+    if (b.sheet !== sheetId) return false;
+    const ring = planRing(b); if (ring.every(q => inPoly(q, loop))) return true;
+    const own = b.free ? [] : [...outlineStrokes(b)]; if (own.length) return own.every(i => ids.has(i));
+    return mode === 'touch' && (ring.some(q => inPoly(q, loop)) || touchesLoop({ p: ring.concat([ring[0]]), w: 0 }, loop));
+  }).map(b => b.id));
+}
 // The lines that draw a block's outline: most of their length lies along it.
 function outlineStrokes(b) {
   if (b.tilt) return new Set();
