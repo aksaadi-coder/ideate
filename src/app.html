@@ -1733,11 +1733,12 @@ function renderSelPop(kind) {
       return `<button class="it${on ? ' on' : ''}" data-act="${k === 'all' ? 'kindAll' : 'kind'}" data-v="${k}" aria-pressed="${on}"><span class="gi">${k === 'all' ? KIND_IC.all : k === 'shapes' ? KIND_IC.shapes : glyph(GLYPH_OF[k], 40, 20)}</span><b>${t}</b>${on ? LINE.check : ''}</button>`;
     }).join('');
   } else if (kind === 'more') {
+    // With two blocks picked, join, cut and overlap are in the bar; until then they wait here, faint, and a tap says what to pick.
     const st = selStrokes(), nb = selBlocks().length, cell = (act, ic, t, ok) => `<button class="tcell${ok ? '' : ' na'}" data-act="${act}"${ok ? '' : ' disabled'}>${ic}<b>${t}</b></button>`;
     pop.innerHTML = `<div class="mgrid">${cell('selScale', TOOL_IC.scale, 'Scale', true)}${cell('selRepeat', TOOL_IC.repeat, 'Repeat', true)}${cell('selDup', TOOL_IC.dup, 'Duplicate', true)}
       ${cell('selFlip" data-v="h', SEL_IC.flip, 'Flip across', true)}${cell('selFlip" data-v="v', TOOL_IC.flipV, 'Flip down', true)}${cell('selPopSheet', SEL_IC.sheet, 'To layer', st.length || nb)}
       ${cell('selClean', TOOL_IC.clean, 'Clean up', st.some(canClean))}${cell('selSmooth', SEL_IC.smooth, 'Smooth', st.some(canSmooth))}${cell('selTrim', TOOL_IC.trim, 'Trim, extend', st.some(s => !isNote(s)))}
-      ${[['join', 'Join'], ['cut', 'Cut out'], ['both', 'Overlap']].map(([k, t]) => `<button class="tcell${nb === 2 ? '' : ' na'}" data-act="selJoin" data-v="${k}" aria-disabled="${nb !== 2}">${TOOL_IC[k]}<b>${t}</b></button>`).join('')}</div>`;
+      ${nb !== 2 && blocks().length > 1 ? [['join', 'Join'], ['cut', 'Cut out'], ['both', 'Overlap']].map(([k, t]) => `<button class="tcell na" data-act="selJoin" data-v="${k}" aria-disabled="true">${TOOL_IC[k]}<b>${t}</b></button>`).join('') : ''}</div>`;
   } else if (kind === 'smooth') {
     const sh = P.sheets.find(x => x.id === sel.sheet), list = sh.strokes.filter(x => sel.ids.has(x.id) && canSmooth(x));
     if (!smoothSess || smoothSess.sel !== sel || smoothSess.sheet !== sh.id) smoothSess = { sel, sheet: sh.id, before: sh.strokes.slice(), orig: new Map(list.map(x => [x.id, x.p])), level: 0, entry: null };
@@ -2403,7 +2404,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.38 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.39 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });

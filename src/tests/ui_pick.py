@@ -1,5 +1,5 @@
 """Interface check for picking two blocks to join, cut or overlap (0.9.38): the lasso takes blocks with their outlines,
-and the tools are offered in the bar and in the menu. Pictures: $OUT."""
+and the tools are offered once: in the bar with two blocks picked, faint in the menu until then. Pictures: $OUT."""
 import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.environ.get('SITE') or os.path.join(HERE, '..', 'dist', 'site'); PORT = int(os.environ.get('PORT') or 8856); OUT = os.environ.get('OUT') or '/tmp/cv'
@@ -44,7 +44,7 @@ async def main():
             for name, q in loops.items():
                 await ev(LAY); await settle(500); await ev("finishCut(" + str([list(a) for a in q]) + ".map(a => [a[0] * PXM, a[1] * PXM])); need()"); await settle(600)
                 r = await ev("[sel ? sel.ids.size : 0, sel && sel.blocks ? sel.blocks.size : 0, document.querySelectorAll('#selbar [data-act=selJoin]').length]"); check('lasso ' + name + ': two outlines, two blocks, join offered', r == [2, 2, 3], r)
-            await pg.click('#selbar [data-act=selMore]'); await settle(300); check('join, cut and overlap are in the menu too', await pg.locator('#selPop [data-act=selJoin]:not(.na)').count() == 3); await shot('12-menu')
+            await pg.click('#selbar [data-act=selMore]'); await settle(300); check('with them in the bar, the menu does not repeat them', await pg.locator('#selPop [data-act=selJoin]').count() == 0 and await pg.locator('#selbar [data-act=selJoin]').count() == 3); await shot('12-menu')
             sz = pg.viewport_size
             HID = "(() => [...document.querySelectorAll('#selbar button, #selPop button, #areas')].filter(e => { const r = e.getBoundingClientRect(); if (!r.width) return false; return [[0.1, 0.5], [0.5, 0.15], [0.5, 0.5], [0.5, 0.85], [0.9, 0.5]].some(([x, y]) => { const h = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); return !h || !(e.contains(h)); }); }).map(e => e.getAttribute('aria-label') || e.textContent.trim() || e.id))()"
             for w, h in [(1010, 846), (1180, 820), (834, 1194), (1366, 1024)]:
@@ -54,10 +54,9 @@ async def main():
                 check(f'{w} x {h}: nothing in the bar is covered', hid == [], hid)
                 await pg.click('#selbar [data-act=selMore]'); await settle(200); hid = await ev(HID); check(f'{w} x {h}: nor in the menu', hid == [], hid); await shot(f'13-{w}')
             await pg.set_viewport_size(sz); await settle(500)
-            if not await ev("$('#selPop').classList.contains('open')"): await pg.click('#selbar [data-act=selMore]'); await settle(200)
-            await pg.click('#selPop [data-act=selJoin][data-v=join]'); await settle(900); check('join from the menu, in plan', await ev('blocks().length') == 1 and near(await vol(), [(60 + 90 - 10) * 9], 0.5), await vol()); await shot('14-joined'); await ev('undo()'); await settle()
+            await pg.click('#selbar [data-act=selJoin][data-v=join]'); await settle(900); check('join from the bar, in plan', await ev('blocks().length') == 1 and near(await vol(), [(60 + 90 - 10) * 9], 0.5), await vol()); await shot('14-joined'); await ev('undo()'); await settle()
             await ev(LAY); await settle(400); await ev("finishCut([[-1, 5], [13, 5], [13, 12], [-1, 12], [-1, 5.2]].map(a => [a[0] * PXM, a[1] * PXM])); need()"); await settle(500); check('a loop round one block picks that one alone', await ev("[...sel.blocks].join()") == '1', await ev("[...sel.blocks].join()"))
-            await pg.click('#selbar [data-act=selMore]'); await settle(300); await pg.click('#selPop [data-act=selJoin][data-v=join]', force=True); await settle(200); check('with one block, the menu says what to do', 'two blocks' in await ev("document.querySelector('#toast').textContent") and await ev('blocks().length') == 2)
+            await pg.click('#selbar [data-act=selMore]'); await settle(300); check('with one block they wait in the menu alone', await pg.locator('#selPop [data-act=selJoin].na').count() == 3 and await pg.locator('#selbar [data-act=selJoin]').count() == 0); await shot('15-one'); await pg.click('#selPop [data-act=selJoin][data-v=join]', force=True); await settle(200); check('with one block, the menu says what to do', 'two blocks' in await ev("document.querySelector('#toast').textContent") and await ev('blocks().length') == 2)
             await ev("(() => { clearSel(); undo(); })()"); await settle(300)
             check('no page errors', not errs, errs); await b.close()
     finally: srv.terminate()
