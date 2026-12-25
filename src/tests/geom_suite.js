@@ -452,6 +452,29 @@ window.__suite = async function (only, foot) {
       makeBlock(f, 3); tap(roof(6, 4), [0, 0, 1], true); draw('circle', q(6, 4), q(8, 4)); go(-3 * FH - 0.5); check('round shaft right through', round(measure()), { vol: V - ring(2) * 3 * FH, fa: [A - ring(2), A - ring(2), A - ring(2)] });
       { const w = wallPoint(f, 'S', 9, 2 * FH + 2); tap(w.p, w.n); go(2); check('and the top floor pulled out after it', round(measure()), { vol: V - ring(2) * 3 * FH + f.w * 2 * FH }); }
     },
+    // One opening repeated over a wall, and columns around a roof: one edit, exact, and still editable afterwards.
+    face_repeat(f) {
+      const A = f.w * f.dpt, V = A * 3 * FH, { u, v } = frame(f), q = (a, z) => { const L = faceEd.loops.flat(); return [Math.min(...L.map(k => k[0])) + a, Math.min(...L.map(k => k[1])) + z]; };
+      const set = (tool, a, b, how) => { faceEd.tool = tool; faceDrawn({ a, b }); startFaceRepeat(); Object.assign(tf, how(tf)); liveFaceRepeat(); endTf(true); return faceEd.regions[faceEd.sel]; }, go = d => { faceEd.before = blocks().slice(); previewDepth(d); saveFaceStep(); };
+      const wall = side => { makeBlock(f, 3); const w = wallPoint(f, side, 4, 2); tap(w.p, w.n, true); }, grid = (n, m, x, y) => () => ({ mode: 'grid', n, m, v: [x * PXM, 0], w: [0, y * PXM] }), copies = (r, n, name) => check(name, { bad: r.length === n ? [] : ['made ' + r.length + ', not ' + n] }, {});
+      for (const side of ['S', 'E']) {
+        wall(side); let r = set('rect', q(0.5, 1), q(1.5, 3), grid(3, 3, 2, FH)); copies(r, 9, 'nine windows on ' + side); go(-0.5); check('nine windows pushed in, ' + side, measure(), { vol: V - 9 });
+        commitFace(); P.blocks = blocks().map(b => withFloors(b, 4)); build3D(); check('and a floor added above, ' + side, measure(), { vol: V + A * FH - 9 }); P.blocks = blocks().map(b => withFloors(b, 2)); build3D(); check('and two floors taken off, ' + side, measure(), { vol: A * 2 * FH - 6 });
+        wall(side); r = set('rect', q(0, 0), q(2, FH), grid(4, 1, 3, FH)); copies(r, side === 'S' ? 4 : 3, 'bays from the edge and the ground on ' + side); go(1); check('bays pulled out, ' + side, measure(), { vol: V + r.length * 2 * FH });
+        wall(side); r = set('rect', q(0.5, 1), q(2.5, 3), grid(3, 1, 1.5, FH)); go(-1); check('copies that overlap make one long opening, ' + side, measure(), { vol: V - 10, planes: 11 });
+        // Picked again later: the same place, size and depth, whatever the outline.
+        wall(side); set('rect', q(0.5, 1), q(1.5, 3), grid(3, 2, 2, FH)); go(-0.5); commitFace(); { const w = wallPoint(f, side, 0.2, 0.3); tap(w.p, w.n, true); }
+        const i = faceEd.regions.findIndex(k => k.op); if (i < 0) { check('openings picked again, ' + side, { bad: ['not found'] }, {}); continue; }
+        pickShape(i); sizeFaceShape('w', 1.2); check('picked again and widened, ' + side, measure(), { vol: V - 6 * 1.2 }); copies(faceEd.regions[faceEd.sel], 6, 'still six, ' + side); commitFace();
+        const b = blk(), vol = k => { P.blocks = [k]; build3D(); return measure(); }; check('mirrored with its block, ' + side, vol(mapBlock(b, { a: -1, b: 0, c: 0, d: 1, e: 0, f: 0 })), { vol: V - 7.2 }); check('scaled by half in plan, ' + side, vol(mapBlock(b, { a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0 })), { vol: (V - 7.2) / 4 });
+        for (const [name, m] of [['mirrored', { a: -1, b: 0, c: 0, d: 1, e: 0, f: 0 }], ['turned', { a: 0.6, b: 0.8, c: -0.8, d: 0.6, e: 9, f: 4 }], ['halved', { a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0 }]]) {
+          const o = mapBlock(b, m).ops[0], box = l => [0, 1].flatMap(i => [Math.min(...l.map(k => k[i])), Math.max(...l.map(k => k[i]))]), want = o.shape && tfMats(o.rep).map(k => box([o.shape.a, o.shape.b].map(p => mapPt(k, p)))).concat([box([o.shape.a, o.shape.b])]);
+          check(name + ': sizes and spacing go with the block, ' + side, { bad: want && want.length === 6 && want.every(w => o.poly.some(l => box(l).every((x, k) => Math.abs(x - w[k]) < 0.01))) ? [] : ['shape and outline differ'] }, {});
+        }
+      }
+      const ring = r => 32 * r * r * Math.sin(2 * Math.PI / 64), round = m => { m.bad = m.bad.filter(x => !/tilted|stray/.test(x)); return m; }, mid = V3.add(V3.add(V3.mul(u, 6), V3.mul(v, 4)), [0, 0, 3 * FH]), at = (dx, dy) => { const r = V3.sub(mid, faceEd.plane.o); return [V3.dot(r, faceEd.plane.U) + dx, V3.dot(r, faceEd.plane.V) + dy]; };
+      makeBlock(f, 3); tap(mid, [0, 0, 1], true); const c = set('circle', at(0, 3), at(0.4, 3), () => ({ mode: 'ring', ring: 6, c: at(0, 0).map(k => k * PXM) })); copies(c, 6, 'six columns in a ring'); go(3); check('six columns on the roof', round(measure()), { vol: V + 6 * ring(0.4) * 3 });
+    },
     // Split in two by a line on the roof or a wall: nothing gained or lost, and each half behaves like any block.
     split(f) {
       const { u, v } = frame(f), roof = (a, b, h) => V3.add(V3.add(V3.mul(u, a), V3.mul(v, b)), [0, 0, h || 3 * FH]), vol = b => volumeOf(b), sum = () => blocks().reduce((t, b) => t + vol(b), 0);
