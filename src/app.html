@@ -828,7 +828,7 @@ function resize() {
 }
 function need(live) { if (live !== 'live') needMain = true; needLive = true; if (!raf) raf = requestAnimationFrame(frame); }
 function frame() {
-  raf = 0;
+  raf = 0; if (P) fitWindow();
   if (v3d && T) {
     // Lines changed since the scene was built: the fills of closed shapes are rebuilt with them, once the
     // Pencil lifts or the slider is let go.
@@ -1906,7 +1906,7 @@ function blank(name) {
 }
 function load(p) {
   if (P) saveNow();
-  P = p;
+  P = p; if (P.blocks) P.blocks = P.blocks.map(dropStrayHoles);
   // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
   (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
   P.pens = P.pens || {}; if (P.pens.marker && !P.pens.marker.flat) Object.assign(P.pens.marker, { pr: true, flat: true });   // saved before the marker felt pressure
@@ -2404,7 +2404,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.39 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.40 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
@@ -2643,7 +2643,15 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
 });
-addEventListener('resize', () => { const ox = W, oy = Hh; resize(); V.x += (W - ox) / 2; V.y += (Hh - oy) / 2; placeGuideIfOff(); renderGuides(); });
+/* The drawing fits the window it is in. iPadOS can send 'resize' before the window has its final size, or not at all (split
+   view, turning the iPad), and the sketch was then stretched over the blocks. So the size is also checked when the page's own
+   box changes, when the app comes back into view, and before every redraw. */
+function fitWindow() {
+  if (innerWidth === W && innerHeight === Hh) return false;
+  const ox = W, oy = Hh; resize(); V.x += (W - ox) / 2; V.y += (Hh - oy) / 2; placeGuideIfOff(); renderGuides(); resize3D(); return true;
+}
+addEventListener('resize', fitWindow); addEventListener('pageshow', fitWindow); document.addEventListener('visibilitychange', fitWindow);
+if (window.ResizeObserver) new ResizeObserver(fitWindow).observe(stage);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
 addEventListener('pagehide', () => saveNow());
 
@@ -2841,9 +2849,25 @@ function closedShapes(sh) {
 /* Shapes inside shapes: a closed shape with others drawn inside it gives a region with holes (a ring between two circles,
    a courtyard), picked with one tap; a double tap picks the whole shape, holes and all. */
 const regionCache = new WeakMap();
+// A point well inside a closed shape: the middle of the widest span across it, away from its top and bottom.
+function deepIn(pts) {
+  const ys = pts.map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys); let best = pts[0], bs = -1;
+  for (let k = 1; k < 16; k++) {
+    const y = y0 + (y1 - y0) * k / 16, xs = [];
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])); }
+    xs.sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i += 2) { const s = Math.min(xs[i] - xs[i - 1], 2 * (y - y0), 2 * (y1 - y)); if (s > bs) { bs = s; best = [(xs[i] + xs[i - 1]) / 2, y]; } }
+  }
+  return best;
+}
+// Holes that lie outside the outline are none of it. Before 0.9.40 a block could be saved with the shape next to it as a hole; opening the project puts it right.
+function dropStrayHoles(b) {
+  const hs = b.holes || [], ok = hs.filter(h => inPoly(deepIn(h), b.pts)); if (ok.length === hs.length) return b;
+  const n = Object.assign({}, b); if (ok.length) n.holes = ok; else delete n.holes; return n;
+}
 function shapeRegions(sh) {
   const faces = closedShapes(sh), hit = regionCache.get(faces); if (hit) return hit;
-  const A = faces.map(f => polyArea(f.pts)), inside = (g, f) => g !== f && zOf(g) === zOf(f) && A[faces.indexOf(g)] < A[faces.indexOf(f)] && g.pts.every(q => inPoly(q, f.pts));
+  const A = faces.map(f => polyArea(f.pts)), inside = (g, f) => g !== f && zOf(g) === zOf(f) && A[faces.indexOf(g)] < A[faces.indexOf(f)] && g.pts.every(q => inPoly(q, f.pts)) && inPoly(deepIn(g.pts), f.pts);   // corners alone can't tell: a shape next door shares its corners with this one's edge
   // A shape drawn in Precise is given back exactly (a circle with all its points), so areas and blocks are true.
   const out = [], ex = p => exactFootprint(sh.id, p) || p;
   for (const f0 of faces) {
@@ -4792,7 +4816,6 @@ async function enter3D() {
   enterUnified(true);
 }
 function exit3D() { if (faceEd) { saveFaceStep(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); placeFaceSizes(); renderTop(); renderAreas(); need(); }
-addEventListener('resize', () => resize3D());
 
 /* Plan: blocks show as a light footprint with their floors and height. */
 function drawFootprints(ctx, v, dpr) {
