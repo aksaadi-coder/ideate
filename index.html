@@ -36,6 +36,7 @@ svg{display:block}
 #top .tgrp+.tgrp::before{content:'';width:1px;height:24px;margin:0 5px;background:var(--hair)}
 @media (max-width:1040px){#top .tgrp{gap:0}#top .ib{width:37px}#top .tgrp+.tgrp::before{margin:0 3px 0 1px}}
 @media (max-width:833px){#top .ib.off{display:none}}
+@media (max-width:720px){body #top{gap:0}#tl{margin-left:-10px}#tr{margin-right:-10px}}
 .hair{height:1px;background:var(--hair)}
 .seg{display:flex;gap:2px;padding:3px;border-radius:13px;background:var(--hair)}
 .seg button{flex:1;border-radius:10px;padding:8px 6px;font-size:13px;font-weight:500;color:var(--sub);white-space:nowrap}
@@ -184,8 +185,16 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 #sheetMenu .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .srow .sb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
 .addrow{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;font-size:13px;font-weight:600;color:var(--sub)}
-#snapPop,#gridPop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
-#snapPop.open,#gridPop.open,#exportPop.open,#sheetMenu.open{display:flex}
+#snapPop,#gridPop,#sunPop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
+#snapPop.open,#gridPop.open,#sunPop.open,#exportPop.open,#sheetMenu.open{display:flex}
+#sunPop{max-height:calc(100vh - 100px);overflow:auto}
+#sunPop select{height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--field);color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:0 6px;max-width:170px}
+#sunPop input[type=range]{width:100%;margin:0}
+#sunPop .num{width:46px}
+#sunPop .in{display:flex;align-items:center;gap:6px}
+#sunPop .sbl{display:flex;flex-direction:column;gap:8px}
+#sunPop .sbl.off{opacity:.4;pointer-events:none}
+#sunPop .ib{width:40px;height:40px;flex:none}
 .mbtn{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;text-align:left;width:100%}
 .mbtn:active{background:var(--soft)}
 .mbtn b{display:block;font-size:14px;font-weight:600}.mbtn i{font-style:normal;font-size:12px;color:var(--sub)}
@@ -232,6 +241,7 @@ body.selon #toast.show{transform:translate(-50%,0)}
 <div id="sheets" class="panel chrome"></div>
 <div id="snapPop" class="panel chrome"></div>
 <div id="gridPop" class="panel chrome"></div>
+<div id="sunPop" class="panel chrome"></div>
 <div id="exportPop" class="panel chrome"></div>
 <div id="sheetMenu" class="panel chrome"></div>
 <div id="gbar" class="panel chrome"></div>
@@ -444,7 +454,7 @@ const TOPGROUPS = [
   ['Layers', [['layers', 'Layers', null], ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage']]],
   ['Drawing aids', [['snap', 'Snapping', null], ['grid', 'Canvas grid', null]]],
   ['Measures', [['floors', 'Floor lines', null], ['areas', 'Areas', null], ['dims', 'Dimensions', null]]],
-  ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', 'Sun and shadows arrive with 3D'], ['site', 'Site context', 'Site context arrives in a later stage']]],
+  ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', null], ['site', 'Site context', 'Site context arrives in a later stage']]],
   ['Export', [['export', 'Export', null]]]
 ];
 const TOPBAR = TOPGROUPS.flatMap(g => g[1]);
@@ -1628,6 +1638,8 @@ const KIND_IC = {
 const toolIc = inner => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 // Tool icons: what is there now is faint, what the tool makes is solid.
 const TOOL_IC = {
+  play: toolIc('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
+  stop: toolIc('<rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor"/>'),
   offset: toolIc('<path d="M10 20V10h10" opacity=".4"/><path d="M4 20V4h16"/>'),
   fillet: toolIc('<path d="M4 11V4h7" opacity=".4" stroke-dasharray="1.5 2.8"/><path d="M4 20v-3A13 13 0 0117 4h3"/>'),
   chamfer: toolIc('<path d="M4 11V4h7" opacity=".4" stroke-dasharray="1.5 2.8"/><path d="M4 20v-5L15 4h5"/>'),
@@ -1923,7 +1935,7 @@ function load(p) {
   for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
   if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
-  H = []; F = []; if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
+  stopSun(); H = []; F = []; if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
   store.set('last', P.id);
   renderAll(); renderAreas(); need(); if (v3d) { frameAll(); build3D(); } else planScene();
@@ -2016,7 +2028,7 @@ function renderTL() {
 }
 function renderTop() {
   const btn = ([k, label, later]) => {
-    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
+    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'sun' && (sunLit() || $('#sunPop').classList.contains('open'))) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}${k === 'snap' && snapLit() ? ' lit' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-expanded="${$('#snapPop').classList.contains('open')}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   };
   $('#top').innerHTML = TOPGROUPS.map(([name, items]) => `<div class="tgrp" role="group" aria-label="${name}">${items.map(btn).join('')}</div>`).join('');
@@ -2028,10 +2040,10 @@ function renderTop() {
   const ev = $('#elevTag'); if (ev) { ev.classList.toggle('open', !!(v3d && T && T.cam.elev)); if (T && T.cam.elev) ev.innerHTML = `<span>${T.cam.elev === 'T' ? 'Plan, from above' : T.cam.elev === 'B' ? 'From below' : ELEV[T.cam.elev].name + ' elevation'}</span><button class="sb2" data-act="elevOff" aria-label="Leave the elevation">×</button>`; }
   $('#hint').innerHTML = MARK;
 }
-function popOpen() { return ['#snapPop', '#gridPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
+function popOpen() { return ['#snapPop', '#gridPop', '#sunPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
 function closePops(keep) {
   let ch = false;
-  for (const s of ['#snapPop', '#gridPop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
+  for (const s of ['#snapPop', '#gridPop', '#sunPop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
   if (panel && keep !== 'panel') { panel = null; ch = true; renderPanel(); renderRail(); }
   if (ch) renderTop();
 }
@@ -2056,6 +2068,7 @@ function topAction(k) {
   if (k === 'areas') { if (!(P.blocks || []).length) { toast('Pull up a shape in 3D to see its areas'); return; } areasOpen = !areasOpen; renderAreas(); renderTop(); return; }
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
+  if (k === 'sun') { const o = !$('#sunPop').classList.contains('open'); closePops('#sunPop'); $('#sunPop').classList.toggle('open', o); if (o) { if (!P.sun) setSun({}); renderSunPop(); anchorUnder($('#sunPop'), 'sun'); } renderTop(); return; }
   if (k === 'export') { const o = !$('#exportPop').classList.contains('open'); closePops('#exportPop'); $('#exportPop').classList.toggle('open', o); if (o) { renderExportPop(); anchorUnder($('#exportPop'), 'export'); } renderTop(); }
 }
 // The magnet is lit while anything snaps.
@@ -2403,7 +2416,6 @@ async function openSettings() {
   <div class="sec">This project</div><div class="box">
    <div class="row"><span>Name</span><button class="pill" data-act="renameCur">${esc(P.name)}</button></div>
    <div class="row"><span>Ground floor</span><span style="display:flex;align-items:center;gap:6px"><input class="num" id="gfIn" type="number" inputmode="decimal" step="0.1" value="${P.gf}" aria-label="Ground floor height in metres"><span class="sub">m</span></span></div>
-   <div class="row"><span>North<span class="sub" style="display:block">Degrees clockwise from the top of the sheet</span></span><span style="display:flex;align-items:center;gap:6px"><input class="num" id="northIn" type="number" inputmode="decimal" step="1" value="${P.north || 0}" aria-label="North, degrees clockwise from the top of the sheet"><span class="sub">°</span></span></div>
    <div class="row"><span>Typical floor</span><span style="display:flex;align-items:center;gap:6px"><input class="num" id="tfIn" type="number" inputmode="decimal" step="0.1" value="${P.tf}" aria-label="Typical floor height in metres"><span class="sub">m</span></span></div>
   <div class="sec">Earlier versions</div><div class="box vlist">${vs.length ? vs.map(v => `<div class="row"><span>${t(v.time)}</span><button class="pill" data-act="restore" data-v="${v.key}">Restore</button></div>`).join('') : '<div class="row sub">A version is kept every five minutes while you work, the last 20.</div>'}</div>
   <div class="sec">Storage</div><div class="box">
@@ -2412,9 +2424,8 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.42 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.43 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
-  $('#northIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); render3D(); } });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
 }
@@ -2482,8 +2493,11 @@ document.addEventListener('click', async e => {
     case 'lineStyle': T.lineStyle = v === undefined ? !T.lineStyle : v === '1'; build3D(); renderViews(); break;
     case 'vmode': if (T.cam.elev) { const k = T.cam.elev; leaveElev(true); if (k === 'T') T.cam.ph = 0.6; } T.cam.axo = v === 'axo'; T.cam.two = v === 'two'; if (T.cam.two) T.cam.ph = phTwo(T.cam.ph); renderTop(); renderViews(); render3D(); break;
     case 'lensSet': if (T.cam.elev) leaveElev(); T.cam.axo = false; setLens(+v); renderTop(); renderViews(); break;
-    case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle, thumb: viewThumb() }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
-    case 'viewGo': { const x = (P.views || []).find(q => q.id === v); if (!x) break; T.cam = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); T.lineStyle = !!x.line; build3D(); renderTop(); renderViews(); render3D(); break; }
+    case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle, sun: P.sun ? Object.assign({}, P.sun) : null, thumb: viewThumb() }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
+    case 'viewGo': { const x = (P.views || []).find(q => q.id === v); if (!x) break; T.cam = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); T.lineStyle = !!x.line; if (x.sun) { stopSun(); P.sun = Object.assign({}, x.sun); dirty(); renderSunPop(); } build3D(); renderTop(); renderViews(); render3D(); break; }
+    case 'sunOn': setSun({ on: !P.sun.on }); renderSunPop(); renderTop(); break;
+    case 'sunDay': setSun({ m: +v, d: 21 }); renderSunPop(); break;
+    case 'sunPlay': if (sunPlay) stopSun(); else playSun(); break;
     case 'viewDel': P.views = (P.views || []).filter(q => q.id !== v); dirty(); renderViews(); break;
     case 'viewImg': exportPNG(false); break;
     case 'blkFloor': { if (faceSel) { if (+v > 0) { const before = blocks().slice(); blockFromFace(P.gf); recordBlocks(before); $('#hp').classList.remove('open'); build3D(); renderAreas(); } break; } const b = blocks().find(k => k.id === blkSel); if (b) { setFloors(b.id, floorsOf(b) + +v, true); } break; }
@@ -2949,7 +2963,7 @@ function init3D() {
   const persp = new THREE.PerspectiveCamera(40, 1, 0.1, 20000), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
   const hemi = new THREE.HemisphereLight(0xffffff, 0xe4dfd4, 0.82); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 0.62); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 1; sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.015; scene.add(sun); scene.add(sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.ShadowMaterial({ opacity: 0.13 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShadowMaterial({ opacity: 0.13 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
   const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false;
@@ -3075,12 +3089,16 @@ function setLo(on) {
   if (!T || T.lo === on) return; T.lo = on; T.r.setPixelRatio(on ? 1 : PR3()); render3D(); if (!on && v3d && S3) { S3.camKey = ''; }
 }
 function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); if (!v3d) camFromPlan(); render3D(); } }
-// The sun sits south-west and high over the model; its shadows are worked out again only when the model changes.
+// Until the sun is switched on, light comes from the south-west and high over the model. Shadows are worked out again only when the model or the sun changes.
 function placeSun() {
   const { sun, r } = T, b = contentBox(), cx = b ? (b[0] + b[2]) / 2 / PXM : 0, cz = b ? (b[1] + b[3]) / 2 / PXM : 0;
   const hmax = Math.max(0, ...blocks().map(topOf));
   const box = Math.max(30, b ? Math.max(b[2] - b[0], b[3] - b[1]) / PXM * 0.75 + hmax : 30);
-  sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9); sun.target.position.set(cx, 0, cz);
+  const at = P.sun && P.sun.on ? sunNow() : null, up = at ? at.alt > 0 : true, w = at && up ? sunDir(at) : null, far = box * 2 + hmax * 2;
+  if (w) sun.position.set(cx + w[0] * far, w[1] * far, cz + w[2] * far); else sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9);
+  sun.target.position.set(cx, 0, cz); sun.intensity = !at ? 0.62 : up ? 0.75 * Math.min(1, at.alt / 3) : 0; T.hemi.intensity = !at ? 0.82 : up ? 0.72 : 0.6; T.ground.material.opacity = at ? (dark ? 0.45 : 0.2) : 0.13;
+  // The true sun can be low and its shadows long, so it gets a finer map.
+  { const n = at ? Math.min(4096, r.capabilities.maxTextureSize) : 2048; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6;
   // Fit the shadow map tightly around the blocks as the sun sees them: every corner, top and bottom, and so every shadow they throw. Sharper shadows from the same map.
   const THREE = T.THREE, list = blocks().filter(k => { const sh = sheetOf(k); return !sh || sh.visible; });
@@ -3090,12 +3108,108 @@ function placeSun() {
     for (const k of list) { for (const q of standPts(k)) { v.set(q[0], q[2], q[1]).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
     // Shadows fall on the ground plane; take in where the lowest rays meet it as well.
     const dir = new THREE.Vector3().subVectors(sun.target.position, sun.position).normalize();
-    for (const k of list) { for (const q of standPts(k)) { const t = q[2] / Math.max(0.05, -dir.y); v.set(q[0] + dir.x * t, 0, q[1] + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
+    let gr = 0;   // how far out shadows reach on the ground
+    for (const k of list) { for (const q of standPts(k)) { const t = q[2] / Math.max(0.05, -dir.y); gr = Math.max(gr, Math.abs(q[0] + dir.x * t - cx), Math.abs(q[1] + dir.z * t - cz), Math.abs(q[0] - cx), Math.abs(q[1] - cz)); v.set(q[0] + dir.x * t, 0, q[1] + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
+    // The plane that catches them is no larger than it must be: on a vast one, rounding moves a shadow away from the foot of its wall.
+    T.ground.scale.set(gr + 5, gr + 5, 1); T.ground.position.set(cx, 0, cz);
     const pad = 1.5; sc.left = x0 - pad; sc.right = x1 + pad; sc.bottom = y0 - pad; sc.top = y1 + pad; sc.near = Math.max(0.1, -z1 - 5); sc.far = -z0 + 5;
   }
   sc.updateProjectionMatrix();
-  T.ground.visible = blocks().length > 0 && !T.lineStyle;
+  // The allowances that keep a wall from shading itself, held to the same few millimetres however far the shadows run.
+  sun.shadow.bias = w ? -0.005 / Math.max(1, sc.far - sc.near) : -0.0003; sun.shadow.normalBias = w ? 0.004 : 0.015;
+  T.ground.visible = blocks().length > 0 && !T.lineStyle && up;
   if (!grip) r.shadowMap.needsUpdate = true;
+}
+/* ---------- The sun ----------
+   Where it stands for a place, date and time: the NOAA solar equations, good to a small part of a degree. P.sun holds
+   { on, place, lat, lon, off, m, d, min }: min is the clock time there in minutes, off the hours from UTC for a typed place;
+   listed places know their own clock, summer time included. P.north turns it with the sheet. */
+const SUN_PLACES = [['Dubai', 25.2, 55.27, 'Asia/Dubai'], ['Abu Dhabi', 24.45, 54.38, 'Asia/Dubai'], ['Doha', 25.29, 51.53, 'Asia/Qatar'], ['Jeddah', 21.49, 39.19, 'Asia/Riyadh'], ['Kuwait City', 29.38, 47.99, 'Asia/Kuwait'], ['Manama', 26.23, 50.59, 'Asia/Bahrain'], ['Muscat', 23.59, 58.41, 'Asia/Muscat'], ['Riyadh', 24.71, 46.68, 'Asia/Riyadh'],
+  ['Amman', 31.95, 35.93, 'Asia/Amman'], ['Athens', 37.98, 23.73, 'Europe/Athens'], ['Beirut', 33.89, 35.5, 'Asia/Beirut'], ['Berlin', 52.52, 13.4, 'Europe/Berlin'], ['Cairo', 30.04, 31.24, 'Africa/Cairo'], ['Cape Town', -33.92, 18.42, 'Africa/Johannesburg'], ['Casablanca', 33.57, -7.59, 'Africa/Casablanca'], ['Delhi', 28.61, 77.21, 'Asia/Kolkata'], ['Hong Kong', 22.32, 114.17, 'Asia/Hong_Kong'], ['Istanbul', 41.01, 28.98, 'Europe/Istanbul'], ['Lisbon', 38.72, -9.14, 'Europe/Lisbon'], ['London', 51.51, -0.13, 'Europe/London'], ['Los Angeles', 34.05, -118.24, 'America/Los_Angeles'], ['Madrid', 40.42, -3.7, 'Europe/Madrid'], ['Mumbai', 19.08, 72.88, 'Asia/Kolkata'], ['Nairobi', -1.29, 36.82, 'Africa/Nairobi'], ['New York', 40.71, -74.01, 'America/New_York'], ['Paris', 48.86, 2.35, 'Europe/Paris'], ['Rome', 41.9, 12.5, 'Europe/Rome'], ['Sao Paulo', -23.55, -46.63, 'America/Sao_Paulo'], ['Singapore', 1.35, 103.82, 'Asia/Singapore'], ['Sydney', -33.87, 151.21, 'Australia/Sydney'], ['Tokyo', 35.68, 139.69, 'Asia/Tokyo'], ['Toronto', 43.65, -79.38, 'America/Toronto']];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], MDAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const sunLit = () => !!(P && P.sun && P.sun.on);
+const dayOf = (m, d) => MDAYS.slice(0, m - 1).reduce((a, b) => a + b, 0) + d, dateOf = n => { let m = 1; while (n > MDAYS[m - 1]) n -= MDAYS[m++ - 1]; return { m, d: n }; };
+const hhmm = t => { t = ((Math.round(t) % 1440) + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+// Minutes a place's clock is ahead of UTC at a moment.
+const zoneFmt = new Map();
+function zoneOff(zone, ms) {
+  let f = zoneFmt.get(zone); if (!f) zoneFmt.set(zone, f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }));
+  const q = {}; for (const x of f.formatToParts(ms)) q[x.type] = +x.value; return Math.round((Date.UTC(q.year, q.month - 1, q.day, q.hour, q.minute) - ms) / 60000);
+}
+const sunYear = new Date().getFullYear();
+// The moment (UTC, in ms) of a clock time at the sun's place.
+function sunMoment(u, min) {
+  const at = Date.UTC(sunYear, u.m - 1, u.d, 0, min), z = SUN_PLACES.find(q => q[0] === u.place); if (!z) return at - u.off * 3600000;
+  return at - zoneOff(z[3], at - zoneOff(z[3], at) * 60000) * 60000;
+}
+// Height above the horizon (with the air's bending of light) and bearing from true north, clockwise, in degrees.
+function sunAt(ms, lat, lon) {
+  const R = Math.PI / 180, T0 = (ms / 86400000 + 2440587.5 - 2451545) / 36525, L = (280.46646 + T0 * (36000.76983 + T0 * 0.0003032)) % 360, M = (357.52911 + T0 * (35999.05029 - 0.0001537 * T0)) * R, e = 0.016708634 - T0 * (0.000042037 + 0.0000001267 * T0);
+  const C = Math.sin(M) * (1.914602 - T0 * (0.004817 + 0.000014 * T0)) + Math.sin(2 * M) * (0.019993 - 0.000101 * T0) + Math.sin(3 * M) * 0.000289, om = (125.04 - 1934.136 * T0) * R, lam = (L + C - 0.00569 - 0.00478 * Math.sin(om)) * R;
+  const ob = (23 + (26 + (21.448 - T0 * (46.815 + T0 * (0.00059 - T0 * 0.001813))) / 60) / 60 + 0.00256 * Math.cos(om)) * R, dec = Math.asin(Math.sin(ob) * Math.sin(lam)), y = Math.tan(ob / 2) ** 2, L2 = 2 * L * R;
+  const eq = 4 / R * (y * Math.sin(L2) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(L2) - 0.5 * y * y * Math.sin(2 * L2) - 1.25 * e * e * Math.sin(2 * M));   // minutes
+  const ha = ((((ms / 60000) % 1440 + eq + 4 * lon) / 4 - 180) % 360) * R, p = lat * R, sa = clamp(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(ha), -1, 1), h = Math.asin(sa) / R;
+  const az = (Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(p) - Math.tan(dec) * Math.cos(p)) / R + 540) % 360, t = Math.tan(Math.max(h, -0.575) * R);
+  const bend = h > 85 ? 0 : h > 5 ? (58.1 / t - 0.07 / t ** 3 + 0.000086 / t ** 5) / 3600 : h > -0.575 ? (1735 + h * (-518.2 + h * (103.4 + h * (-12.79 + h * 0.711)))) / 3600 : -20.772 / t / 3600;
+  return { alt: h + (h > -1 ? bend : 0), az, dec: dec / R, eq };
+}
+const sunTime = () => sunPlay ? sunPlay.min : P.sun.min;
+const sunNow = () => sunAt(sunMoment(P.sun, sunTime()), P.sun.lat, P.sun.lon);
+// Sunrise and sunset by the clock there. all: the sun is up all day; none: it doesn't rise.
+function sunDay(u) {
+  const R = Math.PI / 180, near = v => ((v + 720) % 1440 + 1440) % 1440 - 720;
+  const edge = up => { let t = 720; for (let i = 0; i < 4; i++) {
+    const ms = sunMoment(u, t), k = sunAt(ms, u.lat, u.lon), c = Math.cos(90.833 * R) / (Math.cos(u.lat * R) * Math.cos(k.dec * R)) - Math.tan(u.lat * R) * Math.tan(k.dec * R); if (Math.abs(c) > 1) return c < 0 ? 'all' : 'none';
+    t += near(720 - 4 * u.lon - k.eq - (ms / 60000) % 1440) + (up ? -4 : 4) * Math.acos(c) / R; } return clamp(t, 0, 1439); };
+  const a = edge(true), b = edge(false); return typeof a === 'string' || typeof b === 'string' ? { rise: 0, set: 1439, [a === 'none' || b === 'none' ? 'none' : 'all']: true } : { rise: a, set: b };
+}
+// Towards the sun, in the 3D view's axes: north is up the sheet unless it has been turned.
+function sunDir(k) { const R = Math.PI / 180, a = (k.az + (P.north || 0)) * R, h = k.alt * R; return [Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)]; }
+function setSun(o) {
+  if (!P.sun) { const z = SUN_PLACES.find(q => q[0] === store.get('sunPlace', 'Dubai')) || SUN_PLACES[0], n = new Date(); P.sun = { on: true, place: z[0], lat: z[1], lon: z[2], off: 0, m: n.getMonth() + 1, d: Math.min(n.getDate(), MDAYS[n.getMonth()]), min: 900 }; }
+  Object.assign(P.sun, o); P.sun.d = clamp(P.sun.d, 1, MDAYS[P.sun.m - 1]); if (o.place && o.place !== 'Other') store.set('sunPlace', o.place);
+  if (P.sun.on && T && T.lineStyle) { T.lineStyle = false; build3D(); renderViews(); }   // a line drawing has no shadows
+  dirty(true); showSun();
+}
+function showSun() { if (T) { placeSun(); render3D(); } }
+// One day from sunrise to sunset, then back to the time that was set.
+let sunPlay = null;
+function playSun() {
+  setSun({ on: true }); const k = sunDay(P.sun); if (k.none) { toast("The sun doesn't rise there on this date"); return; }
+  const t0 = performance.now(), len = 9000, step = () => { if (!sunPlay) return; const f = (performance.now() - t0) / len; if (f >= 1) { stopSun(); return; } sunPlay.min = k.rise + (k.set - k.rise) * f; showSun(); sunLabels(); sunPlay.raf = requestAnimationFrame(step); };
+  sunPlay = { min: k.rise, raf: 0 }; renderSunPop(); renderTop(); step();
+}
+function stopSun() { if (!sunPlay) return; cancelAnimationFrame(sunPlay.raf); sunPlay = null; showSun(); renderSunPop(); }
+const WINDS = ['north', 'north-north-east', 'north-east', 'east-north-east', 'east', 'east-south-east', 'south-east', 'south-south-east', 'south', 'south-south-west', 'south-west', 'west-south-west', 'west', 'west-north-west', 'north-west', 'north-north-west'];
+// The parts of the menu that follow the sun, put right without building it again under a finger.
+function sunLabels() {
+  if (!P.sun || !$('#sunPop').classList.contains('open') || !$('#sunT')) return; const u = P.sun, k = sunNow(), day = sunDay(u), t = Math.round(sunTime()), put = (q, v) => { const e = $(q); if (e && NP.inp !== e) e.value = v; };
+  put('#sunH', String(Math.floor(t / 60)).padStart(2, '0')); put('#sunM', String(t % 60).padStart(2, '0')); put('#sunD', u.d); $('#sunMo').value = u.m; $('#sunY').value = dayOf(u.m, u.d);
+  const s = $('#sunT'), lo = Math.ceil(day.rise / 5) * 5, hi = Math.floor(day.set / 5) * 5; s.min = lo; s.max = hi; s.value = clamp(t, lo, hi);
+  $('#sunRS').textContent = day.none ? 'No sunrise on this date' : day.all ? 'The sun is up all day' : 'Sunrise ' + hhmm(day.rise) + ', sunset ' + hhmm(day.set);
+  $('#sunIs').textContent = k.alt > 0 ? 'Sun ' + Math.round(k.alt) + '° high, in the ' + WINDS[Math.round(k.az / 22.5) % 16] : 'The sun is below the horizon';
+  document.querySelectorAll('#sunPop [data-act=sunDay]').forEach(b => b.classList.toggle('on', u.d === 21 && u.m === +b.dataset.v));
+}
+function renderSunPop() {
+  const el = $('#sunPop'); if (!el.classList.contains('open') || !P.sun) return; const u = P.sun, own = u.place === 'Other';
+  const box = (id, name, v, extra) => `<input class="num" id="${id}" type="number" inputmode="decimal" value="${v}" aria-label="${name}" ${extra || ''}>`;
+  el.innerHTML = `<div class="row"><span class="lbl">Sun and shadows</span><button class="tog${u.on ? ' on' : ''}" data-act="sunOn" aria-pressed="${!!u.on}" aria-label="Sun and shadows"></button></div>
+  <div class="sbl"><div class="row"><span>Place</span><select id="sunP" aria-label="Place">${SUN_PLACES.map(z => `<option${z[0] === u.place ? ' selected' : ''}>${z[0]}</option>`).join('')}<option value="Other"${own ? ' selected' : ''}>Other place</option></select></div>
+  ${own ? `<div class="row"><span>Latitude</span><span class="in">${box('sunLat', 'Latitude in degrees, minus for south', u.lat, 'step="0.01" style="width:76px"')}<span class="sub">°</span></span></div><div class="row"><span>Longitude</span><span class="in">${box('sunLon', 'Longitude in degrees, minus for west', u.lon, 'step="0.01" style="width:76px"')}<span class="sub">°</span></span></div><div class="row"><span>Hours from UTC</span>${box('sunOff', 'Hours from UTC', u.off, 'step="0.25" style="width:76px"')}</div>` : ''}
+  <div class="row"><span>North<span class="sub" style="display:block;font-size:12px">Clockwise from straight up</span></span><span class="in">${box('northIn', 'North, degrees clockwise from the top of the sheet', P.north || 0, 'step="1" style="width:58px"')}<span class="sub">°</span></span></div></div>
+  <div class="sbl${u.on ? '' : ' off'}"><div class="row"><span>Date</span><span class="in">${box('sunD', 'Day', u.d, 'step="1" data-int="1"')}<select id="sunMo" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></span></div>
+  <input type="range" id="sunY" min="1" max="365" step="1" aria-label="Date, through the year">
+  <div class="seg">${[[3, '21 Mar'], [6, '21 Jun'], [9, '21 Sep'], [12, '21 Dec']].map(([m, t]) => `<button data-act="sunDay" data-v="${m}">${t}</button>`).join('')}</div></div>
+  <div class="sbl${u.on ? '' : ' off'}"><div class="row"><span>Time</span><span class="in">${box('sunH', 'Hour', 0, 'step="1" data-int="1"')}<b>:</b>${box('sunM', 'Minutes', 0, 'step="1" data-int="1"')}</span></div>
+  <div class="row" style="gap:10px"><input type="range" id="sunT" step="5" aria-label="Time, from sunrise to sunset">${toolBtn(sunPlay ? TOOL_IC.stop : TOOL_IC.play, sunPlay ? 'Stop' : 'Play the day from sunrise to sunset', 'data-act="sunPlay"', !!sunPlay)}</div>
+  <span class="sub" id="sunRS"></span><span class="sub" id="sunIs"></span></div>`;
+  const on = (q, f, t = 'change') => { const e = $(q); if (e) e.addEventListener(t, () => f(parseFloat(e.value), e)); }, set = o => { if (sunPlay) stopSun(); setSun(o); sunLabels(); }, num = (q, lo, hi, f) => on(q, v => { if (isFinite(v) && (v < lo || v > hi)) toast('Between ' + lo + ' and ' + hi); if (isFinite(v)) f(clamp(v, lo, hi)); renderSunPop(); });
+  on('#sunP', (v, e) => { const z = SUN_PLACES.find(q => q[0] === e.value); if (z) set({ place: z[0], lat: z[1], lon: z[2] }); else set({ off: zoneOff(SUN_PLACES.find(q => q[0] === u.place)[3], sunMoment(u, u.min)) / 60, place: 'Other' }); renderSunPop(); });
+  num('#sunLat', -90, 90, v => set({ lat: v })); num('#sunLon', -180, 180, v => set({ lon: v })); num('#sunOff', -12, 14, v => set({ off: v }));
+  on('#northIn', v => { if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); showSun(); renderCam(true); } renderSunPop(); });
+  num('#sunD', 1, MDAYS[u.m - 1], v => set({ d: Math.round(v) })); on('#sunMo', v => set({ m: v })); on('#sunY', v => set(dateOf(v)), 'input');
+  num('#sunH', 0, 23, v => set({ min: Math.round(v) * 60 + P.sun.min % 60 })); num('#sunM', 0, 59, v => set({ min: Math.floor(P.sun.min / 60) * 60 + Math.round(v) })); on('#sunT', v => set({ min: v }), 'input');
+  sunLabels();
 }
 function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
@@ -3114,7 +3228,7 @@ const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'E
 const fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;   // 35 mm-film equivalent, measured on the short side
 function placeCamera() {
   const { THREE, persp, ortho, cam, r, sun } = T, w = innerWidth, h = innerHeight;
-  if (cam.elev) { cam.th = ELEV[cam.elev].th + (P.north || 0) * Math.PI / 180; cam.ph = cam.elev === 'T' ? 0.0005 : cam.elev === 'B' ? Math.PI - 0.0005 : Math.PI / 2; }
+  if (cam.elev) { cam.th = ELEV[cam.elev].th - (P.north || 0) * Math.PI / 180; cam.ph = cam.elev === 'T' ? 0.0005 : cam.elev === 'B' ? Math.PI - 0.0005 : Math.PI / 2; }
   persp.fov = fovOf(lensEff(cam)); const dE = dEff(cam);
   const dir = new THREE.Vector3(Math.sin(cam.ph) * Math.sin(cam.th), Math.cos(cam.ph), Math.sin(cam.ph) * Math.cos(cam.th));
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
@@ -3606,7 +3720,7 @@ function goElev(k) {
   if (k === 'T') { backToPlan(); return; }
   if (!v3d) enterUnified(false);
   const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
-  const th = ELEV[k].th + (P.north || 0) * Math.PI / 180, ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
+  const th = ELEV[k].th - (P.north || 0) * Math.PI / 180, ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
   c.elev = null;
   glide(Object.assign({ th, ph }, elevFrame(k)), () => { c.elev = k; if (VC) VC.pick = null; renderTop(); renderViews(); render3D(); });
 }
@@ -3621,7 +3735,7 @@ function leaveElev(keepPose) {
   const c = T.cam; if (!c.elev) return;
   const was = c.elev; c.elev = null;
   if (!keepPose && preElev) { Object.assign(c, preElev, { elev: null }); }
-  else { c.th = ELEV[was].th + (P.north || 0) * Math.PI / 180; c.ph = was === 'T' ? 0.6 : was === 'B' ? 2.4 : 1.35; }
+  else { c.th = ELEV[was].th - (P.north || 0) * Math.PI / 180; c.ph = was === 'T' ? 0.6 : was === 'B' ? 2.4 : 1.35; }
   renderTop(); renderViews(); render3D();
 }
 function setLens(mm) {
@@ -3771,7 +3885,7 @@ addEventListener('pointermove', e => {
   if (!cubeG || e.pointerId !== cubeG.id) return;
   const dx = e.clientX - cubeG.x0, dy = e.clientY - cubeG.y0;
   if (!cubeG.moved && Math.hypot(dx, dy) < 5) return;
-  if (!cubeG.moved) { cubeG.moved = true; showHl(null); if (cubeG.press) VC.pick = null; cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = ELEV[k].th + (P.north || 0) * Math.PI / 180; T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
+  if (!cubeG.moved) { cubeG.moved = true; showHl(null); if (cubeG.press) VC.pick = null; cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = ELEV[k].th - (P.north || 0) * Math.PI / 180; T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
   // The cube turns under your finger; the view turns with it.
   T.cam.th = cubeG.th0 - dx * 0.014;
   if (!cubeG.ring) T.cam.ph = T.cam.two && !T.cam.axo ? phTwo(cubeG.ph0 - dy * 0.012) : clamp(cubeG.ph0 - dy * 0.012, 0.0005, Math.PI - 0.0005);
