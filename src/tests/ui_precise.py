@@ -9,6 +9,7 @@ HOOK = """window.__P = () => ({ tool, mode: S.mode, shape: S.shape, V: [V.x, V.y
   chip: (() => { const e = document.getElementById('shapeChip'); return e && e.style.display !== 'none' ? { t: e.textContent, r: e.getBoundingClientRect().toJSON() } : null; })(),
   cands: (() => { const used = new Set(blocks().map(b => b.src)); return closedShapes(activeSheet()).filter(c => !used.has(c.src)).length; })() });
 window.__clear = () => { activeSheet().strokes = []; P.blocks = []; H.length = 0; lastShape = null; draft = null; need(); };
+window.__3d = on => on ? enter3D() : exit3D();
 window.__grid = on => { S.gridSnap = on; };
 window.__dbg = () => { const s = activeSheet().strokes.slice(-1)[0]; return { g: s.g, tool, cs: closedShapes(activeSheet()).map(c => [Math.round(c.pts[0][0]/PXM*10)/10, Math.round(c.pts[0][1]/PXM*10)/10, c.pts.length]) }; };
 window.__dbg2 = (x, y) => { const sh = activeSheet(), w = [x * PXM, y * PXM], c = closedShapes(sh).filter(c => inPoly(w, c.pts)).sort((a, b) => polyArea(a.pts) - polyArea(b.pts))[0]; const bb = q => { const xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
@@ -64,13 +65,22 @@ async def main():
                 check('its corners snap to the grid (6 × 5 m)', abs(w_ - 6) < 1e-6 and abs(h_ - 5) < 1e-6, (w_, h_))
             check('the size chip shows under it', st['chip'] and '×' in st['chip']['t'], st['chip'])
             # Type the size: 8 × 5
-            await pg.click('#shapeChip'); await pg.wait_for_timeout(300)
-            check('tapping the size opens the number pad for the width', await pg.is_visible('#numpad') and 'Width' in await pg.inner_text('#npT'))
+            await pg.click('#shapeChip [data-k=w]'); await pg.wait_for_timeout(300)
+            check('tapping the width opens the number pad for the width', await pg.is_visible('#numpad') and 'Width' in await pg.inner_text('#npT'))
             await pg.keyboard.type('8'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
             check('then for the height', await pg.is_visible('#numpad') and 'Height' in await pg.inner_text('#npT'))
             await pg.keyboard.type('5'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
             st = await pg.evaluate("__P()"); g = st['strokes'][-1]['g']; (x0, y0), (x1, y1) = g['pts']
             check('typed 8 × 5 m, from the same first corner', abs(abs(x1 - x0) / PX - 8) < 1e-6 and abs(abs(y1 - y0) / PX - 5) < 1e-6 and abs(x0 / PX - 2) < 1e-6, g)
+            # 0.9.37: the height number opens the height alone
+            await pg.click('#shapeChip [data-k=h]'); await pg.wait_for_timeout(300); t = await pg.inner_text('#npT')
+            await pg.keyboard.type('5'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(400)
+            check('tapping the height opens the height alone', 'Height' in t and not await pg.is_visible('#numpad'), t)
+            # 0.9.37: the plan's size chip does not stay on screen in 3D, where it looked like the size of a shape on a face
+            before = (await pg.evaluate("__P()"))['chip']
+            await pg.evaluate("window.__3d(true)"); await pg.wait_for_timeout(2500); during = (await pg.evaluate("__P()"))['chip']
+            await pg.evaluate("window.__3d(false)"); await pg.wait_for_timeout(2000); after = (await pg.evaluate("__P()"))['chip']
+            check('the size chip hides in 3D and comes back in plan', before and not during and after, (before, during, after))
             check('the rectangle can be pulled up into a block', st['cands'] >= 1, st['cands'])
             # Line from the rectangle's corner: snaps to the corner, and keeps square
             await shape('line')
