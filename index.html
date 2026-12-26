@@ -211,9 +211,9 @@ body.placing #siteBar{display:flex}#siteBar .gp{display:flex;align-items:center;
 #diaCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 #diaBar{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:6px 8px 6px 16px;border-radius:18px;white-space:nowrap}body.hide #diaBar{transform:translate(-50%,-12px)}
 body.dia #diaBar{display:flex}#diaBar b{font-size:14px;font-weight:600}#diaBar .sub{margin-right:6px;max-width:180px;overflow:hidden;text-overflow:ellipsis}#diaBar .ib{width:40px;height:40px}
-body.dia #top,body.dia #tr,body.dia #sheets,body.dia #vcube,body.dia #areas,body.dia #dims,body.dia #gizLev,body.dia #elevTag{display:none!important}
+body.dia #top,body.dia #tr,body.dia #sheets,body.dia #vcube,body.dia #areas,body.dia #dims,body.dia #gizLev,body.dia #elevTag,body.wall #gizLev{display:none!important}
 /* The model stays pale in dark mode, and so is the ink: a dark edge keeps the two apart. */
-:root.dark #diaCv,:root.dark body.dia #ink{filter:drop-shadow(0 0 1px #17171A) drop-shadow(0 0 1px #17171A) drop-shadow(0 0 2px #17171A)}
+:root.dark #diaCv,:root.dark body.dia #ink,:root.dark body.wall #ink,:root.dark body.wall #live{filter:drop-shadow(0 0 1px #17171A) drop-shadow(0 0 1px #17171A) drop-shadow(0 0 2px #17171A)}
 .tgrid.notes .tcell{padding-left:0;padding-right:0;min-width:0}
 .syms{display:flex;gap:6px}.syms.four,.syms.six{display:grid;grid-template-columns:repeat(4,1fr)}.syms.six{grid-template-columns:repeat(6,1fr)}.syms.four button{height:64px}.shelf{display:flex;flex-direction:column;gap:6px}.shelf .syms{margin-bottom:6px}.syms button{flex:1;height:48px;border-radius:12px;background:var(--hair);display:flex;align-items:center;justify-content:center}.syms button.on{background:var(--ink);color:var(--onInk)}
 .pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;max-height:56vh;overflow:auto;touch-action:pan-y}.pages button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;touch-action:pan-y}
@@ -265,7 +265,7 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 #selPop .it .gi{width:44px;display:flex;justify-content:center}
 #selPop .it b{flex:1;font-size:14px;font-weight:500}
 #selPop .hd{font-size:12px;font-weight:600;color:var(--sub);padding:6px 10px 2px}
-body.selon #toast{bottom:auto;top:calc(84px + env(safe-area-inset-top));transform:translate(-50%,-12px)}
+body.selon #toast{bottom:auto;top:calc(84px + env(safe-area-inset-top));transform:translate(-50%,-12px)}body.wall.selon #toast{top:calc(134px + env(safe-area-inset-top))}
 body.selon #toast.show{transform:translate(-50%,0)}
 </style>
 <div id="sheets" class="panel chrome"></div>
@@ -531,6 +531,7 @@ const unseen = s => s.t === 'dimension' && !S.dims;
 let lastNote = (() => { const v = store.get('lastNote', 'dimension'); return NOTE_TOOLS.includes(v) ? v : 'dimension'; })();
 let lastPen = (() => { const v = store.get('lastPen', 'fineliner'); return INK_TOOLS.includes(v) ? v : 'fineliner'; })();
 let P = null;              // open project
+let wl = null;             // the elevation being drawn on (see Drawing in the elevations)
 let dg = null;             // the diagram being drawn over a 3D view (see Diagrams)
 let tool = S.mode === 'precise' ? 'shape' : 'fineliner';
 let panel = null;          // rail panel open
@@ -893,7 +894,7 @@ function frame() {
   // In plan, the blocks under the drawing follow edits to their lines too, and a moving selection's blocks with it.
   // At once for an edit to a selection; after a short pause while drawing, so the Pencil never waits for them.
   if (T && sel && sel.blocks && sel.blocks.size) render3D();
-  if (T && needMain && P && !dg) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); const later = () => { if (penDown) planBuild = setTimeout(later, 250); else if (!v3d) build3D(); }; planBuild = setTimeout(later, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
+  if (T && needMain && P && !dg && !wl) { prepSheets(); const k = sketchKey(); if (k !== planSketchKey) { planSketchKey = k; clearTimeout(planBuild); const later = () => { if (penDown) planBuild = setTimeout(later, 250); else if (!v3d) build3D(); }; planBuild = setTimeout(later, tool === 'cutter' && !penDown && !selBefore && !smoothSess ? 0 : 250); } }
   if (needMain) { needMain = false; flatView = true; drawScene(cx, W, Hh, DPR, V, { grid: true, sel: true }); flatView = flatRest = false; }
   if (needLive) { needLive = false; drawLive(); }
 }
@@ -914,6 +915,7 @@ function drawScene(ctx, w, h, dpr, v, opt) {
   if (!P) return;
   if (!(T && ctx === cx)) drawSite(ctx, v, dpr);
   if (opt.grid) drawGrid(ctx, w, h, v, dpr);
+  if (wl && opt.grid) { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 0.45; ctx.fillStyle = dark ? '#ECEAE5' : '#1D1D1F'; ctx.fillRect(0, v.y - 0.6, w, 1.2); ctx.globalAlpha = 1; }   // the ground
   drawFootprints(ctx, v, dpr);
   const [vx0, vy0, vx1, vy1] = boxShown(w, h, v);
   for (const sh of P.sheets) {
@@ -1019,7 +1021,7 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
 /* ---------- View ---------- */
 /* North is always up in plan: the sheet lies turned under the screen by however far north is from its top. Everything drawn
    keeps its own coordinates; only the view turns. */
-const northUp = () => dg ? 0 : -((P && P.north) || 0) * Math.PI / 180;
+const northUp = () => dg || wl ? 0 : -((P && P.north) || 0) * Math.PI / 180;
 const turnBy = (q, r) => { const c = Math.cos(r), s = Math.sin(r); return [q[0] * c - q[1] * s, q[0] * s + q[1] * c]; };
 const byScreen = (dx, dy, v = V) => { const q = turnBy([dx, dy], -(v.r || 0)); return [q[0] / v.z, q[1] / v.z]; };   // a way across the screen, on the sheet
 const toWorld = (x, y) => byScreen(x - V.x, y - V.y);
@@ -1367,9 +1369,10 @@ function moveGesture() {
     renderGuides(); return;
   }
   if (gest.target === 'sel' && cur.n === 1) { smartDrag(...byScreen(dx, dy).map((d, i) => gest.s0[i] + d)); need(); return; }
+  if (wl && cur.n === 1 && gest.max === 1 && S.pencilOnly && gest.target === 'canvas') { if (gest.moved > 6) wallTurn(); return; }
   if (dg) { if (gest.moved > 40 && !dg.told) { dg.told = true; toast('The view is locked while you draw on it. Tap the tick when done'); } return; }
   if (tilt) { tiltMove(cur.my); return; }
-  if (cur.n === 2 && gest.target === 'canvas' && !v3d && gest.base.d > 0 && dy < -28 && Math.abs(dy) > Math.abs(dx) * 2 && Math.abs(cur.d / gest.base.d - 1) < 0.12) { if (tiltStart(gest.base.my)) { tiltMove(cur.my); return; } }
+  if (cur.n === 2 && gest.target === 'canvas' && !v3d && !wl && gest.base.d > 0 && dy < -28 && Math.abs(dy) > Math.abs(dx) * 2 && Math.abs(cur.d / gest.base.d - 1) < 0.12) { if (tiltStart(gest.base.my)) { tiltMove(cur.my); return; } }
   if (gest.moved < 6 && cur.n === 1) return;
   if (cur.n === 1 && !S.pencilOnly) return;
   const v0 = gest.v0;
@@ -1417,6 +1420,7 @@ function tapCanvas() {
   if ($('#selPop').classList.contains('open')) { $('#selPop').classList.remove('open'); return; }
   if (panel || popOpen()) { closePops(); return; }
   if (sel) { clearSel(); return; }
+  if (wl) { const p = gest.p0; endWall(); tap3(...p); return; }   // a finger picks what is under it, as in 3D
   setChrome(!chrome);
 }
 let viewTimer = 0;
@@ -1424,7 +1428,7 @@ function viewChanged() {
   if (st) placeSiteTool();
   need(); if (T && !v3d) { camFromPlan(); render3D(); }
   if (guide === 'ruler' || guide === 'protractor') renderGuides();
-  clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z, r: V.r }; dirty(true); } }, 600);
+  clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P && !wl) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z, r: V.r }; dirty(true); } }, 600);
 }
 
 /* Pen: draw, erase, cut */
@@ -1440,7 +1444,7 @@ const tipPress = e => clamp(e.pressure || 0, 0.02, 1);
 function wakeLayer() { const s = activeSheet(); if (s.visible) return; s.visible = true; dirty(); need(); renderSheets(); renderAreas(); if (T) build3D(); toast(s.name + ' was off, so it is back on'); }
 function startPen(e, touchDraw) {
   closePops(); wakeLayer();
-  const sp = [e.clientX, e.clientY], w = toWorld(...sp);
+  const sp = [e.clientX, e.clientY], w = toWorld(...sp); if (wl) wallDepth(w, sp);
   penDown = { id: e.pointerId, touchDraw, t: tool, last: sp, lastMove: performance.now(), snapped: false, screen: [sp] };
   try { stage.setPointerCapture(e.pointerId); } catch (_) {}
   if (tf) { if (tf.kind === 'trim') { live = { kind: 'trim', hit: findTrim(w, 14) }; need('live'); } return; }
@@ -1713,6 +1717,7 @@ const KIND_IC = {
 const toolIc = inner => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 // Tool icons: what is there now is faint, what the tool makes is solid.
 const TOOL_IC = {
+  wallWay: toolIc('<path d="M12 4v16" opacity=".45"/><path d="M9 12H3m2.5-2.5L3 12l2.5 2.5M15 12h6m-2.5-2.5L21 12l-2.5 2.5"/>'),
   play: toolIc('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
   stop: toolIc('<rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor"/>'),
   offset: toolIc('<path d="M10 20V10h10" opacity=".4"/><path d="M4 20V4h16"/>'),
@@ -1830,7 +1835,7 @@ function renderSelPop(kind) {
     // With two blocks picked, join, cut and overlap are in the bar; until then they wait here, faint, and a tap says what to pick.
     const st = selStrokes(), nb = selBlocks().length, cell = (act, ic, t, ok) => `<button class="tcell${ok ? '' : ' na'}" data-act="${act}"${ok ? '' : ' disabled'}>${ic}<b>${t}</b></button>`;
     pop.innerHTML = `<div class="mgrid">${cell('selScale', TOOL_IC.scale, 'Scale', true)}${dg ? '' : cell('selRepeat', TOOL_IC.repeat, 'Repeat', true)}${cell('selDup', TOOL_IC.dup, 'Duplicate', true)}
-      ${cell('selFlip" data-v="h', SEL_IC.flip, 'Flip across', true)}${cell('selFlip" data-v="v', TOOL_IC.flipV, 'Flip down', true)}${dg ? '' : cell('selPopSheet', SEL_IC.sheet, 'To layer', st.length || nb)}
+      ${cell('selFlip" data-v="h', SEL_IC.flip, 'Flip across', true)}${cell('selFlip" data-v="v', TOOL_IC.flipV, 'Flip down', true)}${dg || wl ? '' : cell('selPopSheet', SEL_IC.sheet, 'To layer', st.length || nb)}
       ${cell('selClean', TOOL_IC.clean, 'Clean up', st.some(canClean))}${cell('selSmooth', SEL_IC.smooth, 'Smooth', st.some(canSmooth))}${cell('selTrim', TOOL_IC.trim, 'Trim, extend', st.some(s => !isNote(s)))}
       ${nb !== 2 && blocks().length > 1 ? [['join', 'Join'], ['cut', 'Cut out'], ['both', 'Overlap']].map(([k, t]) => `<button class="tcell na" data-act="selJoin" data-v="${k}" aria-disabled="true">${TOOL_IC[k]}<b>${t}</b></button>`).join('') : ''}</div>`;
   } else if (kind === 'smooth') {
@@ -1926,10 +1931,14 @@ function commitMove() {
 function clearSel() { smoothSess = null; smartEnd(); if (tf) endTf(); if (!sel) return; commitMove(); const hadB = !!((sel.blocks && sel.blocks.size) || sel.xf); sel = null; selBefore = null; need(); renderRail(); if (hadB && T) build3D(); if (['colour', 'size', 'opacity'].includes(panel) && tool === 'cutter') { panel = null; renderPanel(); } }
 
 /* ---------- Undo ---------- */
-function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
+function record(sh, before) {
+  if (wl && sh === wl.sh) { const was = new Map(before.map(s => [s.id, s.z])); for (const s of sh.strokes) if (s.z === undefined) { const z = was.has(s.id) ? was.get(s.id) : wl.z; if (z) s.z = z; } }   // a new line on an elevation stands on the plane it was drawn on
+  H.push({ id: sh.id, before, after: sh.strokes.slice() }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 // Adding, copying, deleting or reordering layers is one step, with the blocks as they were.
 function recordLayers(before, active, bBefore) { H.push({ sheets: { before, after: P.sheets.slice() }, act: { before: active, after: P.active }, blocks: { before: bBefore, after: blocks().slice() } }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 function applyEntry(e, key) {
+  if (e.id && wallById(e.id)) { wallById(e.id).strokes = e[key].slice(); if (faceSel && faceSel.wall) faceSel = null; if (T && v3d) build3D(); return; }
+  if (wl && !e.dia) { endWall(); applyEntry(e, key); setTimeout(tryWall, 0); return; }
   if (e.dia) { putView(e.dia, e[key], e.i); return; }
   if (e.site) { P.site = serial(e.site[key]); siteChanged(); renderSitePop(); renderTop(); return; }
   const layers = () => { if (e.sheets) P.sheets = e.sheets[key].slice(); };
@@ -1981,7 +1990,7 @@ let saveT = 0, lastVersion = {};
 function dirty(quiet) { if (!P) return; P.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => { if (penDown) dirty(quiet); else saveNow(); }, quiet ? 1500 : 800); }   // never in the middle of a stroke
 async function saveNow() {
   clearTimeout(saveT); if (!P) return;
-  const R = dg ? diaKeep() : P, data = serial(R); data.thumb = dg ? R.thumb : thumb();
+  const R = dg ? diaKeep() : wl ? wl.real : P, data = serial(R); data.thumb = dg ? R.thumb : asReal(thumb); if (data.walls) data.walls = data.walls.filter(w => w.strokes.length);
   R.thumb = data.thumb;
   try {
     await tx('projects', 'readwrite', os => os.put(data));
@@ -2005,7 +2014,7 @@ function blank(name) {
   return { format: 'ideate', v: 1, id: uid(), name, created: Date.now(), updated: Date.now(), sheets: [g], active: g.id, layers: 1, grid: { style: 'dots', spacing: 1, opacity: 0.6 }, f2f: 4.5, gf: 4.5, tf: 4.5, pens: {}, view: null };
 }
 function load(p) {
-  if (dg) endDia(); if (P) saveNow();
+  if (dg) endDia(); if (wl) endWall(); if (P) saveNow();
   P = p; if (P.blocks) P.blocks = P.blocks.map(dropStrayHoles);
   // Marks left by earlier versions: lines snapped to almost nothing (under 5 cm), made by holding the Pencil on a corner.
   (P.sheets || []).forEach(sh => { sh.strokes = sh.strokes.filter(x => !(x.crisp && x.fit && !x.g && fitSpan(x.p) < 0.05 * PXM)); });
@@ -2013,6 +2022,7 @@ function load(p) {
   if (P.pens.tone && !P.pens.tone.wash) Object.assign(P.pens.tone, { pr: true, wash: true, o: P.pens.tone.o === 0.35 ? 0.5 : P.pens.tone.o });   // and before Tone became watercolour
   P.grid = P.grid || { style: 'dots', spacing: 1, opacity: 0.6 }; P.blocks = (P.blocks || []).map(b => b.clean || (b.ops && b.ops.length) ? b : Object.assign({}, b, { pts: cleanFootprint(b.pts), clean: true })).map(b => b.free ? b : squareBlock(b)); blkSel = null; faceSel = null; floorSel = null; if (!(P.gf > 0)) P.gf = P.f2f || 4.5; if (!(P.tf > 0)) P.tf = P.f2f || 4.5;
   for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
+  P.walls = (P.walls || []).filter(w => w.strokes && w.strokes.length && P.sheets.some(s => s.id === w.layer));
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
   if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
   stopSun(); if (st) endSiteTool(); H = []; F = []; for (const [id, p] of pics) if (p.cv && !(P.site || []).some(s => s.pic === id)) pics.delete(id); if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
@@ -2109,6 +2119,7 @@ function renderTL() {
   b[1].classList.toggle('off', !H.length); b[2].classList.toggle('off', !F.length);
 }
 function renderTop() {
+  if (wl) { asReal(renderTop); return; }
   const btn = ([k, label]) => {
     const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'sun' && (sunLit() || $('#sunPop').classList.contains('open'))) || (k === 'site' && ((P && (P.site || []).some(s => s.on)) || $('#sitePop').classList.contains('open'))) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${k === 'snap' && snapLit() ? ' lit' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-expanded="${$('#snapPop').classList.contains('open')}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
@@ -2295,7 +2306,7 @@ function renderPanel() {
     rp.style.width = '320px'; const cell = (t, k, n, ic) => `<button class="${tool === t && pen(t).k === k ? 'on' : ''}" data-act="shelf" data-v="${t}:${k}" aria-pressed="${tool === t && pen(t).k === k}" aria-label="${n}" title="${n}">${ic}</button>`, life = t => Object.keys(LIFE).filter(k => LIFE[k].cat === t).map(k => cell(t, k, LIFE[k].name, lifeIcon(k))).join('');
     rp.innerHTML = `<span class="lbl">Library</span>
     <div class="shelf"><span class="sub">People</span><div class="syms four">${life('person')}</div><span class="sub">Trees</span><div class="syms six">${life('tree')}</div><span class="sub">Symbols</span><div class="syms">${Object.keys(SYMS).map(k => cell('symbol', k, SYMS[k].name, symIcon(k))).join('')}</div></div>
-    <div class="sub">${dg ? 'People and trees come out at the right size for where you tap. Draw a line up to make one taller.' : 'People and trees are at their real size: seen from above on the plan, standing up in 3D. A tap on a roof puts them on it.'}</div>`;
+    <div class="sub">${wl ? 'People and trees are at their real size here, seen from the side. Tap where the feet go.' : dg ? 'People and trees come out at the right size for where you tap. Draw a line up to make one taller.' : 'People and trees are at their real size: seen from above on the plan, standing up in 3D. A tap on a roof puts them on it.'}</div>`;
   }
   if (panel === 'colour') {
     rp.style.width = '320px';
@@ -2386,6 +2397,7 @@ function renderGuideBar() {
 let fadeRow = null;   // the layer whose opacity slider is open
 const pct = s => Math.round(opOf(s) * 100) + '%', liftOf = s => (s.height > 0 ? '+' : '') + r2(s.height) + ' m';
 function renderSheets() {
+  if (wl) { asReal(renderSheets); return; }
   if (layDrag) return;   // a layer is under the finger: the list is drawn again when it lands
   const el = $('#sheets'), act = activeSheet(), top = $('#sheets .llist') ? $('#sheets .llist').scrollTop : 0;
   el.classList.toggle('closed', !sheetsOpen);
@@ -2515,7 +2527,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.50 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.51 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2570,6 +2582,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, v = b.dataset.v;
   if (dg && ['library', 'plan', 'settings'].includes(a)) endDia();
+  if (wl && offWall(b)) endWall();
   if (['drawMode', 'shapeBtn', 'shape', 'penBtn', 'quick', 'tool', 'noteBtn', 'note'].includes(a)) { if (tf) endTf(); if (noteDraft) { noteDraft = null; need('live'); } }   // another tool puts this one down
   switch (a) {
     case 'library': openLibrary(); break;
@@ -2610,6 +2623,7 @@ document.addEventListener('click', async e => {
     }
     case 'blkToSheet': { $('#bsPop').classList.remove('open'); moveBlockToSheet(blkSel, v); break; }
     case 'fTool': if (faceEd) { faceEd.tool = v; toast({ line: 'Draw a line across the face', rect: 'Draw a rectangle on the face', circle: 'Draw a circle from its centre' }[v]); refreshPill(); } break;
+    case 'wallWay': if (faceSel && faceSel.wall) { faceSel.way = -wallWay(); build3D(); refreshPill(); } break;
     case 'fSplit': if (faceEd) splitAtLine(); break;
     case 'fRepeat': startFaceRepeat(); break;
     case 'selJoin': combineBlocks(v); break;
@@ -2692,12 +2706,13 @@ document.addEventListener('click', async e => {
     case 'shDup': {
       closePops(); if (sel) clearSel(); const was = P.sheets.slice(), a0 = P.active, bb = blocks().slice(), s = P.sheets.find(x => x.id === v), c = Object.assign(newLayer(s), { name: s.name + ' copy', visible: true, strokes: s.strokes.map(k => Object.assign({}, k, { id: uid() })) }); if (s.op) c.op = s.op;
       P.blocks = blocks().concat(blocks().filter(k => k.sheet === s.id).map(k => Object.assign(serial(k), { id: uid(), sheet: c.id })));
+      if (P.walls) P.walls = P.walls.concat(P.walls.filter(w => w.layer === s.id && w.strokes.length).map(w => Object.assign({}, w, { id: uid(), layer: c.id, strokes: w.strokes.map(k => Object.assign({}, k, { id: uid() })) })));
       P.active = c.id; recordLayers(was, a0, bb); need(); renderSheets(); renderAreas(); if (T) build3D(); break;
     }
     case 'shDel': {
       closePops(); if (P.sheets.length < 2) { toast('A project keeps at least one layer'); break; }
       const s = P.sheets.find(x => x.id === v);
-      if ((s.strokes.length || blocks().some(b => b.sheet === v)) && !(await confirmBox('Delete ' + s.name + '?', 'Everything on it goes too.', 'Delete'))) break;
+      if ((s.strokes.length || (P.walls || []).some(w => w.layer === v && w.strokes.length) || blocks().some(b => b.sheet === v)) && !(await confirmBox('Delete ' + s.name + '?', 'Everything on it goes too.', 'Delete'))) break;
       if (sel) clearSel(); const at = P.sheets.indexOf(s), was = P.sheets.slice(), a0 = P.active, bb = blocks().slice(); if (T) { blkSel = faceSel = floorSel = null; stkOpen = false; renderStack(); refreshPill(); }
       P.sheets = P.sheets.filter(x => x.id !== v); if (P.blocks) P.blocks = P.blocks.filter(b => b.sheet !== v); if (T) build3D(); renderAreas(); if (P.active === v) P.active = P.sheets[Math.max(0, at - 1)].id; recordLayers(was, a0, bb); dirty(); need(); renderSheets(); break;
     }
@@ -2774,7 +2789,7 @@ addEventListener('keydown', e => {
    box changes, when the app comes back into view, and before every redraw. */
 function fitWindow() {
   if (innerWidth === W && innerHeight === Hh) return false;
-  const ox = W, oy = Hh; resize(); if (dg) diaFit(); else { V.x += (W - ox) / 2; V.y += (Hh - oy) / 2; } placeGuideIfOff(); renderGuides(); resize3D(); return true;
+  const ox = W, oy = Hh; resize(); if (dg) diaFit(); else if (wl) wallFit(); else { V.x += (W - ox) / 2; V.y += (Hh - oy) / 2; } placeGuideIfOff(); renderGuides(); resize3D(); return true;
 }
 addEventListener('resize', fitWindow); addEventListener('pageshow', fitWindow); document.addEventListener('visibilitychange', fitWindow);
 if (window.ResizeObserver) new ResizeObserver(fitWindow).observe(stage);
@@ -3109,7 +3124,7 @@ function standBlock(o, mv) {
   const at = V3.sub([0, 0, y0], c), a = [at[0] * k, at[1] * k, at[2]], w = V3.add(c2, R ? R3.at(R, a) : a); o.position.set(w[0], w[2], w[1]); if (R) o.quaternion.copy(threeTurn(R)); else o.quaternion.identity(); o.scale.set(k, 1, k);
 }
 function build3D() {
-  if (!T || dg) return;   // under a diagram the model stands still
+  if (!T || dg || wl) return;   // under a diagram, or while an elevation is drawn on, the model stands still
   followSketch();   // first, so blocks are drawn with the outline their lines have now
   const { THREE, gBlocks, gSketch, gCand, scene } = T, pc = pal3();
   scene.background = new THREE.Color(pc.bg);
@@ -3184,7 +3199,7 @@ function build3D() {
       gCand.add(m);
     }
   }
-  buildLife(); siteScene(); placeSun(); T.built = true; builtKey = sketchKey();
+  wallCands(THREE, pc); buildLife(); siteScene(); placeSun(); T.built = true; builtKey = sketchKey();
   if (v3d) sheets3Update();
   render3D();
 }
@@ -3323,6 +3338,7 @@ function contentBox() {
   let b = null; const add = (x, y) => { b = b ? [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)] : [x, y, x, y]; };
   for (const k of blocks()) planRing(k).forEach(q => add(q[0], q[1]));
   for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) { if (unseen(s)) continue; const g = geom(s).bbox; add(g[0], g[1]); add(g[2], g[3]); }
+  if (T) for (const { w } of wallsSeen()) for (const z of zsOf(w.strokes)) { const g = sheetBox(w); for (const u of [g[0], g[2]]) { const q = wallAt(w.th, u, 0, z); add(q[0] * PXM, q[1] * PXM); } }
   return b;
 }
 function frameAll() {
@@ -3336,7 +3352,7 @@ const ELEV = { N: { th: Math.PI, name: 'North' }, E: { th: Math.PI / 2, name: 'E
 const fovOf = mm => 2 * Math.atan(12 / mm) * 180 / Math.PI;   // 35 mm-film equivalent, measured on the short side
 function placeCamera() {
   const { THREE, persp, ortho, cam, r, sun } = T, w = innerWidth, h = innerHeight;
-  if (cam.elev) { cam.th = ELEV[cam.elev].th - (P.north || 0) * Math.PI / 180; cam.ph = cam.elev === 'T' ? 0.0005 : cam.elev === 'B' ? Math.PI - 0.0005 : Math.PI / 2; }
+  if (cam.elev) { cam.th = elevNow(cam.elev); cam.ph = cam.elev === 'T' ? 0.0005 : cam.elev === 'B' ? Math.PI - 0.0005 : Math.PI / 2; }
   persp.fov = fovOf(lensEff(cam)); const dE = dEff(cam);
   const dir = new THREE.Vector3(Math.sin(cam.ph) * Math.sin(cam.th), Math.cos(cam.ph), Math.sin(cam.ph) * Math.cos(cam.th));
   const tgt = new THREE.Vector3(cam.tx, cam.ty, cam.tz);
@@ -3362,7 +3378,9 @@ let r3 = 0;
 function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => {
   r3 = 0;
   // In plan the scene sits under the drawing and shows only the blocks; in 3D the sheets, shapes and handles too.
-  const in3 = v3d || !!dg; if (S3) S3.g.visible = in3; T.gCand.visible = in3; T.gSketch.visible = in3; if (!v3d) T.gGizmo.visible = false;
+  const in3 = v3d || !!dg; if (S3) { S3.g.visible = in3 || !!wl; if (S3.live) S3.live.m.material.opacity = wl ? 0 : 1; } T.gCand.visible = in3;
+  for (const e of wallTex.values()) e.m.material.visible = !(wl && e.w === wl.sh.id);   // the one being drawn on lies over the picture instead
+  T.gSketch.visible = in3; if (!v3d) T.gGizmo.visible = false;
   // The fill of a closed shape is out of the way while the lines round it move.
   { const ids = selMoving() ? [...sel.ids] : []; for (const o of T.gCand.children) if (o.userData.src) o.visible = !ids.some(i => o.userData.src.includes(i)); }
   // Blocks in a selection being moved follow it on screen until the move is applied.
@@ -3394,6 +3412,9 @@ function pick(x, y) {
 let g3 = null;
 function d3Down(e) {
   e.preventDefault();
+  if (!faceEd && faceSel && faceSel.wall && e.button <= 0 && gizmoHit(e.clientX, e.clientY)) { wgripDown(e); return; }
+  // The Pencil on an elevation draws, whatever was picked.
+  if (wallView() && !faceEd && !tf && !T.pointers.size && (e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.altKey))) { closePops(); clearSel(); const was = blkSel || faceSel; blkSel = faceSel = floorSel = null; stkOpen = false; renderStack(); if (was) build3D(); startWall(); startPen(e, false); return; }
   if (faceEd && e.button <= 0 && gizmoHit(e.clientX, e.clientY)) { fgripDown(e); return; }
   if (!faceEd && sel && sel.xf && e.button <= 0) { const k = xfHit(e.clientX, e.clientY); if (k) { xfDown(e, k); return; } }
   if (faceEd && faceDown(e)) return;
@@ -3471,6 +3492,7 @@ function tap3(x, y) {
     }
     floorSel = null; blkSel = hit.id; refreshPill(); build3D(); renderAreas(); return;
   }
+  if (hit && hit.kind === 'cand' && hit.wall) { tapWall(hit); return; }
   if (hit && hit.kind === 'cand') {
     // A second tap on the same region within a moment picks the whole shape, holes and all.
     const now = performance.now(), twice = lastCandTap && lastCandTap.src === hit.src && now - lastCandTap.t < 450, again = twice && hit.whole, w = toPlan(hit.point), part = twice && !again && hit.parts && partAt(P.sheets.find(x => x.id === hit.sheet), hit.z, [w[0] * PXM, w[1] * PXM]);
@@ -3489,7 +3511,7 @@ function fitFootprint(pts, sheetId) { const ex = sheetId && exactFootprint(sheet
 // A shape drawn in Precise is already exact: its block takes the shape as drawn (a circle stays round, a rounded corner
 // stays rounded), not a cleaned-up version of the outline.
 function exactFootprint(sheetId, pts) {
-  const sh = P.sheets.find(x => x.id === sheetId); if (!sh) return null;
+  const sh = P.sheets.find(x => x.id === sheetId) || wallById(sheetId); if (!sh) return null;
   const bb = q => { const xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }, b0 = bb(pts), a0 = polyArea(pts), tol = Math.max(3, 0.05 * Math.max(b0[2] - b0[0], b0[3] - b0[1]));
   for (const st of sh.strokes) {
     const g = st.g; if (!g || !(g.type === 'circle' || g.type === 'rect' || g.type === 'polygon' || ((g.type === 'poly' || g.type === 'path') && g.closed))) continue;
@@ -3657,7 +3679,13 @@ function placePill() {
     const g = gizmoRect(), fr = screenRect(prof.flat().map(q => faceAt(q[0], q[1], faceEd.d || 0)));
     placeClear(el, top, [unionRect([g, fr, ...sizes]), unionRect([g, ...sizes]), g]);
     return;
-  } const b = blocks().find(k => k.id === blkSel) || (faceSel ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, z: faceSel.z, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
+  }
+  if (v3d && faceSel && faceSel.wall && !blkSel) {
+    const f = faceSel, id = 'wall:' + f.src; if (!el.classList.contains('open') || el.dataset.id !== id) { el.dataset.id = id; renderWallPill(el); el.classList.add('open'); }
+    const b = boxOfPts(f.pts), th = wallById(f.wall).th, at = (u, v) => wallAt(th, u, v, f.z + (f.d || 0)), g = gizmoRect(), fr = screenRect([at(b[0], b[1]), at(b[2], b[1]), at(b[2], b[3]), at(b[0], b[3])]);
+    placeClear(el, project3(toThree(T.THREE, at((b[0] + b[2]) / 2, b[1]))), [unionRect([g, fr]), fr, g]); return;
+  }
+  const b = blocks().find(k => k.id === blkSel) || (faceSel && !faceSel.wall ? { id: 'face:' + faceSel.src, sheet: faceSel.sheet, z: faceSel.z, pts: faceSel.pts, holes: faceSel.holes, h: 0, face: true } : null);
   if (!v3d || !b) { el.classList.remove('open'); return; }
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h])));
@@ -3816,8 +3844,8 @@ function glide(to, then) {
   camAnim = requestAnimationFrame(step);
 }
 function elevFrame(k) {
-  const b = contentBox(), hmax = Math.max(3, ...blocks().map(topOf)), c = T.cam, f = {};
-  if (!b) return f;
+  const b = contentBox(), hmax = Math.max(3, ...blocks().map(topOf), ...wallsSeen().map(k => -sheetBox(k.w)[1] / PXM)), c = T.cam, f = {};
+  if (!b) { if (!ELEV[k].plan) f.ty = c.d * Math.tan(20 * Math.PI / 180) * 0.55; return f; }   // nothing yet: the ground low in the view
   f.tx = (b[0] + b[2]) / 2 / PXM; f.tz = (b[1] + b[3]) / 2 / PXM;
   if (k === 'T' || k === 'B') { f.ty = k === 'B' ? hmax * 0.3 : 0; f.d = Math.max((b[3] - b[1]) / PXM * 0.7, (b[2] - b[0]) / PXM * 0.7 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); }
   else { const span = Math.max((b[2] - b[0]) / PXM, (b[3] - b[1]) / PXM); f.ty = hmax * 0.42; f.d = Math.max(hmax * 0.8, span * 0.75 * innerHeight / innerWidth, 8) / Math.tan(20 * Math.PI / 180); }
@@ -3828,23 +3856,23 @@ function phTwo(ph) { const c = T.cam, lo = 0.42, eye = Math.acos(clamp((1.6 - c.
 function goElev(k) {
   if (k === 'T') { backToPlan(); return; }
   if (!v3d) enterUnified(false);
-  const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
-  const th = ELEV[k].th - (P.north || 0) * Math.PI / 180, ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
+  if (wl) endWall(); goingPlan = false; const c = T.cam; if (!c.elev) preElev = Object.assign({}, c);
+  const th = elevNow(k), ph = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2;
   c.elev = null;
-  glide(Object.assign({ th, ph }, elevFrame(k)), () => { c.elev = k; if (VC) VC.pick = null; renderTop(); renderViews(); render3D(); });
+  glide(Object.assign({ th, ph }, elevFrame(k)), () => { c.elev = k; if (VC) VC.pick = null; renderTop(); renderViews(); render3D(); tryWall(); });
 }
 // Any direction from the cube: an edge or a corner. Keeps the camera type you're in.
 function goDir(v) {
-  const c = T.cam; if (c.elev) { c.elev = null; }
+  if (wl) endWall(); const c = T.cam; if (c.elev) { c.elev = null; }
   const nr = (P.north || 0) * Math.PI / 180, x = v[0] * Math.cos(nr) - v[2] * Math.sin(nr), z = v[0] * Math.sin(nr) + v[2] * Math.cos(nr), y = v[1];
   const L = Math.hypot(x, y, z), th = Math.atan2(x / L, z / L), ph = Math.acos(clamp(y / L, -1, 1));
   glide({ th, ph: c.two && !c.axo ? phTwo(ph) : clamp(ph, 0.06, 3.08) }, () => { renderTop(); renderViews(); });
 }
 function leaveElev(keepPose) {
-  const c = T.cam; if (!c.elev) return;
+  if (wl) endWall(); const c = T.cam; if (!c.elev) return;
   const was = c.elev; c.elev = null;
   if (!keepPose && preElev) { Object.assign(c, preElev, { elev: null }); }
-  else { c.th = ELEV[was].th - (P.north || 0) * Math.PI / 180; c.ph = was === 'T' ? 0.6 : was === 'B' ? 2.4 : 1.35; }
+  else { c.th = elevNow(was); c.ph = was === 'T' ? 0.6 : was === 'B' ? 2.4 : 1.35; }
   renderTop(); renderViews(); render3D();
 }
 function setLens(mm) {
@@ -3994,7 +4022,7 @@ addEventListener('pointermove', e => {
   if (!cubeG || e.pointerId !== cubeG.id) return;
   const dx = e.clientX - cubeG.x0, dy = e.clientY - cubeG.y0;
   if (!cubeG.moved && Math.hypot(dx, dy) < 5) return;
-  if (!cubeG.moved) { cubeG.moved = true; showHl(null); if (cubeG.press) VC.pick = null; cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = ELEV[k].th - (P.north || 0) * Math.PI / 180; T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
+  if (!cubeG.moved) { cubeG.moved = true; showHl(null); if (cubeG.press) VC.pick = null; cancelAnimationFrame(camAnim); if (T.cam.elev) { const k = T.cam.elev; T.cam.elev = null; T.cam.th = cubeG.th0 = elevNow(k); T.cam.ph = cubeG.ph0 = k === 'T' ? 0.0005 : k === 'B' ? Math.PI - 0.0005 : Math.PI / 2; } }
   // The cube turns under your finger; the view turns with it.
   T.cam.th = cubeG.th0 - dx * 0.014;
   if (!cubeG.ring) T.cam.ph = T.cam.two && !T.cam.axo ? phTwo(cubeG.ph0 - dy * 0.012) : clamp(cubeG.ph0 - dy * 0.012, 0.0005, Math.PI - 0.0005);
@@ -4025,7 +4053,7 @@ function renderCam(force) {
   let box = el.querySelector('.vcs'); if (!box) { box = document.createElement('div'); box.className = 'vcs'; el.appendChild(box); }
   box.innerHTML = `<div class="seg">${[['persp', '3-pt'], ['two', '2-pt'], ['axo', 'Axo']].map(([v, t]) => `<button data-act="vmode" data-v="${v}" class="${!c.elev && mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
     <button class="vrow${popSec === 'lens' ? ' on' : ''}" data-act="vpop" data-v="lens" aria-label="Lens" data-tip>${WORD_IC.lens}<b>${c.axo || c.elev ? '–' : Math.round(c.lens || 33) + ' mm'}</b></button>
-    <button class="vrow${popSec === 'views' ? ' on' : ''}" data-act="vpop" data-v="views" aria-label="Saved views" data-tip>${WORD_IC.views}<b>${(P.views || []).length}</b></button>${v3d ? `<button class="vrow" data-act="dia" aria-label="Draw a diagram over this view" data-tip>${WORD_IC.dia}<b>Diagram</b></button>` : ''}`;
+    <button class="vrow${popSec === 'views' ? ' on' : ''}" data-act="vpop" data-v="views" aria-label="Saved views" data-tip>${WORD_IC.views}<b>${(P.views || []).length}</b></button>${v3d || wl ? `<button class="vrow" data-act="dia" aria-label="Draw a diagram over this view" data-tip>${WORD_IC.dia}<b>Diagram</b></button>` : ''}`;
 }
 function viewThumb() {
   try { const pic = view3DCanvas(), k = document.createElement('canvas'), w = 240, h = Math.round(240 * innerHeight / innerWidth); k.width = w; k.height = h; k.getContext('2d').drawImage(pic, 0, 0, w, h); return k.toDataURL('image/jpeg', 0.7); } catch (e) { return null; }
@@ -4795,9 +4823,9 @@ addEventListener('pointerup', e => { if (!fgrip || e.pointerId !== fgrip.id) ret
 // The push-pull handle: a 3D arrow standing on the face, square to it, at the middle of what will move.
 function faceCentre() { const prof = faceProfile(); if (prof.rep) return shapeMid(prof.shape); let cu = 0, cv = 0, n = 0; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; })); return [cu / n, cv / n]; }
 function buildGizmo(THREE) {
-  const g = T.gGizmo; clearGroup(g); g.visible = false;
-  if (!faceEd || faceEd.sel === -2 || (tf && tf.face)) return;
-  const pl = faceEd.plane, [cu, cv] = faceCentre(), c = faceAt(cu, cv, (faceEd.d || 0) + 0.01);
+  const g = T.gGizmo; clearGroup(g); g.visible = false; const wf = !faceEd && faceSel && faceSel.wall ? wallPlane(faceSel) : null;
+  if (!wf && (!faceEd || faceEd.sel === -2 || (tf && tf.face))) return;
+  const way = wf && V3.mul(wf.N, faceSel.d ? Math.sign(faceSel.d) : wallWay()), c = wf ? V3.add(wf.o, V3.mul(wf.N, faceSel.d || 0)) : faceAt(...faceCentre(), (faceEd.d || 0) + 0.01);
   const ink = dark ? 0xECEAE5 : 0x1D1D1F, mat = new THREE.MeshBasicMaterial({ color: ink, depthTest: false, transparent: true });
   const ring = new THREE.MeshBasicMaterial({ color: SEL_TINT, depthTest: false, transparent: true, side: THREE.DoubleSide });
   // Built along +Y, one unit long; turned to the face's normal and scaled each frame to keep a steady size on screen.
@@ -4809,7 +4837,7 @@ function buildGizmo(THREE) {
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.92, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 0.68; hit.userData.gizmo = true;
   [shaft, head, foot, dot, hit].forEach(m => { m.renderOrder = 10; g.add(m); });
   g.position.copy(toThree(THREE, c));
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(THREE, wayStand(faceBlock(), pl.N)).normalize());
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), toThree(THREE, way || wayStand(faceBlock(), faceEd.plane.N)).normalize());
   g.visible = true; sizeGizmo();
 }
 function sizeGizmo() {
@@ -4868,7 +4896,7 @@ function lensEff(c) { const u = c.lens || 33, e = clamp(c.ph / 0.5, 0, 1), s = e
 function dEff(c) { return c.d * Math.tan(fovOf(c.lens || 33) * Math.PI / 360) / Math.tan(fovOf(lensEff(c)) * Math.PI / 360); }
 // Match the camera to the plan view: same centre, same scale, north up.
 function camFromPlan() {
-  if (!T || dg) return; const c = T.cam;
+  if (!T || dg) return; if (wl) { camFromWall(); return; } const c = T.cam;
   c.elev = null; c.axo = false; c.th = V.r; c.ph = 0.0005; c.ty = 0;
   [c.tx, c.tz] = toWorld(W / 2, Hh / 2).map(q => q / PXM);
   c.d = (Hh / 2) / V.z / PXM / Math.tan(fovOf(c.lens || 33) * Math.PI / 360);
@@ -4891,10 +4919,10 @@ function enterUnified(anim, quick) {
 }
 let goingPlan = false, planSketchKey = '', planBuild = 0, builtKey = '';
 // The lines on every sheet, as one key: it changes whenever any of them does.
-const sketchKey = () => P.sheets.map(x => strokesKey(x.strokes)).join('/');
+const sketchKey = () => P.sheets.concat(P.walls || []).filter(x => !x.layer || x.strokes.length).map(x => strokesKey(x.strokes)).join('/');
 function backToPlan() {
-  if (!T || !v3d || goingPlan) return;
-  if (faceEd) commitFace();
+  if (!T || !(v3d || wl) || goingPlan) return;
+  if (faceEd) commitFace(); if (wl) endWall();
   const c = T.cam; if (c.elev) c.elev = null; c.axo = false; goingPlan = true;
   glide({ th: northUp(), ph: 0.0005, ty: 0 }, () => { goingPlan = false; planFromCam(); exit3D(); camFromPlan(); render3D(); });
 }
@@ -4995,7 +5023,7 @@ function sheets3Update(force, prep) {
     } else e.far.m.visible = false;
   }
   for (const [id, e] of S3.sheets) if (!seen.has(id)) { e.near.m.visible = e.far.m.visible = false; }
-  dropPlanes();
+  dropPlanes(); if (v3d) walls3Update();
   if (prep) return;
   live3(); render3D();
 }
@@ -5006,7 +5034,7 @@ function dropPlanes() {
 }
 // In plan, once things settle, draw the sheets for the view straight above, ready for the next tilt.
 let prepT = 0;
-function prepSheets() { clearTimeout(prepT); if (dg) return; prepT = setTimeout(() => { if (penDown || touches.size) { prepSheets(); return; } if (T && !dg && !v3d && !tilt && P) {
+function prepSheets() { clearTimeout(prepT); if (dg || wl) return; prepT = setTimeout(() => { if (penDown || touches.size) { prepSheets(); return; } if (T && !dg && !wl && !v3d && !tilt && P) {
   camFromPlan(); const cam = placeCamera(); sheets3Update(false, true);
   // Send the new pictures to the graphics card now (drawn once with the sheets showing, then again without, in the same moment), so the tilt doesn't stall on them.
   if (S3) { S3.g.visible = true; T.r.render(T.scene, cam); S3.g.visible = false; T.r.render(T.scene, cam); }
@@ -5144,6 +5172,7 @@ function renderStack() {
 
 /* Areas panel, bottom left: floor area per block and in total. */
 function renderAreas() {
+  if (wl) { asReal(renderAreas); return; }
   const el = $('#areas'), list = blocks();
   if (!list.length) { el.classList.remove('open'); return; }
   el.classList.add('open'); el.classList.toggle('closed', !areasOpen);
@@ -5173,7 +5202,7 @@ async function enter3D() {
   if (!T) { try { toast('Opening 3D…'); await loadThree(); } catch (e) { toast("3D couldn't load. Check the connection and try again"); return; } init3D(); }
   enterUnified(true);
 }
-function exit3D() { if (tf && tf.face) endTf(); if (faceEd) { saveFaceStep(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); placeFaceSizes(); renderTop(); renderAreas(); need(); }
+function exit3D() { if (wl) endWall(); if (tf && tf.face) endTf(); if (faceEd) { saveFaceStep(); faceEd = null; } $('#viewsPop').classList.remove('open'); if (T && T.cam.elev) { T.cam.elev = null; if (preElev) Object.assign(T.cam, preElev, { elev: null }); } v3d = false; blkSel = null; faceSel = null; floorSel = null; stkOpen = false; renderStack(); document.body.classList.remove('v3d'); $('#hp').classList.remove('open'); placeFaceSizes(); renderTop(); renderAreas(); need(); }
 
 /* Plan: blocks show as a light footprint with their floors and height. */
 function drawFootprints(ctx, v, dpr) {
@@ -5406,6 +5435,7 @@ function smartStart() {
   const seen = pts => { const q = pts.map(p => gizScreen([p[0] / PXM, p[1] / PXM, 0])), x = q.map(p => p[0]), y = q.map(p => p[1]); return q.every(p => p[2] < 1) && Math.max(...x) > 0 && Math.min(...x) < innerWidth && Math.max(...y) > 0 && Math.min(...y) < innerHeight; };
   const add = (pts, solid) => { if (pts.length > 1 && seen(pts)) items.push({ s: ways.map(w => spanOf(pts, w)), solid }); };
   for (const b of blocks()) { const sh = sheetOf(b); if (sh && sh.visible && (sel.copy || !sel.blocks || !sel.blocks.has(b.id))) add(planRing(b), true); }
+  if (wl) wl.marks.boxes.forEach(q => add(q, true));
   for (const sh of P.sheets) if (sh.visible) {
     const rest = sh.strokes.filter(s => !own.has(s.id) && ['shapes', 'lines'].includes(kindOf(s)) && s.p.length > 1);
     for (const s of rest) add(ptsOfLine(s), !!s.g && (['rect', 'circle', 'polygon'].includes(s.g.type) || !!s.g.closed));
@@ -5754,6 +5784,7 @@ function inLine(w, from, skip) {
     for (const i of [0, 1]) { const d = Math.abs(q[i] - w[i]), far = Math.abs(q[1 - i] - w[1 - i]), o = out[i]; if (d < tol && !(from && Math.abs(q[i] - from[i]) < 1e-6) && !(skip && Math.abs(q[i] - skip[i]) < 1e-6) && (!o || d < o.d - 0.01 || (d < o.d + 0.01 && far < o.far))) out[i] = { v: q[i], q: [q[0], q[1]], d, far }; } };
   for (const s of P.sheets) if (s.visible) for (const k of s.strokes) { if (k.g) geoSnaps(k.g).forEach(([q, n]) => { if (n === 'end' || n === 'centre') put(q); }); else if (k.k === 'line' && k.p.length > 1 && !isNote(k)) { put(k.p[0]); put(k.p[k.p.length - 1]); } }
   if (draft && draft.pts) draft.pts.forEach(put);
+  if (wl) { wl.marks.pts.forEach(put); const d = Math.abs(w[1]); if (d < tol && !(from && Math.abs(from[1]) < 1e-6) && !(out[1] && out[1].d < d)) out[1] = { v: 0, q: [w[0], 0], d, far: 0 }; }   // the blocks behind, and the ground
   return out;
 }
 // Snap a point: to another shape's ends, midpoints and centres; else, from a previous point, to square and 15° steps;
@@ -5766,6 +5797,7 @@ function preciseSnap(w, from, opt) {
     else if (s.k === 'line' && s.p.length > 1 && !isNote(s)) { cands.push([s.p[0], 'end'], [s.p[s.p.length - 1], 'end']); }
   }
   if (draft && draft.pts) draft.pts.forEach((q, i) => cands.push([q, i === 0 ? 'start' : 'end']));
+  if (wl && on) wl.marks.pts.forEach(q => cands.push([q, 'corner']));
   for (const [q, k] of cands) { const d = D(q[0] - w[0], q[1] - w[1]); if (d < bd && !(opt && opt.skip && D(q[0] - opt.skip[0], q[1] - opt.skip[1]) < 1e-6)) { bd = d; best = { p: [q[0], q[1]], k }; } }
   if (best) return best;
   const line = on && !v3d && !(opt && opt.dim) ? inLine(w, from, opt && opt.skip) : null;
@@ -6254,7 +6286,7 @@ function symBox(s, c, up) { const l = D(up[0], up[1]) || 1, w = s.w * (stands(s)
 const symFit = s => symBox(s, [(s.p[0][0] + s.p[2][0]) / 2, (s.p[0][1] + s.p[2][1]) / 2], [s.p[0][0] - s.p[3][0], s.p[0][1] - s.p[3][1]]);
 function symStroke(at, to, turn) {
   if (tool !== 'symbol') return lifeStroke(at, to, turn);
-  const k = pen('symbol').k, s = Object.assign(makeStroke('symbol', [[at[0], at[1], 0.5]]), { sym: k }); if (k === 'north' && (to || dg)) s.aim = true;   // pointed by hand, or on the paper of a diagram: it stays as it is
+  const k = pen('symbol').k, s = Object.assign(makeStroke('symbol', [[at[0], at[1], 0.5]]), { sym: k }); if (k === 'north' && (to || dg || wl)) s.aim = true;   // pointed by hand, or on the paper of a diagram: it stays as it is
   if (to && SYMS[k].aim) { const d = [to[0] - at[0], to[1] - at[1]], l = D(d[0], d[1]) || 1; return symBox(s, k === 'cone' ? [at[0] + d[0] / l * s.w * 0.39, at[1] + d[1] / l * s.w * 0.39] : at, d); }   // the cone's eye stays under the start
   const up = upNow(); return symBox(s, at, k === 'north' && dg ? diaNorth() : k === 'wind' ? [-up[1], up[0]] : up);
 }
@@ -6308,10 +6340,11 @@ function takeShelf(t, k) {
   // Each kind keeps the height it was last given.
   if (t === 'symbol') setPen(t, { k }); else if (p.k !== k) { const hs = Object.assign({}, p.hs, { [p.k]: p.s }); setPen(t, { k, hs, s: hs[k] || LIFE[k].h }); }
   panel = null; renderRail(); renderPanel();
-  toast(t === 'symbol' ? SYMS[k].tip : dg ? `Tap where ${t === 'tree' ? 'it grows' : 'the feet go'}. Draw a line up to set the height yourself.` : t === 'tree' ? 'Tap to plant it. Draw outwards to set the size of the crown.' : 'Tap to put one down');
+  toast(t === 'symbol' ? SYMS[k].tip : dg || wl ? `Tap where ${t === 'tree' ? 'it grows' : 'the feet go'}. Draw a line up to set the height yourself.` : t === 'tree' ? 'Tap to plant it. Draw outwards to set the size of the crown.' : 'Tap to put one down');
 }
 function lifeStroke(at, to, turn) {
   const p = pen(), e = LIFE[p.k], s = { id: uid(), t: 'symbol', sym: p.k, c: p.c, w: p.s * PXM, o: p.o, pr: false, k: 'line', crisp: false };
+  if (wl) { s.up = true; if (to) s.w = clamp(D(to[0] - at[0], to[1] - at[1]), 0.3 * PXM, 60 * PXM); return symBox(s, [at[0], at[1] - s.w / 2], [0, -1]); }
   if (dg) { s.up = true; s.w = to ? D(to[0] - at[0], to[1] - at[1]) : tallHere(at, p.s); return symBox(s, [at[0], at[1] - s.w / 2], [0, -1]); }
   if (e.cat === 'tree') { if (to) s.w = clamp(2 * D(to[0] - at[0], to[1] - at[1]) / e.foot, PENS.tree.range[0] * PXM, PENS.tree.range[1] * PXM); return symBox(s, at, [Math.sin(turn || 0), -Math.cos(turn || 0)]); }
   return symBox(s, at, to ? [to[0] - at[0], to[1] - at[1]] : upNow());
@@ -6420,7 +6453,7 @@ const fromTop = () => T.cam.elev === 'T' || T.cam.elev === 'B' || (!T.cam.elev &
 let upright = false;   // while the layers are drawn for 3D, where people and trees stand up by themselves
 // Just before the scene is drawn: figures face the camera. Under the plan they are not seen, only their shadows.
 function faceLife(cam) {
-  const g = T.gLife; if (!g.children.length) return; const d = new T.THREE.Vector3(); cam.getWorldDirection(d); const seen = v3d || !!dg || !!tilt, top = fromTop();
+  const g = T.gLife; if (!g.children.length) return; const d = new T.THREE.Vector3(); cam.getWorldDirection(d); const seen = v3d || !!dg || !!wl || !!tilt, top = fromTop();
   for (const o of g.children) { const u = o.userData; if (u.shade) continue; if (u.face) { o.rotation.y = Math.atan2(-d.x, -d.z); o.visible = seen && !top; } else if (u.line) o.visible = seen; else for (const m of o.material) { m.colorWrite = seen; m.depthWrite = seen && m.opacity >= 1; } }
 }
 // The person or tree under a point of the plan's plane, where it stands in the view, if no block is in front of it.
@@ -6768,7 +6801,7 @@ function renderTfBar() {
   el.style.display = 'flex'; const pill = (k, name, txt) => `<button class="pill" data-tf="${k}" aria-label="${name}: ${txt}" data-tip>${txt}</button>`, on = (k, name) => toolBtn(TOOL_IC[k], name, `data-tf="${k}"`, tf.mode === k), len = v => fmtM(D(v[0], v[1]) / PXM);
   const end = `<span class="sdiv"></span>${toolBtn(TOOL_IC.cancel, 'Cancel', 'data-tf="cancel"')}${doneBtn('Apply', 'data-tf="apply"')}`;
   if (tf.kind === 'trim') { el.innerHTML = on('trim', 'Trim') + on('extend', 'Extend') + '<span class="sdiv"></span>' + doneBtn('Done', 'data-tf="cancel"'); return; }
-  if (tf.kind === 'scale') { const b = tf.b, k = scaleNow(), w = (b[2] - b[0]) / PXM * k, h = (b[3] - b[1]) / PXM * k; el.innerHTML = dg ? pill('sk', 'Scale', '× ' + Math.round(k * 1000) / 1000) + end : (w > 0.005 ? pill('sw', 'Width', 'W ' + fmtM(w)) : '') + (h > 0.005 ? pill('sh', 'Depth', 'D ' + fmtM(h)) : '') + pill('sk', 'Scale', '× ' + Math.round(k * 1000) / 1000) + end; return; }
+  if (tf.kind === 'scale') { const b = tf.b, k = scaleNow(), w = (b[2] - b[0]) / PXM * k, h = (b[3] - b[1]) / PXM * k; el.innerHTML = dg ? pill('sk', 'Scale', '× ' + Math.round(k * 1000) / 1000) + end : (w > 0.005 ? pill('sw', 'Width', 'W ' + fmtM(w)) : '') + (h > 0.005 ? pill('sh', wl ? 'Height' : 'Depth', (wl ? 'H ' : 'D ') + fmtM(h)) : '') + pill('sk', 'Scale', '× ' + Math.round(k * 1000) / 1000) + end; return; }
   el.innerHTML = on('row', 'In a row') + on('grid', 'In a grid') + on('ring', 'Around a circle') + '<span class="sdiv"></span>' + (tf.mode === 'ring' ? pill('ring', 'How many, with the first', '× ' + tf.ring) + pill('c', 'Radius of the circle', 'R ' + len([tf.c[0] - tf.c0[0], tf.c[1] - tf.c0[1]]))
     : pill('n', 'How many, with the first', '× ' + tf.n) + pill('v', 'Spacing', len(tf.v)) + (tf.mode === 'grid' ? pill('m', 'How many rows', '× ' + tf.m) + pill('w', 'Spacing of the rows', len(tf.w)) : '')) + end;
 }
@@ -6779,7 +6812,7 @@ function tfBarClick(e) {
   if (['trim', 'extend', 'row', 'grid', 'ring'].includes(k) && !b.classList.contains('pill')) { t.mode = k; if (t.kind === 'trim') toast(k === 'trim' ? 'Tap the piece of a line to take away' : 'Tap near the end of a line to run it on'); redraw(); return; }
   const count = (name, v, set) => askNum(b, name, '', v, x => { set(clamp(Math.round(x), 1, 100)); redraw(); }), metres = (name, v, set) => askNum(b, name, ', in metres', v, x => { set(x * PXM); redraw(); }), size = i => (t.b[i + 2] - t.b[i]) / PXM;
   const along = (v, L) => { const l = D(v[0], v[1]) || 1; return [v[0] / l * L, v[1] / l * L]; };
-  if (k === 'sw' || k === 'sh') { const s0 = size(k === 'sw' ? 0 : 1); metres(k === 'sw' ? 'Width' : 'Depth', s0 * scaleNow(), v => setScale(v / PXM / s0)); }
+  if (k === 'sw' || k === 'sh') { const s0 = size(k === 'sw' ? 0 : 1); metres(k === 'sw' ? 'Width' : wl ? 'Height' : 'Depth', s0 * scaleNow(), v => setScale(v / PXM / s0)); }
   if (k === 'sk') askNum(b, 'Scale', '', scaleNow(), v => { setScale(v); redraw(); });
   if (k === 'n' || k === 'm' || k === 'ring') count(k === 'm' ? 'Rows' : 'How many', t[k], v => { t[k] = Math.max(k === 'ring' ? 2 : 1, v); });
   if (k === 'v' || k === 'w') metres('Spacing', D(t[k][0], t[k][1]) / PXM, v => { t[k] = along(t[k], v); });
@@ -6946,6 +6979,7 @@ function dimSubject() {
   if (sel) { const sh = P.sheets.find(x => x.id === sel.sheet), bl = selBlocks(), st = new Set(selStrokes()), bare = []; if (!sh) return null; for (const b of bl) { const o = from(b); if (o.length) o.forEach(s => st.add(s)); else bare.push(b); } return { sh, st: [...st], bl, bare }; }
   if (!v3d) return null; const b = blocks().find(k => k.id === blkSel);
   if (b && sheetOf(b)) { const st = from(b); return { sh: sheetOf(b), st, bl: [b], bare: st.length ? [] : [b] }; }
+  if (!blkSel && faceSel && faceSel.wall) return null;
   if (!blkSel && faceSel) { const sh = P.sheets.find(x => x.id === faceSel.sheet); return sh ? { sh, st: from(faceSel), bl: [], bare: [] } : null; }
   return null;
 }
@@ -7276,10 +7310,11 @@ $('#siteIn').addEventListener('change', e => { const f = e.target.files && e.tar
    points are screen px from the middle of the window, for a window dg.h high, so it keeps to the model in any window. It is
    kept in its saved view (view.dg), shows again whenever the camera is back there, and fades as the camera leaves. */
 let diaLast = null, diaNow = null, diaKey = [];
-const camOf = x => Object.assign({ elev: null, two: false, lens: 33 }, x.cam);
+const camOf = x => { const c = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); if (c.elev && !c.elevFor && !ELEV[c.elev].plan) Object.assign(c, { elevTh: ELEV[c.elev].th - (P.north || 0) * Math.PI / 180, elevFor: c.elev + (P.north || 0) }); return c; };   // an elevation saved before 0.9.51 looks along the compass
 const viewHere = (name, pic) => ({ id: uid(), name, cam: Object.assign({}, T.cam), line: !!T.lineStyle, sun: P.sun ? Object.assign({}, P.sun) : null, thumb: pic || null });
 // Work on the 3D scene that a diagram lies over, with the real project in place.
 function underDia(fn) {
+  if (wl) { asReal(fn); render3D(); return; }
   if (!dg) { fn(); return; }
   const d = dg, p = P, s = sel; dg = null; P = d.real; sel = null; v3d = true; try { fn(); } finally { dg = d; P = p; sel = s; v3d = false; }
   render3D();
@@ -7310,7 +7345,7 @@ function viewNear(list) {
 function drawDia(ctx, d, w, h, k) { const z = h / d.h * k; onPaper = true; for (const s of d.strokes) { ctx.setTransform(z, 0, 0, z, w * k / 2, h * k / 2); drawStroke(ctx, s, 1); } onPaper = false; ctx.globalAlpha = 1; }
 // The diagram of the view the camera is at, over the 3D picture.
 function placeDia() {
-  const el = $('#diaCv'), list = v3d && P ? (P.views || []).filter(x => x.dg) : [], at = list.length ? viewNear(list) : null, a = at ? clamp(1 - (at.off - 0.006) / 0.07, 0, 1) : 0;
+  const el = $('#diaCv'), list = (v3d || wl) && P ? (P.views || []).filter(x => x.dg) : [], at = list.length ? viewNear(list) : null, a = at ? clamp(1 - (at.off - 0.006) / 0.07, 0, 1) : 0;
   diaNow = a > 0 ? { d: at.x.dg, a } : null; el.style.display = a > 0 ? 'block' : 'none'; if (!diaNow) return; el.style.opacity = a;
   const key = [diaNow.d, W, Hh, DPR, dark]; if (key.every((v, i) => v === diaKey[i])) return; diaKey = key;
   el.width = Math.round(W * DPR); el.height = Math.round(Hh * DPR); drawDia(el.getContext('2d'), diaNow.d, W, Hh, DPR);
@@ -7329,7 +7364,7 @@ function putView(id, x, i) {
   P.views = l; dirty(); renderCam(true); renderViews(); render3D();
 }
 function startDia() {
-  if (!T || !v3d || dg || camAnim || goingPlan) return;
+  if (wl) endWall(); if (!T || !v3d || dg || camAnim || goingPlan) return;
   closePops(); stopSun(); if (faceEd) commitFace(); if (shEd) endShapeEdit(); if (tf) endTf(); clearSel(); blkSel = faceSel = floorSel = null; stkOpen = false; renderStack(); leavePrecise(); noteDraft = null; if (S3) clearTimeout(S3.timer);
   // At a saved view (or as good as) the diagram goes with that one; anywhere else a new view is kept with it.
   const l = P.views || [], w = x => x.dg ? 0 : 1, near = [l.filter(x => !w(x)), l.filter(w)].map(q => q.length ? viewNear(q) : null).find(q => q && q.off < 0.02); let x = near && near.x, n = 1;
@@ -7356,6 +7391,231 @@ function endDia() {
   if (moved) { if (d.now) d.now.thumb = viewThumb(); H.push({ dia: d.view.id, before: d.was, after: d.now, i: d.i }); F = []; dirty(); if (st.length) toast('Kept with the view ' + d.view.name); }
   renderAll(); renderAreas(); build3D(); need(); renderCam(true);
 }
+
+/* ---------- Drawing in the elevations ----------
+   In the north, east, south and west views you draw as on the plan. While one is open (wl), P is a stand-in: the real project
+   (wl.real) with one other sheet in place of its layers and blocks, so every plan tool works on that sheet and nothing else.
+   The sheets are kept in P.walls, one for each layer and direction: { id, layer, th, strokes }. A point on one is [u, v]:
+   u px along the view to the right and v px down from the ground level 0. A stroke's z is where its plane stands, in
+   metres towards the eye from the middle of the sheet, so a line drawn on a wall lies on that wall in 3D. */
+let wallTold = false;
+const WALL_VIEWS = ['N', 'E', 'S', 'W'];
+const wallsOf = p => (p.walls = p.walls || []);
+const wallById = id => P && (P.walls || []).find(w => w.id === id);
+const wallsSeen = () => (P.walls || []).map(w => ({ w, lay: P.sheets.find(s => s.id === w.layer) })).filter(k => k.lay && k.lay.visible && k.w.strokes.length);
+// The directions of a sheet's plane, in plan metres with z up: R to the right as you look at it, N towards you.
+const wallAxes = th => ({ R: [Math.cos(th), -Math.sin(th), 0], N: [Math.sin(th), Math.cos(th), 0] });
+const wallAt = (th, u, v, z) => { const { R, N } = wallAxes(th); return [R[0] * u / PXM + N[0] * z, R[1] * u / PXM + N[1] * z, -v / PXM]; };
+// Work with the real project in place, as in 3D.
+function asReal(fn) {
+  if (!wl) return fn();
+  const w = wl, p = P, s = sel; wl = null; P = w.real; sel = null; v3d = true; try { return fn(); } finally { wl = w; P = p; sel = s; v3d = false; }
+}
+/* An elevation looks straight at the building: it turns from the compass direction to the nearest square with the longest
+   wall, or with the sheet while there are no blocks. It is worked out when the view opens and again if north is turned. */
+function elevNow(k) {
+  const c = T.cam, n = (P && P.north) || 0, t0 = ELEV[k].th - n * Math.PI / 180; if (ELEV[k].plan) return t0;
+  if (c.elevFor !== k + n) {
+    let best = 0, a = 0; for (const b of blocks()) if (!b.tilt) b.pts.forEach((p, i) => { const q = b.pts[(i + 1) % b.pts.length], l = D(q[0] - p[0], q[1] - p[1]); if (l > best + 0.01) { best = l; a = Math.atan2(q[1] - p[1], q[0] - p[0]); } });
+    const H4 = Math.PI / 2; let d = (t0 + a) % H4; if (d > H4 / 2) d -= H4; if (d < -H4 / 2) d += H4; c.elevTh = t0 - d; c.elevFor = k + n;
+  }
+  return c.elevTh;
+}
+const wallView = () => !!(T && P && v3d && WALL_VIEWS.includes(T.cam.elev) && !dg && !camAnim && !goingPlan && !st);
+// Open the elevation for drawing as soon as nothing else is going on in it.
+function tryWall() {
+  if (wl || !wallView() || faceEd || blkSel || faceSel || floorSel || sel || tf || grip || wgrip || T.pointers.size || document.querySelector('.modal.open') || ['#sunPop', '#sitePop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open'))) return;
+  startWall();
+}
+function startWall() {
+  const R = P, c = T.cam, lay = activeSheet(), th = elevNow(c.elev), all = wallsOf(R);
+  let sh = all.find(w => w.layer === lay.id && Math.abs(Math.sin((w.th - th) / 2)) < 1e-5); if (!sh) all.push(sh = { id: uid(), layer: lay.id, th, strokes: [] });
+  const own = { sheets: [Object.assign(sh, { name: lay.name, height: 0, visible: lay.visible, op: lay.op })], active: sh.id, blocks: [], site: [] };
+  wl = { real: R, sh, th, V: Object.assign({}, V), W, Hh, marks: wallMarks(th), z: 0 }; wl.z = wl.marks.front;
+  P = new Proxy(R, { get: (t, k) => k in own ? own[k] : t[k], set: (t, k, v) => { if (k in own) own[k] = v; else t[k] = v; return true; } });
+  v3d = false; document.body.classList.remove('v3d'); document.body.classList.add('wall', 'under'); ensureManifold().catch(() => {});
+  wallFit(); renderRail(); renderPanel(); renderGuides(); renderGuideBar(); need(); render3D();
+  if (!wallTold) { wallTold = true; toast(ELEV[c.elev].name + ' elevation: draw on it as on the plan'); }
+}
+function endWall() {
+  if (!wl) return; if (penDown) cancelPen(); if (tf) endTf(); if (shEd) endShapeEdit(); clearSel(); leavePrecise(); noteDraft = null; lastShape = null; $('#selPop').classList.remove('open');
+  const w = wl; wl = null; P = w.real; Object.assign(V, w.V, { x: w.V.x + (W - w.W) / 2, y: w.V.y + (Hh - w.Hh) / 2 });
+  v3d = true; document.body.classList.remove('wall'); document.body.classList.add('v3d');
+  if (builtKey !== sketchKey()) build3D(); else { sheets3Update(); render3D(); } need();
+}
+// The drawing and the view keep the same place and scale, whichever of the two moves.
+function wallFit() {
+  const c = T.cam, { R } = wallAxes(wl.th), k = Hh / 2 / (c.d * Math.tan(20 * Math.PI / 180)); V.r = 0; V.z = k / PXM; V.x = W / 2 - (c.tx * R[0] + c.tz * R[1]) * k; V.y = Hh / 2 + c.ty * k;
+}
+function camFromWall() {
+  const c = T.cam, { R, N } = wallAxes(wl.th), k = V.z * PXM, u = (W / 2 - V.x) / k, n = c.tx * N[0] + c.tz * N[1];
+  c.d = Hh / 2 / k / Math.tan(20 * Math.PI / 180); c.ty = (V.y - Hh / 2) / k; c.tx = R[0] * u + N[0] * n; c.tz = R[1] * u + N[1] * n;
+}
+// One finger drawn across an elevation turns the model, as in 3D.
+function wallTurn() {
+  const [id, t] = [...touches.entries()][0]; touches.clear(); gest = null; endWall(); startTurn({ pointerId: id, clientX: t.x, clientY: t.y, pointerType: 'touch' });
+}
+// What the Pencil can catch on: the corners of the blocks, the ends of their floor lines, and each block's box. front: the nearest wall.
+function wallMarks(th) {
+  const { R, N } = wallAxes(th), pts = [], boxes = [], seen = new Set(); let front = -Infinity;
+  const put = (u, y) => { const k = u.toFixed(2) + ',' + y.toFixed(2); if (seen.has(k)) return; seen.add(k); pts.push([u * PXM, -y * PXM]); };
+  for (const b of blocks()) {
+    const lay = sheetOf(b); if (lay && !lay.visible) continue;
+    const so = hasOps(b) ? solidOf(b) : null; let l = standPts(b); if (so) { const m = so.getMesh(), n = m.numProp, vp = m.vertProperties; l = []; for (let i = 0; i < vp.length; i += n) l.push(toStand(b, [vp[i], vp[i + 1], vp[i + 2]])); }
+    const us = l.map(q => q[0] * R[0] + q[1] * R[1]), hs = l.map(q => q[2]); if (!us.length) continue; const u0 = Math.min(...us), u1 = Math.max(...us), h0 = Math.min(...hs), h1 = Math.max(...hs);
+    if (l.length < 400) l.forEach((q, i) => put(us[i], hs[i])); else [[u0, h0], [u1, h0], [u1, h1], [u0, h1]].forEach(q => put(...q));
+    if (!b.tilt) levelsOf(b, b.h).forEach(y => { put(u0, baseOf(b) + y); put(u1, baseOf(b) + y); });
+    boxes.push([[u0, h0], [u1, h0], [u1, h1], [u0, h1]].map(q => [q[0] * PXM, -q[1] * PXM])); front = Math.max(front, ...l.map(q => q[0] * N[0] + q[1] * N[1]));
+  }
+  if (!isFinite(front)) { const b = contentBox(); front = b ? ((b[0] + b[2]) * N[0] + (b[1] + b[3]) * N[1]) / 2 / PXM : 0; }
+  return { pts, boxes, front };
+}
+/* The plane a new line goes on: that of a line whose end it starts from; else of the wall under the Pencil, when it faces
+   you; else the one used last, which to begin with is the front of the building. */
+function wallDepth(w, p) {
+  const tol = 14 / V.z; let best = null, bd = tol;
+  for (const s of wl.sh.strokes) if (s.p.length > 1 && !isNote(s)) for (const q of [s.p[0], s.p[s.p.length - 1]]) { const d = D(q[0] - w[0], q[1] - w[1]); if (d < bd) { bd = d; best = zOf(s); } }
+  if (best !== null) { wl.z = best; return; }
+  const hit = pickBlock(...p); if (!hit) return; const { N } = wallAxes(wl.th), n = toPlan(hit.face.normal.clone().transformDirection(hit.object.matrixWorld)); if (V3.dot(n, N) < 0.9998) return;
+  // Exactly on the wall, not where the picture has it.
+  const b = wl.real.blocks.find(k => k.id === hit.object.userData.id), at = V3.dot(toPlan(hit.point), N); let z = at, e = 0.01;
+  asReal(() => { for (const q of (b.tilt ? standPts(b) : blockCtx(b).pts)) { const d = Math.abs(V3.dot(q, N) - at); if (d < e) { e = d; z = V3.dot(q, N); } } }); wl.z = z;
+}
+
+/* In 3D. Each plane of a wall sheet is a picture that stands upright where it was drawn. */
+const wallTex = new Map();
+function walls3Update() {
+  const THREE = T.THREE, seen = new Set(), mt = MAXTEX();
+  for (const { w, lay } of wallsSeen()) for (const z of zsOf(w.strokes)) {
+    const key = w.id + '@' + z, st = w.strokes.filter(s => zOf(s) === z), box = sheetBox({ strokes: st }); seen.add(key); let e = wallTex.get(key);
+    if (!e) { e = Object.assign(texPlane(THREE, 2.5), { key: '', w: w.id }); e.m.rotation.set(0, w.th, 0); e.m.material.polygonOffset = true; e.m.material.polygonOffsetFactor = -4; e.m.material.polygonOffsetUnits = -4; S3.g.add(e.m); wallTex.set(key, e); }
+    const pad = 6, reg = [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad], rw = reg[2] - reg[0], rh = reg[3] - reg[1];
+    // As sharp as the view needs, in steps, so turning the model doesn't redraw it each time.
+    let k = 0.5; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]) { const u = reg[0] + rw * i, v = reg[1] + rh * j, a = project3(toThree(THREE, wallAt(w.th, u, v, z))), b = project3(toThree(THREE, wallAt(w.th, u, v + 4, z))); if (a[2] < 1 && b[2] < 1) k = Math.max(k, D(a[0] - b[0], a[1] - b[1]) / 4 * PR3()); }
+    k = Math.min(Math.pow(2, Math.ceil(Math.log2(k) * 2) / 2), 24, mt / rw, mt / rh, Math.sqrt(12e6 / (rw * rh)));
+    const on = [strokesKey(st), dark, S.dims, w.th, k.toFixed(3), reg.map(Math.round).join()].join('|'); e.m.material.opacity = opOf(lay); e.m.visible = true; if (on === e.key) continue; e.key = on;
+    onPaper = true; try { paintSheet(e.cv, reg, k, 1, { id: w.id, strokes: st }, { op: 1 }); } finally { onPaper = false; }
+    if (dark) darkEdge(e.cv, 1.5 * k);
+    e.m.scale.set(rw / PXM, rh / PXM, 1); e.m.position.copy(toThree(THREE, wallAt(w.th, (reg[0] + reg[2]) / 2, (reg[1] + reg[3]) / 2, z + 0.012))); e.tex.needsUpdate = true;
+  }
+  const kept = new Set((P.walls || []).flatMap(w => zsOf(w.strokes).map(z => w.id + '@' + z)));
+  for (const [k, e] of wallTex) if (!seen.has(k)) { e.m.visible = false; if (!kept.has(k)) { S3.g.remove(e.m); e.tex.dispose(); e.m.material.dispose(); e.m.geometry.dispose(); e.cv.width = e.cv.height = 0; wallTex.delete(k); } }
+}
+// The model stays pale in dark mode, and so is the ink: a dark edge keeps the two apart.
+function darkEdge(cv, r) {
+  const k = document.createElement('canvas'); k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  g.save(); g.shadowColor = '#17171A'; g.shadowBlur = r; g.shadowOffsetX = cv.width; for (let i = 0; i < 3; i++) g.drawImage(k, -cv.width, 0); g.restore(); g.drawImage(k, 0, 0);
+}
+/* The walls of the blocks that stand in a sheet's plane, as outlines on it: a roof drawn on top of a wall closes with it. Found
+   by slicing the block just behind the plane and just in front of it. on: the wall faces you. */
+const wallFaceCache = new WeakMap();
+function wallFaces(b, th, z) {
+  if (!MF) return []; const key = [th, z, baseOf(b)].join(), hit = wallFaceCache.get(b); if (hit && hit.has(key)) return hit.get(key);
+  const { R, N } = wallAxes(th), at = standPts(b).map(q => V3.dot(q, N)), out = []; const ops = hasOps(b);
+  if (ops || (Math.min(...at) < z + 0.01 && Math.max(...at) > z - 0.01)) {
+    const s = ops ? solidOf(b) : prismOf(b), c = footOf(b), t = b.tilt || [1, 0, 0, 0, 1, 0, 0, 0, 1], c2 = V3.sub(c, R3.at(t, c)), col = i => { const v = [t[i], t[i + 3], t[i + 6]]; return [-V3.dot(v, R), v[2], V3.dot(v, N), 0]; };
+    const m = s.transform([...col(0), ...col(1), ...col(2), -V3.dot(c2, R), c2[2], V3.dot(c2, N), 1]), back = m.slice(z - 2e-3), front = m.slice(z + 2e-3);
+    for (const [cs, on] of [[back.subtract(front), true], [front.subtract(back), false]]) { cs.decompose().forEach(p => { if (p.area() > 0.05) out.push({ on, loops: p.simplify(1e-4).toPolygons().filter(l => Math.abs(polyArea(l)) > 0.01).map(l => l.map(q => [-q[0] * PXM, -q[1] * PXM])) }); p.delete(); }); cs.delete(); }
+    [m, back, front].forEach(x => x.delete()); if (!ops) s.delete();
+  }
+  if (!hit) wallFaceCache.set(b, new Map([[key, out]])); else hit.set(key, out); return out;
+}
+const boxOfPts = l => [Math.min(...l.map(q => q[0])), Math.min(...l.map(q => q[1])), Math.max(...l.map(q => q[0])), Math.max(...l.map(q => q[1]))];
+const sameLoop = (a, b) => { const p = boxOfPts(a), q = boxOfPts(b); return p.every((v, i) => Math.abs(v - q[i]) < 4) && Math.abs(Math.abs(polyArea(a)) - Math.abs(polyArea(b))) < 0.03 * Math.abs(polyArea(a)) + 20; };
+const onLine = (m, l) => l.some((q, i) => i && segDist(m, l[i - 1], q) < 3);
+// The closed shapes of a wall sheet that a line of its own takes part in, with the walls of the blocks as outlines too. Those already standing as a wall, or cut out of one, are left out.
+const wallShapeCache = new WeakMap();
+function wallShapes(w) {
+  const bl = blocks().filter(b => { const s = sheetOf(b); return !s || s.visible; }), key = (MF ? 1 : 0) + strokesKey(w.strokes) + bl.map(b => { let k = arrIds.get(b); if (!k) arrIds.set(b, k = ++arrN); return k; }).join(), hit = wallShapeCache.get(w); if (hit && hit.key === key) return hit.res;
+  const zs = zsOf(w.strokes.filter(encloses)), faces = new Map(zs.map(z => [z, bl.flatMap(b => wallFaces(b, w.th, z).map(f => Object.assign({ b }, f)))])), extra = [];
+  for (const z of zs) faces.get(z).forEach((f, i) => f.loops.forEach((l, j) => extra.push(Object.assign({ id: 'wall' + i + '-' + j, t: 'fineliner', k: 'line', w: 1, o: 1, c: '#000', crisp: true, p: l.concat([l[0]]).map(q => [q[0], q[1], 0.5]) }, z ? { z } : {}))));
+  const got = shapeRegions({ id: w.id, strokes: w.strokes.concat(extra) }).filter(c => {
+    const own = w.strokes.filter(s => encloses(s) && zOf(s) === zOf(c)), l = faces.get(zOf(c)) || []; if (c.wholeOnly) return false;
+    return c.pts.some((q, i) => { const r = c.pts[(i + 1) % c.pts.length], m = [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2]; return D(r[0] - q[0], r[1] - q[1]) > 4 && own.some(s => onLine(m, s.p)); }) && !l.some(f => f.loops.some(k => sameLoop(k, c.pts)));
+  });
+  // Where shapes overlap, or a shape runs past a wall, the whole of it counts and not the pieces.
+  const whole = got.filter(c => c.parts), res = got.filter(c => c.parts || !whole.some(o => zOf(o) === zOf(c) && o.parts.includes(c.src.split('|')[0])));
+  wallShapeCache.set(w, { key, res }); return res;
+}
+function wallCands(THREE, pc) {
+  for (const { w, lay } of wallsSeen()) for (const cs of wallShapes(w)) {
+    const on = faceSel && faceSel.wall === w.id && faceSel.src === cs.src, z = zOf(cs), at = (q, d) => toThree(THREE, wallAt(w.th, q[0], q[1], z + d));
+    if (on && faceSel.d) continue;
+    const g = new THREE.ShapeGeometry(shapeOf(THREE, cs.pts, cs.holes)), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = at([p.getX(i) * PXM, -p.getY(i) * PXM], 0.01); p.setXYZ(i, v.x, v.y, v.z); }
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: on ? SEL_TINT : pc.cand, transparent: true, opacity: on ? 0.5 : 0.09 * opOf(lay), depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 2;
+    m.userData = { kind: 'cand', wall: w.id, sheet: lay.id, z, src: cs.src, pts: cs.pts, holes: cs.holes || [] }; T.gCand.add(m);
+    if (on) [cs.pts].concat(cs.holes || []).forEach(l => T.gCand.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(l.map(q => at(q, 0.03))), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }))));
+  }
+}
+
+/* Pulling a closed shape of a wall sheet into a block. The block stands upright, on the lowest point of the shape, with the
+   shape's box as its outline; what lies outside the shape is cut away right through. So its floors and areas are counted
+   as on any other, and it can be pushed, pulled, split and joined. */
+function wallOutline(f) {
+  const w = wallById(f.wall), own = w.strokes.filter(s => encloses(s) && zOf(s) === f.z), ex = exactFootprint(w.id, f.pts); if (ex) return ex;
+  // Drawn by hand: cleaned and squared as an outline on the plan is. Drawn with snapped lines: kept as it is.
+  const hand = f.pts.some((q, i) => { const r = f.pts[(i + 1) % f.pts.length], m = [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2]; return own.some(s => !s.crisp && onLine(m, s.p)); });
+  const { boxes, pts: ps } = wallMarks(w.th), us = ps.map(q => q[0]).concat(boxes.flat().map(q => q[0])), vs = ps.map(q => q[1]).concat([0]), near = (v, l) => { let r = v, d = hand ? 3 : 0.5; for (const x of l) if (Math.abs(x - v) < d) { d = Math.abs(x - v); r = x; } return r; };
+  const l = (hand ? squareRing(cleanFootprint(f.pts)) : f.pts).map(q => [near(q[0], us), near(q[1], vs)]); return hand ? l : simplifyLoop(l.map(q => [q[0] / PXM, q[1] / PXM])).map(q => [q[0] * PXM, q[1] * PXM]);
+}
+function wallBlock(f, d, id) {
+  const w = wallById(f.wall), lay = P.sheets.find(s => s.id === f.sheet), { R, N } = wallAxes(w.th), z = Math.abs(f.z) < 1e-6 ? 0 : f.z, out = f.out || (f.out = wallOutline(f)), m = l => l.map(q => [q[0] / PXM, -q[1] / PXM]);
+  const rings = [m(out)].concat((f.holes || []).map(h => m(exactFootprint(w.id, h) || cleanFootprint(h)))), [u0, y0, u1, y1] = boxOfPts(rings[0]); if (u1 - u0 < 0.1 || y1 - y0 < 0.1) return null;
+  const hi = Math.max(z, z + d), lo = Math.min(z, z + d), at = (u, n) => [(R[0] * u + N[0] * n) * PXM, (R[1] * u + N[1] * n) * PXM];
+  const b = { id, sheet: f.sheet, src: 'wall', pts: [at(u0, hi), at(u1, hi), at(u1, lo), at(u0, lo)], clean: true, fit: true, free: true, h: Math.round((y1 - y0) * 1e6) / 1e6, name: nextName() }, base = y0 - lay.height; if (Math.abs(base) > 1e-9) b.z = base;
+  const { CrossSection } = MF, box = CrossSection.ofPolygons([[[u0, y0], [u1, y0], [u1, y1], [u0, y1]]], 'NonZero'), prof = CrossSection.ofPolygons(rings, 'EvenOdd'), rest = box.subtract(prof), ax = faceAxes(N), s = V3.dot(ax.U, R), poly = rest.toPolygons().filter(l => Math.abs(polyArea(l)) > 1e-4).map(l => l.map(q => [(q[0] - u0) * s, q[1] - y0])); [box, prof, rest].forEach(x => x.delete());
+  if (poly.length) b.ops = [{ id: uid(), U: ax.U, V: ax.V, N: ax.N, o: [R[0] * u0 + N[0] * hi, R[1] * u0 + N[1] * hi, 0], top: false, poly, face: [[[0, 0], [(u1 - u0) * s, 0], [(u1 - u0) * s, y1 - y0], [0, y1 - y0]]], d: -(hi - lo + 0.5), h0: b.h }];
+  return b;
+}
+// A tap on a shape of a wall sheet. One drawn within a wall is a push or pull on that wall; any other is picked, to be pulled into a block.
+function tapWall(hit) {
+  blkSel = floorSel = null; faceSel = { wall: hit.wall, sheet: hit.sheet, z: hit.z, src: hit.src, pts: hit.pts, holes: hit.holes || [] };
+  if (!MF) { ensureManifold().catch(() => {}); toast('Loading the modelling tools…'); build3D(); return; }
+  const w = wallById(hit.wall), CS = MF.CrossSection, S0 = CS.ofPolygons([hit.pts].concat(hit.holes || []), 'EvenOdd'), a = S0.area(), on = blocks().find(b => { const s = sheetOf(b); if (s && !s.visible) return false; return wallFaces(b, w.th, hit.z).some(f => { if (!f.on) return false; const F = CS.ofPolygons(f.loops, 'EvenOdd'), I = S0.intersect(F), k = I.area(); F.delete(); I.delete(); return k > a * 0.97; }); }); S0.delete();
+  if (on && openOnWall(on, w, hit)) return;
+  build3D(); refreshPill(); renderAreas(); toast('Drag the arrow, or type how deep it goes');
+}
+function openOnWall(b, w, hit) {
+  const { N } = wallAxes(w.th), q = deepIn(hit.pts), p = wallAt(w.th, q[0], q[1], hit.z), rc = T.raycaster; rc.set(toThree(T.THREE, V3.add(p, V3.mul(N, 0.05))), toThree(T.THREE, V3.mul(N, -1)));
+  const mesh = T.gBlocks.children.find(o => o.userData.kind === 'block' && o.userData.id === b.id), h = mesh && rc.intersectObject(mesh, false)[0]; if (!h || h.distance > 0.1) return false;
+  const f = faceSel; f.out = wallOutline(f); faceSel = null; blkSel = b.id; enterFace(b, mesh, h); if (!faceEd) return true;
+  const pl = faceEd.plane, uv = l => l.map(k => { const r = V3.sub(fromStand(b, wallAt(w.th, k[0], k[1], f.z)), pl.o); return [V3.dot(r, pl.U), V3.dot(r, pl.V)]; }), l = uv(f.out), [x0, y0, x1, y1] = boxOfPts(l), mid = [(x0 + x1) / 2, (y0 + y1) / 2], r = Math.hypot(l[0][0] - mid[0], l[0][1] - mid[1]);
+  let c = null; if (!f.holes.length) { if (l.length === 4 && Math.abs(Math.abs(polyArea(l)) - (x1 - x0) * (y1 - y0)) < 1e-3) c = faceShape({ type: 'rect', a: [x0, y0], b: [x1, y1] }); else if (l.length > 15 && l.every(k => Math.abs(Math.hypot(k[0] - mid[0], k[1] - mid[1]) - r) < 0.01)) c = faceShape({ type: 'circle', c: mid, r }); }
+  if (!c) { const F = MF.CrossSection.ofPolygons(faceEd.loops, 'EvenOdd'), G = MF.CrossSection.ofPolygons([l].concat(f.holes.map(uv)), 'EvenOdd'), I = F.intersect(G); c = I.toPolygons().map(k => k.map(q => [q[0], q[1]])); [F, G, I].forEach(x => x.delete()); }
+  if (c && c.length) { faceEd.regions = faceEd.regions.filter(k => k.band === undefined).concat([c]); faceEd.sel = faceEd.regions.length - 1; faceEd.d = 0; faceEd.opId = null; toast('Drag the arrow to push it in or pull it out'); }
+  refreshPill(); build3D(); return true;
+}
+// Drag the arrow either way, or type how deep: it goes the way the arrow points, and catches on the walls of the other blocks.
+let wgrip = null;
+const wallWay = () => faceSel.way || -1;
+const wallPlane = f => { const { R, N } = wallAxes(wallById(f.wall).th), b = boxOfPts(f.pts), o = wallAt(wallById(f.wall).th, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, f.z); return { o, R, N }; };
+// How far along the arrow's line the pointer is: where that line passes nearest to the line of sight.
+function alongAt(o, N, x, y) { const r = gizRay(x, y), w = V3.sub(o, r.o), k = V3.dot(N, r.d), l = 1 - k * k; return l < 1e-3 ? 0 : (k * V3.dot(w, r.d) - V3.dot(w, N)) / l; }
+function wgripDown(e) {
+  e.preventDefault(); e.stopPropagation(); if (!MF) return; const { o, N } = wallPlane(faceSel), a = project3(toThree(T.THREE, o)), b = project3(toThree(T.THREE, V3.add(o, N))), ppm = D(b[0] - a[0], b[1] - a[1]) || 1;
+  const near = blocks().flatMap(k => standPts(k).map(q => V3.dot(q, N) - faceSel.z)); wgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, o, N, ppm, near, before: blocks().slice(), bid: uid(), d: 0 }; try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
+}
+function wallPull(d, bid, before) { const b = Math.abs(d) >= 0.1 ? wallBlock(faceSel, d, bid) : null; P.blocks = b ? before.concat([b]) : before; faceSel.d = b ? d : 0; build3D(); return b; }
+function wallMade(b, before) { faceSel = null; blkSel = b.id; recordBlocks(before); refreshPill(); build3D(); renderAreas(); toast('Tap one of its faces to push or pull it further'); }
+addEventListener('pointermove', e => {
+  if (!wgrip || e.pointerId !== wgrip.id || !faceSel) return; const g = wgrip, dx = e.clientX - g.x0, dy = e.clientY - g.y0; if (!g.moved && Math.hypot(dx, dy) < 5) return; g.moved = true;
+  let d = clamp(alongAt(g.o, g.N, e.clientX, e.clientY) - alongAt(g.o, g.N, g.x0, g.y0), -500, 500), n = Math.round(d * 10) / 10, e0 = 8 / g.ppm; for (const x of g.near) if (Math.abs(x) > 0.1 && Math.abs(x - d) < e0) { e0 = Math.abs(x - d); n = x; }
+  setLo(true); if (n !== g.d) { g.d = n; wallPull(n, g.bid, g.before); } const inp = $('#wpIn'); if (inp) inp.value = fmtH(Math.abs(n)); showDim(e.clientX, e.clientY, (n > 0 ? 'Out ' : n < 0 ? 'Back ' : '') + fmtH(Math.abs(n)) + ' m');
+});
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
+  if (!wgrip || e.pointerId !== wgrip.id) return; const g = wgrip; wgrip = null; setLo(false); $('#fdim').classList.remove('open'); if (!faceSel) return;
+  const b = t === 'pointerup' && g.moved ? wallPull(g.d, g.bid, g.before) : null; if (b) wallMade(b, g.before); else { P.blocks = g.before; faceSel.d = 0; build3D(); refreshPill(); }
+});
+function renderWallPill(el) {
+  el.innerHTML = `<label class="hv"><input id="wpIn" type="number" inputmode="decimal" step="0.1" value="" placeholder="0.0" aria-label="How deep, in metres" data-title="Depth"><span>m</span></label><span class="fl">${fmtArea(regionArea(faceSel))}</span><span class="sdiv"></span>${toolBtn(TOOL_IC.wallWay, wallWay() < 0 ? 'Goes back, away from you: turn it round' : 'Comes out, towards you: turn it round', 'data-act="wallWay"')}`;
+  $('#wpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!faceSel || !MF || !isFinite(v) || Math.abs(v) < 0.1 || Math.abs(v) > 500) return; const before = blocks().slice(), b = wallPull(v * wallWay(), uid(), before); if (b) wallMade(b, before); });
+}
+// What works on the whole project closes the elevation's drawing first; it opens again when that is done.
+const OFF_WALL = '#top,#tr,#sheets,#areas,#vcube,#hp,#elevTag,#stk,#sunPop,#sitePop,#exportPop,#viewsPop,#sheetMenu', ON_WALL = ['snap', 'grid', 'dims'];
+const offWall = t => { const b = t && t.closest && t.closest('[data-act]'); return !!(t && t.closest) && (b && ['library', 'settings', 'plan'].includes(b.dataset.act) || !!t.closest(OFF_WALL) && !(b && b.dataset.act === 'top' && ON_WALL.includes(b.dataset.k))); };
+// A button waits for its click: closed as the finger goes down, the button could be drawn again under it, and the tap lost.
+addEventListener('pointerdown', e => { if (wl && offWall(e.target) && !e.target.closest('[data-act]')) endWall(); }, true);
+for (const t of ['pointerup', 'pointercancel', 'click']) addEventListener(t, () => { if (!wl && wallView()) setTimeout(tryWall, 40); });
 
 /* ---------- Start ---------- */
 (async function start() {

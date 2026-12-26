@@ -74,9 +74,9 @@ async def main():
                 await ev(f'setSun({{ m: {m}, d: 21, min: {t} }})'); await settle(); await edge_ok(f'21/{m} at {t // 60}:{t % 60:02d}')
             await fresh("[__mk('1', 0, 0, 12, 8, 3)]"); await ev("(() => { __cam({ d: 12, tx: 12, tz: 8, ty: 0, th: 0.5 }); setSun({ m: 12, min: 930 }); })()"); await settle(500); r = await ev(shade + '([[12.04, 4, 0], [12.04, 6, 0], [12.3, 5, 0]])'); check('the shadow starts at the foot of the wall, with no strip of light', max(r) - min(r) < 12, r); await ev('__cam({ ph: 0.35, d: 90, tx: 6, tz: 0, ty: 0 })')
             await ev('(() => { P.north = 40; showSun(); renderCam(true); })()'); await settle(); await edge_ok('with north turned 40 degrees'); await shot('sn-2-north')
-            # The north elevation is seen from the north, wherever north is
+            # The north elevation is the side of the building that faces north most (it looks straight at the building), wherever north is
             for d in (0, 40, 250):
-                r = await ev(f"(() => {{ P.north = {d}; T.cam.elev = 'N'; placeCamera(); const p = new T.THREE.Vector3().subVectors(T.ortho.position, new T.THREE.Vector3(T.cam.tx, T.cam.ty, T.cam.tz)).normalize(); T.cam.elev = null; const n = sunDir({{ az: 0, alt: 0 }}); VC.grp.rotation.y = -P.north * Math.PI / 180; const c = new T.THREE.Vector3(0, 0, -1).applyEuler(VC.grp.rotation); return [p.x * n[0] + p.z * n[2], c.x * n[0] + c.z * n[2]]; }})()"); check(f'north at {d}: the elevation, the cube and the sun agree', min(r) > 0.9999, r)
+                r = await ev(f"(() => {{ P.north = {d}; T.cam.elev = 'N'; placeCamera(); const p = new T.THREE.Vector3().subVectors(T.ortho.position, new T.THREE.Vector3(T.cam.tx, T.cam.ty, T.cam.tz)).normalize(); T.cam.elev = null; const n = sunDir({{ az: 0, alt: 0 }}); VC.grp.rotation.y = -P.north * Math.PI / 180; const c = new T.THREE.Vector3(0, 0, -1).applyEuler(VC.grp.rotation); return [p.x * n[0] + p.z * n[2], c.x * n[0] + c.z * n[2]]; }})()"); check(f'north at {d}: the elevation is the side that faces north most, and the cube and the sun agree', r[0] > 0.7071 and r[1] > 0.9999, r)
             await ev('(() => { P.north = 0; __cam(); showSun(); })()')
             # 3. Typed and dragged
             async def key(sel, txt):
