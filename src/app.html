@@ -2419,7 +2419,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.43 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.44 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -3123,7 +3123,6 @@ const SUN_PLACES = [['Dubai', 25.2, 55.27, 'Asia/Dubai'], ['Abu Dhabi', 24.45, 5
   ['Amman', 31.95, 35.93, 'Asia/Amman'], ['Athens', 37.98, 23.73, 'Europe/Athens'], ['Beirut', 33.89, 35.5, 'Asia/Beirut'], ['Berlin', 52.52, 13.4, 'Europe/Berlin'], ['Cairo', 30.04, 31.24, 'Africa/Cairo'], ['Cape Town', -33.92, 18.42, 'Africa/Johannesburg'], ['Casablanca', 33.57, -7.59, 'Africa/Casablanca'], ['Delhi', 28.61, 77.21, 'Asia/Kolkata'], ['Hong Kong', 22.32, 114.17, 'Asia/Hong_Kong'], ['Istanbul', 41.01, 28.98, 'Europe/Istanbul'], ['Lisbon', 38.72, -9.14, 'Europe/Lisbon'], ['London', 51.51, -0.13, 'Europe/London'], ['Los Angeles', 34.05, -118.24, 'America/Los_Angeles'], ['Madrid', 40.42, -3.7, 'Europe/Madrid'], ['Mumbai', 19.08, 72.88, 'Asia/Kolkata'], ['Nairobi', -1.29, 36.82, 'Africa/Nairobi'], ['New York', 40.71, -74.01, 'America/New_York'], ['Paris', 48.86, 2.35, 'Europe/Paris'], ['Rome', 41.9, 12.5, 'Europe/Rome'], ['Sao Paulo', -23.55, -46.63, 'America/Sao_Paulo'], ['Singapore', 1.35, 103.82, 'Asia/Singapore'], ['Sydney', -33.87, 151.21, 'Australia/Sydney'], ['Tokyo', 35.68, 139.69, 'Asia/Tokyo'], ['Toronto', 43.65, -79.38, 'America/Toronto']];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], MDAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const sunLit = () => !!(P && P.sun && P.sun.on);
-const dayOf = (m, d) => MDAYS.slice(0, m - 1).reduce((a, b) => a + b, 0) + d, dateOf = n => { let m = 1; while (n > MDAYS[m - 1]) n -= MDAYS[m++ - 1]; return { m, d: n }; };
 const hhmm = t => { t = ((Math.round(t) % 1440) + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 // Minutes a place's clock is ahead of UTC at a moment.
 const zoneFmt = new Map();
@@ -3179,7 +3178,7 @@ const WINDS = ['north', 'north-north-east', 'north-east', 'east-north-east', 'ea
 // The parts of the menu that follow the sun, put right without building it again under a finger.
 function sunLabels() {
   if (!P.sun || !$('#sunPop').classList.contains('open') || !$('#sunT')) return; const u = P.sun, k = sunNow(), day = sunDay(u), t = Math.round(sunTime()), put = (q, v) => { const e = $(q); if (e && NP.inp !== e) e.value = v; };
-  put('#sunH', String(Math.floor(t / 60)).padStart(2, '0')); put('#sunM', String(t % 60).padStart(2, '0')); put('#sunD', u.d); $('#sunMo').value = u.m; $('#sunY').value = dayOf(u.m, u.d);
+  put('#sunH', String(Math.floor(t / 60)).padStart(2, '0')); put('#sunM', String(t % 60).padStart(2, '0')); put('#sunD', u.d); $('#sunMo').value = u.m;
   const s = $('#sunT'), lo = Math.ceil(day.rise / 5) * 5, hi = Math.floor(day.set / 5) * 5; s.min = lo; s.max = hi; s.value = clamp(t, lo, hi);
   $('#sunRS').textContent = day.none ? 'No sunrise on this date' : day.all ? 'The sun is up all day' : 'Sunrise ' + hhmm(day.rise) + ', sunset ' + hhmm(day.set);
   $('#sunIs').textContent = k.alt > 0 ? 'Sun ' + Math.round(k.alt) + '° high, in the ' + WINDS[Math.round(k.az / 22.5) % 16] : 'The sun is below the horizon';
@@ -3191,9 +3190,9 @@ function renderSunPop() {
   el.innerHTML = `<div class="row"><span class="lbl">Sun and shadows</span><button class="tog${u.on ? ' on' : ''}" data-act="sunOn" aria-pressed="${!!u.on}" aria-label="Sun and shadows"></button></div>
   <div class="sbl"><div class="row"><span>Place</span><select id="sunP" aria-label="Place">${SUN_PLACES.map(z => `<option${z[0] === u.place ? ' selected' : ''}>${z[0]}</option>`).join('')}<option value="Other"${own ? ' selected' : ''}>Other place</option></select></div>
   ${own ? `<div class="row"><span>Latitude</span><span class="in">${box('sunLat', 'Latitude in degrees, minus for south', u.lat, 'step="0.01" style="width:76px"')}<span class="sub">°</span></span></div><div class="row"><span>Longitude</span><span class="in">${box('sunLon', 'Longitude in degrees, minus for west', u.lon, 'step="0.01" style="width:76px"')}<span class="sub">°</span></span></div><div class="row"><span>Hours from UTC</span>${box('sunOff', 'Hours from UTC', u.off, 'step="0.25" style="width:76px"')}</div>` : ''}
-  <div class="row"><span>North<span class="sub" style="display:block;font-size:12px">Clockwise from straight up</span></span><span class="in">${box('northIn', 'North, degrees clockwise from the top of the sheet', P.north || 0, 'step="1" style="width:58px"')}<span class="sub">°</span></span></div></div>
+  <div class="row"><span>North<span class="sub" style="display:block;font-size:12px">Clockwise from straight up</span></span><span class="in">${box('northIn', 'North, degrees clockwise from the top of the sheet', P.north || 0, 'step="1" style="width:58px"')}<span class="sub">°</span></span></div>
+  <input type="range" id="northS" min="0" max="360" step="1" value="${P.north || 0}" aria-label="North, turned clockwise"></div>
   <div class="sbl${u.on ? '' : ' off'}"><div class="row"><span>Date</span><span class="in">${box('sunD', 'Day', u.d, 'step="1" data-int="1"')}<select id="sunMo" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></span></div>
-  <input type="range" id="sunY" min="1" max="365" step="1" aria-label="Date, through the year">
   <div class="seg">${[[3, '21 Mar'], [6, '21 Jun'], [9, '21 Sep'], [12, '21 Dec']].map(([m, t]) => `<button data-act="sunDay" data-v="${m}">${t}</button>`).join('')}</div></div>
   <div class="sbl${u.on ? '' : ' off'}"><div class="row"><span>Time</span><span class="in">${box('sunH', 'Hour', 0, 'step="1" data-int="1"')}<b>:</b>${box('sunM', 'Minutes', 0, 'step="1" data-int="1"')}</span></div>
   <div class="row" style="gap:10px"><input type="range" id="sunT" step="5" aria-label="Time, from sunrise to sunset">${toolBtn(sunPlay ? TOOL_IC.stop : TOOL_IC.play, sunPlay ? 'Stop' : 'Play the day from sunrise to sunset', 'data-act="sunPlay"', !!sunPlay)}</div>
@@ -3201,8 +3200,11 @@ function renderSunPop() {
   const on = (q, f, t = 'change') => { const e = $(q); if (e) e.addEventListener(t, () => f(parseFloat(e.value), e)); }, set = o => { if (sunPlay) stopSun(); setSun(o); sunLabels(); }, num = (q, lo, hi, f) => on(q, v => { if (isFinite(v) && (v < lo || v > hi)) toast('Between ' + lo + ' and ' + hi); if (isFinite(v)) f(clamp(v, lo, hi)); renderSunPop(); });
   on('#sunP', (v, e) => { const z = SUN_PLACES.find(q => q[0] === e.value); if (z) set({ place: z[0], lat: z[1], lon: z[2] }); else set({ off: zoneOff(SUN_PLACES.find(q => q[0] === u.place)[3], sunMoment(u, u.min)) / 60, place: 'Other' }); renderSunPop(); });
   num('#sunLat', -90, 90, v => set({ lat: v })); num('#sunLon', -180, 180, v => set({ lon: v })); num('#sunOff', -12, 14, v => set({ off: v }));
-  on('#northIn', v => { if (isFinite(v)) { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(); showSun(); renderCam(true); } renderSunPop(); });
-  num('#sunD', 1, MDAYS[u.m - 1], v => set({ d: Math.round(v) })); on('#sunMo', v => set({ m: v })); on('#sunY', v => set(dateOf(v)), 'input');
+  // North catches lightly on every 45 degrees. Dragged, it turns the shadows and the view cube as it goes.
+  const north = v => { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(true); showSun(); renderCam(true); };
+  on('#northIn', v => { if (isFinite(v)) north(v); renderSunPop(); });
+  on('#northS', (v, e) => { const c = Math.round(v / 45) * 45; if (Math.abs(v - c) < 3) e.value = v = c; north(v); if (NP.inp !== $('#northIn')) $('#northIn').value = P.north; }, 'input');
+  num('#sunD', 1, MDAYS[u.m - 1], v => set({ d: Math.round(v) })); on('#sunMo', v => set({ m: v }));
   num('#sunH', 0, 23, v => set({ min: Math.round(v) * 60 + P.sun.min % 60 })); num('#sunM', 0, 59, v => set({ min: Math.floor(P.sun.min / 60) * 60 + Math.round(v) })); on('#sunT', v => set({ min: v }), 'input');
   sunLabels();
 }
