@@ -47,6 +47,7 @@ LINE_P = {
  "filter": '<path d="M4 6h16M7 12h10M10 18h4"/>',
  "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  "cube": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ "pdf": '<path d="M3.5 5.5h17v13h-17zM12 5.5v8.5M3.5 14h17M6 11V8.5l2-1 2 1V11M15 17h3.5"/>',
  "cad": '<path d="M4 20V9.5L10 6v4.5L20 5v11.5L14 20z"/><path d="M10 10.5L4 14M14 20v-6.5L20 10M14 13.5l-4-3"/>',
  "trash": '<path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/>',
 }

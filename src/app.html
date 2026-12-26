@@ -423,6 +423,28 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 <style>
 .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.22);padding:24px;z-index:20;touch-action:pan-y}
 .modal.open{display:flex}
+#pdf .sheet{width:min(1040px,100%);height:min(760px,92vh);display:flex;flex-direction:column;overflow:hidden}
+#pdf .pbody{flex:1;min-height:0;display:flex;gap:18px}
+#pdfView{flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:2px;touch-action:pan-y}
+#pdfView canvas{flex:none;background:#fff;box-shadow:0 0 0 1px var(--hair),0 6px 20px rgba(0,0,0,.12)}
+#pdfSet{width:264px;flex:none;overflow:auto;touch-action:pan-y}
+#pdfSet .sec:first-child{margin-top:0}
+#pdfSet .seg + .seg{margin-top:6px}
+#pdfSave:disabled{opacity:.45}
+.pscale{display:flex;align-items:center;gap:10px}
+.pscale .in{display:flex;align-items:center;gap:6px;font-weight:600}
+.pscale .num{width:84px;height:40px}
+.pscales{display:flex;gap:4px;margin-top:8px}
+.pscales button{flex:1;height:36px;border-radius:9px;font-size:13px;font-weight:500;color:var(--sub);background:var(--hair)}
+.pscales button.on{background:var(--ink);color:var(--onInk)}
+.plist button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;text-align:left;font-size:14px;color:var(--sub)}
+.plist button.on{color:var(--ink)}
+.plist i{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 1.5px var(--hair);display:flex;align-items:center;justify-content:center}
+.plist .on i{background:var(--ink);color:var(--onInk);box-shadow:none}
+.plist i svg{width:14px;height:14px}
+.plist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pnote{min-height:18px;margin-top:8px;font-size:12px}
+@media (max-width:760px){#pdf .pbody{flex-direction:column}#pdf .sheet{overflow:auto;height:92vh}#pdfView{flex:none;height:46vh}#pdfSet{width:auto}}
 .sheet{width:min(640px,100%);max-height:min(860px,92vh);overflow:auto;border-radius:24px;padding:18px 20px 22px;background:var(--paper);box-shadow:0 30px 80px rgba(0,0,0,.3);touch-action:pan-y}
 .mhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .mhead h2{margin:0;font-size:22px;font-weight:600}
@@ -452,6 +474,7 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 </style>
 <div id="library" class="modal"><div class="sheet" id="libBody"></div></div>
 <div id="settings" class="modal"><div class="sheet" id="setBody"></div></div>
+<div id="pdf" class="modal"><div class="sheet"><div class="mhead"><h2>PDF sheets</h2><div style="display:flex;gap:8px"><button class="pill" data-act="close">Close</button><button class="pill dark" id="pdfSave" data-act="pdfSave">Save PDF</button></div></div><div class="pbody"><div id="pdfView"></div><div id="pdfSet"></div></div></div></div>
 <div id="dialog" class="modal"><div class="dlg" id="dlgBody"></div></div>
 <input type="file" id="fileIn" accept=".ideate,.json,application/json" hidden>
 <input type="file" id="siteIn" accept="image/*,application/pdf,.pdf" hidden>
@@ -622,8 +645,8 @@ function geom(s) {
   if (s.tip) g.flat = flatLine(s);
   geomCache.set(s, g); return g;
 }
-function outline(s) {
-  const pts = s.p, n = pts.length, P2 = new Path2D();
+function outline(s, P2 = new Path2D()) {
+  const pts = s.p, n = pts.length;
   if (n === 1) { P2.arc(pts[0][0], pts[0][1], widthAt(s, pts[0][2]) / 2, 0, Math.PI * 2); return P2; }
   const sm = pts.map((q, i) => (i === 0 || i === n - 1) ? q : [(pts[i - 1][0] + 2 * q[0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * q[1] + pts[i + 1][1]) / 4, (pts[i - 1][2] + 2 * q[2] + pts[i + 1][2]) / 4]);
   const L = [], R = []; let a0 = null, a1 = 0;
@@ -644,8 +667,8 @@ function outline(s) {
   P2.closePath();
   return P2;
 }
-function centre(pts, crisp) {
-  const P2 = new Path2D(), n = pts.length;
+function centre(pts, crisp, P2 = new Path2D()) {
+  const n = pts.length;
   P2.moveTo(pts[0][0], pts[0][1]);
   if (n === 1) { P2.lineTo(pts[0][0] + 0.01, pts[0][1]); return P2; }
   if (crisp || n < 3) { for (let i = 1; i < n; i++) P2.lineTo(pts[i][0], pts[i][1]); return P2; }
@@ -897,7 +920,7 @@ function resize() {
 }
 function need(live) { if (live !== 'live') needMain = true; needLive = true; if (!raf) raf = requestAnimationFrame(frame); }
 function frame() {
-  raf = 0; if (P) fitWindow();
+  raf = 0; if (pdfBusy) return; if (P) fitWindow();
   if (v3d && T) {
     // Lines changed since the scene was built: the fills of closed shapes are rebuilt with them, once the
     // Pencil lifts or the slider is let go.
@@ -1998,9 +2021,9 @@ const getAll = name => new Promise(res => { if (!db) return res([]); try { const
 const getOne = (name, id) => new Promise(res => { if (!db) return res(null); try { const r = db.transaction(name).objectStore(name).get(id); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); } catch (e) { res(null); } });
 function serial(p) { return JSON.parse(JSON.stringify(p)); }
 let saveT = 0, lastVersion = {};
-function dirty(quiet) { if (!P) return; P.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => { if (penDown) dirty(quiet); else saveNow(); }, quiet ? 1500 : 800); }   // never in the middle of a stroke
+function dirty(quiet) { if (!P) return; P.updated = Date.now(); clearTimeout(saveT); saveT = setTimeout(() => { if (penDown || pdfBusy) dirty(quiet); else saveNow(); }, quiet ? 1500 : 800); }   // never in the middle of a stroke
 async function saveNow() {
-  clearTimeout(saveT); if (!P) return;
+  clearTimeout(saveT); if (!P) return; if (pdfBusy) { dirty(true); return; }   // not while the scene is lent to the sheets
   const R = dg ? diaKeep() : wl ? wl.real : P, data = serial(R); data.thumb = dg ? R.thumb : asReal(thumb); if (data.walls) data.walls = data.walls.filter(w => w.strokes.length);
   R.thumb = data.thumb;
   try {
@@ -2202,6 +2225,7 @@ function renderExportPop() {
   $('#exportPop').innerHTML = `<span class="lbl" style="padding:0 4px">Export</span>` +
     item('exView', 'This view', v3d ? 'Picture of the 3D view' : 'Picture of the screen, with the grid', LINE.image) +
     item('exAll', 'Whole drawing', 'Every visible layer, fitted to the page', LINE.frame) +
+    item('exPdf', 'PDF sheets', 'Plans, elevations and 3D views, to scale', LINE.pdf) +
     item('exFile', 'Project file', 'A .ideate file you can keep in iCloud Drive', LINE.file) +
     `<span class="lbl" style="padding:6px 4px 0">3D model</span>` +
     item('ex3dm', 'Rhino', 'Solids, lines and layers (.3dm)', LINE.cube) +
@@ -2604,7 +2628,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.54 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.55 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2768,6 +2792,14 @@ document.addEventListener('click', async e => {
     case 'exView': closePops(); exportPNG(false); break;
     case 'exAll': closePops(); exportPNG(true); break;
     case 'exFile': closePops(); exportFile(); break;
+    case 'exPdf': closePops(); openPDF(); break;
+    case 'pdfPaper': pdfOpt().paper = v; pdfChanged(); break;
+    case 'pdfTall': pdfOpt().tall = v === '1'; pdfChanged(); break;
+    case 'pdfEach': pdfOpt().each = v === '1'; pdfChanged(); break;
+    case 'pdfFit': pdfOpt().scale = 0; pdfChanged(); break;
+    case 'pdfScaleTo': pdfOpt().scale = +v; pdfChanged(); break;
+    case 'pdfPick': { const o = pdfOpt(), i = o.off.indexOf(v); i < 0 ? o.off.push(v) : o.off.splice(i, 1); pdfChanged(); break; }
+    case 'pdfSave': savePDF(); break;
     case 'ex3dm': closePops(); exportModel('3dm'); break;
     case 'exDxf': closePops(); exportModel('dxf'); break;
     case 'sheetsToggle': sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); break;
@@ -2916,6 +2948,11 @@ const wayStand = (b, v) => b && b.tilt ? R3.at(b.tilt, v) : v;
 const standPts = b => { const z = baseOf(b); return [z, z + b.h].flatMap(y => b.pts.map(q => toStand(b, [q[0] / PXM, q[1] / PXM, y]))); };
 const lowOf = b => b.tilt ? Math.min(...standPts(b).map(q => q[2])) : baseOf(b), topOf = b => b.tilt ? Math.max(...standPts(b).map(q => q[2])) : baseOf(b) + b.h;
 // What it covers seen from above, in plan px: its outline, or for a tilted block the shape round all its corners.
+// The corners of the box a block fills as it stands, with every push and pull counted.
+function fullPts(b) {
+  const s = hasOps(b) && MF ? solidOf(b) : null; if (!s) return standPts(b); const { min: a, max: c } = s.boundingBox(); if (!(c[0] >= a[0])) return standPts(b);
+  return [a[2], c[2]].flatMap(z => [[a[0], a[1]], [c[0], a[1]], [c[0], c[1]], [a[0], c[1]]].map(q => toStand(b, [q[0], q[1], z])));
+}
 function planRing(b) { return b.tilt ? hullOf(standPts(b).map(q => [q[0] * PXM, q[1] * PXM])) : b.pts; }
 function hullOf(pts) {
   const l = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = q => { const o = []; for (const p of q) { while (o.length > 1 && (o[o.length - 1][0] - o[o.length - 2][0]) * (p[1] - o[o.length - 2][1]) - (o[o.length - 1][1] - o[o.length - 2][1]) * (p[0] - o[o.length - 2][0]) <= 1e-9) o.pop(); o.push(p); } o.pop(); return o; };
@@ -3309,7 +3346,7 @@ function placeSun() {
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6;
   // Fit the shadow map tightly around the blocks as the sun sees them: every corner, top and bottom, and so every shadow they throw. Sharper shadows from the same map.
   const THREE = T.THREE, box8 = o => { const { s, y } = o.userData, c = midOf(s), h = s.w / PXM, w = Math.max(0.2, LIFE[s.sym].foot / 2) * h * 1.1; return [y, y + h].flatMap(z => [[-w, -w], [w, -w], [w, w], [-w, w]].map(([i, j]) => [c[0] / PXM + i, c[1] / PXM + j, z])); };
-  const list = blocks().filter(k => { const sh = sheetOf(k); return !sh || sh.visible; }).map(standPts).concat(T.gLife.children.filter(o => o.castShadow).map(box8));
+  const list = blocks().filter(k => { const sh = sheetOf(k); return !sh || sh.visible; }).map(fullPts).concat(T.gLife.children.filter(o => o.castShadow).map(box8));
   for (const o of T.gLife.children) if (o.userData.shade) o.rotation.y = Math.atan2(sun.position.x - cx, sun.position.z - cz);
   if (list.length) {
     const m = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)); m.setPosition(sun.position); const inv = m.clone().invert();
@@ -3464,7 +3501,7 @@ function placeCamera() {
 }
 let r3 = 0;
 function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => {
-  r3 = 0;
+  r3 = 0; if (pdfBusy) return;
   // In plan the scene sits under the drawing and shows only the blocks; in 3D the sheets, shapes and handles too.
   const in3 = v3d || !!dg; if (S3) { S3.g.visible = in3 || !!wl; if (S3.live) S3.live.m.material.opacity = wl ? 0 : 1; } T.gCand.visible = in3;
   for (const e of wallTex.values()) e.m.material.visible = !(wl && e.w === wl.sh.id);   // the one being drawn on lies over the picture instead
@@ -7682,7 +7719,7 @@ function wallFaces(b, th, z) {
   }
   if (!hit) wallFaceCache.set(b, new Map([[key, out]])); else hit.set(key, out); return out;
 }
-const boxOfPts = l => [Math.min(...l.map(q => q[0])), Math.min(...l.map(q => q[1])), Math.max(...l.map(q => q[0])), Math.max(...l.map(q => q[1]))];
+const boxOfPts = l => l.reduce((b, q) => [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]);
 const sameLoop = (a, b) => { const p = boxOfPts(a), q = boxOfPts(b); return p.every((v, i) => Math.abs(v - q[i]) < 4) && Math.abs(Math.abs(polyArea(a)) - Math.abs(polyArea(b))) < 0.03 * Math.abs(polyArea(a)) + 20; };
 const onLine = (m, l) => l.some((q, i) => i && segDist(m, l[i - 1], q) < 3);
 // The closed shapes of a wall sheet that a line of its own takes part in, with the walls of the blocks as outlines too. Those already standing as a wall, or cut out of one, are left out.
@@ -8030,6 +8067,348 @@ async function exportModel(kind) {
   // The iPad only opens its share sheet soon after a tap: when making the file took longer, it asks for one more.
   if (performance.now() - t0 < 900) return send();
   dialog(`<h3>${label}</h3><p class="sub" style="margin:0">${esc(zip ? name + '.zip' : name)} is ready.</p><div class="btns"><button class="pill" data-dlg="no">Cancel</button><button class="pill dark" data-dlg="ok">Save</button></div>`, a => { if (a === 'ok') send(); });
+}
+
+/* ---------- PDF sheets ----------
+   Plans, elevations and 3D views laid out on paper. A sheet is a list of things to draw, in millimetres from its top left
+   corner; the same list is drawn on a canvas for the preview and written to the PDF, where lines and lettering stay lines
+   and letters. Pens draw at their own width in millimetres on the paper, whatever the scale; areas of marker and
+   watercolour keep the size they have in the drawing. */
+const PAPER = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594] }, SCALES = [20, 50, 100, 200, 250, 500, 1000, 1250, 2000, 2500, 5000, 10000, 20000, 50000];
+const PDF_PAD = 6, PDF_MARGIN = 10, PDF_STRIP = 15, PDF_LABEL = 9, PDF_GAP = 6;
+let pdfBusy = false;   // while the scene is borrowed for sheets, the screen and the saving wait
+let pdfNow = null;     // the sheets being set up: { views, pages, scale, … }
+// A path kept as numbers: what Path2D takes, as straight lines and curves.
+class PathRec {
+  constructor() { this.d = []; }
+  moveTo(x, y) { this.d.push(['M', x, y]); this.x = this.x0 = x; this.y = this.y0 = y; }
+  lineTo(x, y) { this.d.push([this.d.length ? 'L' : 'M', x, y]); this.x = x; this.y = y; }
+  quadraticCurveTo(a, b, x, y) { this.d.push(['C', this.x + (a - this.x) * 2 / 3, this.y + (b - this.y) * 2 / 3, x + (a - x) * 2 / 3, y + (b - y) * 2 / 3, x, y]); this.x = x; this.y = y; }
+  arc(cx, cy, r, a0, a1, back) {
+    const T2 = Math.PI * 2; let s = a1 - a0; if (Math.abs(s) >= T2 - 1e-9) s = back ? -T2 : T2; else s = back ? -(((-s % T2) + T2) % T2) : ((s % T2) + T2) % T2;
+    const n = Math.max(1, Math.ceil(Math.abs(s) / (Math.PI / 2) - 1e-9)), h = s / n, k = 4 / 3 * Math.tan(h / 4); this.lineTo(cx + Math.cos(a0) * r, cy + Math.sin(a0) * r);
+    for (let i = 0; i < n; i++) { const p = a0 + h * i, q = p + h, c = Math.cos(p), d = Math.sin(p), e = Math.cos(q), f = Math.sin(q); this.d.push(['C', cx + (c - k * d) * r, cy + (d + k * c) * r, cx + (e + k * f) * r, cy + (f - k * e) * r, cx + e * r, cy + f * r]); this.x = cx + e * r; this.y = cy + f * r; }
+  }
+  closePath() { this.d.push(['Z']); this.x = this.x0; this.y = this.y0; }
+}
+const movePath = (d, m) => d.map(q => { const o = [q[0]]; for (let i = 1; i < q.length; i += 2) o.push(m.a * q[i] + m.c * q[i + 1] + m.e, m.b * q[i] + m.d * q[i + 1] + m.f); return o; });
+
+/* What can go on a sheet. A plan or elevation has its axes in plan metres (R to the right, U up the paper, N towards the
+   eye) and the box its drawing fills along them; a 3D view has only its camera. */
+function pdfViews() {
+  const l = [{ key: 'plan', name: 'Plan' }]; if (blocks().length || (P.walls || []).some(w => w.strokes.length)) for (const k of WALL_VIEWS) l.push({ key: k, name: ELEV[k].name + ' elevation', elev: k });
+  if (blocks().length) l.push({ key: 'now', name: '3D view', cam: pdfNow.cam, line: pdfNow.line, sun: pdfNow.sun });
+  for (const x of P.views || []) l.push({ key: x.id, name: x.name, cam: camOf(x), line: !!x.line, sun: x.sun || pdfNow.sun, dg: x.dg });
+  return l;
+}
+function pdfMeasure(v) {
+  if (v.cam) return;
+  const pts = [], add = (x, y) => pts.push([x, y]), r = northUp();
+  if (v.elev) { const c = T.cam; T.cam = { elev: v.elev }; v.th = elevNow(v.elev); T.cam = c; const { R, N } = wallAxes(v.th); Object.assign(v, { R, N, U: [0, 0, 1] }); }
+  else Object.assign(v, { R: [Math.cos(r), -Math.sin(r), 0], U: [-Math.sin(r), -Math.cos(r), 0], N: [0, 0, 1] });
+  const at = p => add(V3.dot(p, v.R), V3.dot(p, v.U));
+  for (const b of seenBlocks()) blockBody(b).V.forEach(at);
+  for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) {
+    if (unseen(s)) continue; const y = sh.height + zOf(s);
+    if (v.elev) { if (stands(s)) { const c = midOf(s), h = s.w / PXM, w = Math.max(0.2, LIFE[s.sym].foot / 2) * h, u = c[0] / PXM * v.R[0] + c[1] / PXM * v.R[1]; add(u - w, y); add(u + w, y + h); } continue; }
+    const g = geom(s).bbox, pad = isNote(s) ? 0 : Math.min(s.w, 24) / PXM; (r || !isNote(s) ? s.p : [[g[0], g[1]], [g[2], g[3]]]).forEach(q => { const x = q[0] / PXM, z = q[1] / PXM, a = x * v.R[0] + z * v.R[1], b = x * v.U[0] + z * v.U[1]; add(a - pad, b - pad); add(a + pad, b + pad); });
+  }
+  if (v.elev) { v.walls = wallsSeen().filter(k => Math.abs(Math.sin((k.w.th - v.th) / 2)) < 1e-4); for (const { w } of v.walls) for (const s of w.strokes) if (!unseen(s)) s.p.forEach(q => add(q[0] / PXM, -q[1] / PXM)); if (pts.length) add(pts[0][0], 0); }
+  if (!pts.length && !v.elev) { const b = siteBox(); if (b) [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach(q => at([q[0] / PXM, q[1] / PXM, 0])); }
+  v.box = pts.length ? boxOfPts(pts) : null;
+  // The shadows count on the plan, but a long evening one is cut off.
+  if (v.box && !v.elev) { const b = v.box.slice(), g = Math.max(b[2] - b[0], b[3] - b[1]) * 0.35, d = V3.sub(...[T.sun.target.position, T.sun.position].map(q => [q.x, q.z, q.y])); if (d[2] < 0 && T.sun.intensity > 0) for (const k of seenBlocks()) for (const p of fullPts(k)) if (p[2] > 0) { const q = V3.add(p, V3.mul(d, p[2] / -d[2])), x = clamp(V3.dot(q, v.R), b[0] - g, b[2] + g), y = clamp(V3.dot(q, v.U), b[1] - g, b[3] + g); v.box = [Math.min(v.box[0], x), Math.min(v.box[1], y), Math.max(v.box[2], x), Math.max(v.box[3], y)]; } }
+  // With a site plan, some of what lies round the drawing comes along.
+  if (v.box && !v.elev && siteBox()) { const g = Math.max(v.box[2] - v.box[0], v.box[3] - v.box[1]) * 0.25; v.box = [v.box[0] - g, v.box[1] - g, v.box[2] + g, v.box[3] + g]; }
+}
+
+/* Laying out. Drawings go in rows from the left, 3D views last, all plans and elevations at one scale. */
+const paperOf = o => { const [a, b] = PAPER[o.paper]; return o.tall ? [b, a] : [a, b]; };
+function pdfPack(views, o, scale, hv) {
+  const [W0, H0] = paperOf(o), aw = W0 - 2 * PDF_MARGIN, ah = H0 - 2 * PDF_MARGIN - PDF_STRIP, asp = innerWidth / innerHeight; let cut = false;
+  const size = v => { if (v.cam) { let h = Math.min(hv * ah, ah - PDF_LABEL), w = h * asp; if (w > aw) { w = aw; h = w / asp; } return [w, h]; }
+    const w = (v.box[2] - v.box[0]) * 1000 / scale + 2 * PDF_PAD, h = (v.box[3] - v.box[1]) * 1000 / scale + 2 * PDF_PAD; if (w > aw + 1e-6 || h > ah - PDF_LABEL + 1e-6) cut = true; return [Math.min(w, aw), Math.min(h, ah - PDF_LABEL)]; };
+  const pages = []; let rows = [], row = null;
+  const end = () => { if (row) rows.push(row); row = null; }, turn = () => { end(); if (rows.length) pages.push(rows); rows = []; }, high = l => l.reduce((t, r) => t + r.h + PDF_LABEL, 0) + PDF_GAP * Math.max(0, l.length - 1);
+  for (const v of views) { const [w, h] = size(v), it = { v, w, h };
+    if (o.each) { turn(); row = { w, h, l: [it] }; continue; }
+    if (row && row.w + PDF_GAP + w <= aw + 1e-6 && high(rows.concat([{ h: Math.max(row.h, h) }])) <= ah + 1e-6) { row.l.push(it); row.w += PDF_GAP + w; row.h = Math.max(row.h, h); continue; }
+    end(); if (rows.length && high(rows.concat([{ h }])) > ah + 1e-6) turn(); row = { w, h, l: [it] };
+  }
+  turn();
+  // The space left over goes between the drawings and round them.
+  return { cut, pages: pages.map(rs => { const gy = (ah - rs.reduce((t, r) => t + r.h + PDF_LABEL, 0)) / (rs.length + 1); let y = PDF_MARGIN + gy; const out = [];
+    for (const r of rs) { const gx = (aw - r.l.reduce((t, i) => t + i.w, 0)) / (r.l.length + 1); let x = PDF_MARGIN + gx; for (const i of r.l) { out.push({ v: i.v, box: [x, y + r.h - i.h, i.w, i.h] }); x += i.w + gx; } y += r.h + PDF_LABEL + gy; }
+    return out; }) };
+}
+function pdfLayout(views, o) {
+  const flat = views.some(v => !v.cam), hs = o.each ? [1] : flat ? [0.6, 0.5, 0.42, 0.34, 0.27, 0.2] : [1, 0.7, 0.46, 0.3, 0.22, 0.15], best = s => { for (const h of hs) { const r = pdfPack(views, o, s, h); if (!r.cut && r.pages.length <= (o.each ? 1e9 : 1)) return r; } return null; };
+  if (!views.length) return { scale: o.scale || 100, pages: [], cut: false };
+  if (!o.scale) for (const s of SCALES) { const r = best(s); if (r) return Object.assign(r, { scale: s, auto: true }); }
+  const s = o.scale || SCALES[SCALES.length - 1]; return Object.assign(best(s) || pdfPack(views, o, s, o.each ? 1 : 0.42), { scale: s });
+}
+
+/* Edges as lines, with what stands behind something taken out. Every corner is put on the paper with its depth; a flat
+   face stays flat there, also in perspective once depth is counted as one over the distance. */
+function pdfEye(v, box, scale) {   // plan metres -> [x mm, y mm, depth: less is nearer]
+  if (!v.cam) { const [x, y, w, h] = box, cx = (v.box[0] + v.box[2]) / 2, cy = (v.box[1] + v.box[3]) / 2, k = 1000 / scale; return { at: p => [x + w / 2 + (V3.dot(p, v.R) - cx) * k, y + h / 2 - (V3.dot(p, v.U) - cy) * k, -V3.dot(p, v.N)], tol: () => 1e-3 }; }
+  const cam = v.eye, a = cam.matrixWorldInverse.elements, b = cam.projectionMatrix.elements, flat = !cam.isPerspectiveCamera, [x, y, w, h] = box;
+  const far = p => -(a[2] * p[0] + a[6] * p[2] + a[10] * p[1] + a[14]);
+  return { near: flat ? null : { far, min: 0.1 }, tol: flat ? () => 1e-3 : d => 5e-5 * Math.abs(d), at: p => {
+    const X = a[0] * p[0] + a[4] * p[2] + a[8] * p[1] + a[12], Y = a[1] * p[0] + a[5] * p[2] + a[9] * p[1] + a[13], Z = -far(p), q = b[3] * X + b[7] * Y + b[11] * Z + b[15];
+    return [x + ((b[0] * X + b[4] * Y + b[8] * Z + b[12]) / q + 1) / 2 * w, y + (1 - (b[1] * X + b[5] * Y + b[9] * Z + b[13]) / q) / 2 * h, flat ? -Z : 1 / Z]; } };
+}
+function pdfEdges(v, box, scale) {
+  const eye = pdfEye(v, box, scale), out = { edge: [], floor: [] }, hide = [], lines = [], N = eye.near;
+  const cutLoop = l => { if (!N) return l; const o = []; l.forEach((p, i) => { const q = l[(i + 1) % l.length], a = N.far(p) - N.min, b = N.far(q) - N.min; if (a >= 0) o.push(p); if (a * b < 0) o.push(V3.add(p, V3.mul(V3.sub(q, p), a / (a - b)))); }); return o; };
+  for (const b of seenBlocks()) {
+    const op = opOf(sheetOf(b)), r = blockBody(b), sides = new Map(), front = [];
+    r.F.forEach((f, i) => {
+      const loops = f.loops.map(l => cutLoop(l.map(k => r.V[k])).map(eye.at)).filter(l => l.length > 2); let n = [0, 0, 0], c = [0, 0, 0], m = 0;
+      for (const l of loops) l.forEach((p, k) => { const q = l[(k + 1) % l.length]; n[0] += (p[1] - q[1]) * (p[2] + q[2]); n[1] += (p[2] - q[2]) * (p[0] + q[0]); n[2] += (p[0] - q[0]) * (p[1] + q[1]); c = V3.add(c, p); m++; });
+      // y runs down the paper and plan metres are left-handed, so which way round a face goes tells if it faces the eye.
+      front[i] = n[2] / 2 > 1e-6 ? 1 : n[2] / 2 < -1e-6 ? -1 : 0;
+      if (front[i] > 0 && op >= 1) { c = V3.mul(c, 1 / m); const all = loops.flat(); hide.push({ loops, a: -n[0] / n[2], b: -n[1] / n[2], d: c[2] + (n[0] * c[0] + n[1] * c[1]) / n[2], x0: Math.min(...all.map(p => p[0])), x1: Math.max(...all.map(p => p[0])), y0: Math.min(...all.map(p => p[1])), y1: Math.max(...all.map(p => p[1])), z: Math.min(...all.map(p => p[2])) }); }
+      f.loops.forEach(l => l.forEach((p, k) => { const q = l[(k + 1) % l.length], id = p < q ? p + ',' + q : q + ',' + p; sides.has(id) ? sides.get(id).push(i) : sides.set(id, [i]); }));
+    });
+    for (const [id, fs] of sides) {
+      if (!fs.some(i => front[i] > 0)) continue;
+      const sharp = fs.length !== 2 || V3.dot(r.F[fs[0]].n, r.F[fs[1]].n) < 0.99; if (!sharp && front[fs[0]] === front[fs[1]]) continue;   // the side of a curve: only its outline shows
+      const [p, q] = id.split(',').map(i => r.V[i]); lines.push([p, q, op, 'edge']);
+    }
+    if (P.showFloors !== false && v.key !== 'plan') { const s = solidOf(b), base = baseOf(b); for (const lv of levelsOf(b, b.h)) {
+      let ls; if (s) { const cs = floorSlice(s, base + lv); ls = cs.toPolygons(); cs.delete(); } else ls = [b.pts].concat(b.holes || []).map(l => l.map(q => [q[0] / PXM, q[1] / PXM]));
+      for (const l of ls) { const w = l.map(q => toStand(b, [q[0], q[1], base + lv])); w.forEach((p, i) => lines.push([p, w[(i + 1) % w.length], op, 'floor'])); } } }
+  }
+  for (let [p, q, op, kind] of lines) {
+    if (N) { const a = N.far(p) - N.min, b = N.far(q) - N.min; if (a < 0 && b < 0) continue; if (a < 0) p = V3.add(p, V3.mul(V3.sub(q, p), a / (a - b))); else if (b < 0) q = V3.add(q, V3.mul(V3.sub(p, q), b / (b - a))); }
+    const A = eye.at(p), B = eye.at(q), dx = B[0] - A[0], dy = B[1] - A[1], x0 = Math.min(A[0], B[0]), x1 = Math.max(A[0], B[0]), y0 = Math.min(A[1], B[1]), y1 = Math.max(A[1], B[1]), zz = Math.max(A[2], B[2]); if (Math.hypot(dx, dy) < 1e-4) continue;
+    let show = [[0, 1]];
+    for (const h of hide) {
+      if (h.x0 >= x1 && h.x0 > x0 || h.x1 <= x0 && h.x1 < x1 || h.y0 >= y1 && h.y0 > y0 || h.y1 <= y0 && h.y1 < y1 || h.z >= zz) continue;
+      // Nearer or further than the face, all along: a straight line against a plane.
+      const ga = A[2] - (h.a * A[0] + h.b * A[1] + h.d) - eye.tol(A[2]), gb = B[2] - (h.a * B[0] + h.b * B[1] + h.d) - eye.tol(B[2]); if (ga <= 0 && gb <= 0) continue;
+      const ts = [0, 1]; if (ga * gb < 0) ts.push(ga / (ga - gb));
+      for (const l of h.loops) l.forEach((p1, i) => { const q1 = l[(i + 1) % l.length], ex = q1[0] - p1[0], ey = q1[1] - p1[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-12) return; const fx = p1[0] - A[0], fy = p1[1] - A[1], t = (fx * ey - fy * ex) / den, u = (fx * dy - fy * dx) / den; if (t > 0 && t < 1 && u > -1e-9 && u < 1 + 1e-9) ts.push(t); });
+      ts.sort((a, b) => a - b); const gone = [];
+      for (let i = 0; i + 1 < ts.length; i++) { const t = (ts[i] + ts[i + 1]) / 2; if (ts[i + 1] - ts[i] < 1e-9 || ga + (gb - ga) * t <= 0) continue; const m = [A[0] + dx * t, A[1] + dy * t]; let on = false; for (const l of h.loops) if (inPoly(m, l)) on = !on; if (on) gone.push([ts[i], ts[i + 1]]); }
+      for (const [g0, g1] of gone) show = show.flatMap(([a, b]) => g1 <= a || g0 >= b ? [[a, b]] : [[a, g0], [g1, b]].filter(k => k[1] - k[0] > 1e-9)); if (!show.length) break;
+    }
+    for (const [a, b] of show) if ((b - a) * Math.hypot(dx, dy) > 0.02) out[kind].push([op, A[0] + dx * a, A[1] + dy * a, A[0] + dx * b, A[1] + dy * b]);
+  }
+  out.behind = p => { const [x, y, z] = eye.at(p); return hide.some(h => { if (x < h.x0 || x > h.x1 || y < h.y0 || y > h.y1 || z - (h.a * x + h.b * y + h.d) <= 0.02) return false; let on = false; for (const l of h.loops) if (inPoly([x, y], l)) on = !on; return on; }); };
+  return out;
+}
+
+/* The shaded model: the 3D scene without its lines, drawn a piece at a time as finely as the paper needs. */
+function pdfScene(v) {
+  if (pdfNow.at === v) return; pdfNow.at = v; const THREE = T.THREE, line = !!v.line;
+  P.sun = v.cam ? v.sun : pdfNow.sun; if (T.lineStyle !== line) { T.lineStyle = line; build3D(); } else placeSun();
+  T.cam = v.cam ? Object.assign({}, v.cam) : Object.assign({}, pdfNow.cam, { elev: v.elev || 'T', axo: false }); v3d = !!(v.cam || v.elev);
+  T.scene.background = new THREE.Color(0xFFFFFF); T.gCand.visible = T.gGizmo.visible = T.gSketch.visible = false; for (const o of T.gBlocks.children) if (o.isLine) o.visible = false;
+  let eye = placeCamera(); eye.updateMatrixWorld(true);
+  if (v.cam) { sheets3Update(true); eye = placeCamera(); eye.updateMatrixWorld(true); S3.g.visible = true; if (S3.live) S3.live.m.visible = false; }
+  else if (S3) { if (v.elev) walls3Update(); S3.g.visible = !!v.elev; for (const e of S3.sheets.values()) e.near.m.visible = e.far.m.visible = false; }
+  v.eye = eye.clone(); v.eye.matrixWorldInverse.copy(v.eye.matrixWorld).invert(); v.eye.projectionMatrix.copy(eye.projectionMatrix);
+}
+// Trees and people are drawn once more over the lines (life), so no edge shows through one standing in front of it.
+function pdfShade(v, box, scale, life) {
+  const [bx, by, bw, bh] = box;
+  return { t: 'img', box, draw(ctx, k, ox, oy, w, h) {
+    pdfScene(v); const THREE = T.THREE; let cam; for (const e of wallTex.values()) if (v.ink && v.ink.has(e.w)) e.m.visible = false;
+    if (v.cam) { cam = v.eye.clone(); cam.projectionMatrix.copy(v.eye.projectionMatrix); }
+    else { const cx = (v.box[0] + v.box[2]) / 2, cy = (v.box[1] + v.box[3]) / 2, m = scale / 2000, far = 5000, p = V3.add(V3.add(V3.mul(v.R, cx), V3.mul(v.U, cy)), V3.mul(v.N, 2000)), t3 = q => new THREE.Vector3(q[0], q[2], q[1]);
+      cam = new THREE.OrthographicCamera(-bw * m, bw * m, bh * m, -bh * m, 0.1, far); cam.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(t3(v.R), t3(v.U), t3(v.N))); cam.position.copy(t3(p)); }
+    // This piece's part of the whole picture.
+    if (!life) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); } const x0 = Math.max(0, Math.round((bx - ox) * k)), y0 = Math.max(0, Math.round((by - oy) * k)), x1 = Math.min(w, Math.round((bx + bw - ox) * k)), y1 = Math.min(h, Math.round((by + bh - oy) * k)), pw = x1 - x0, ph = y1 - y0; if (pw < 1 || ph < 1) return;
+    const l = (ox + x0 / k - bx) / bw, r = (ox + x1 / k - bx) / bw, top = 1 - (oy + y0 / k - by) / bh, bot = 1 - (oy + y1 / k - by) / bh, sx = 1 / (r - l), sy = 1 / (top - bot);
+    cam.projectionMatrix.premultiply(new THREE.Matrix4().set(sx, 0, 0, (1 - 2 * l) * sx - 1, 0, sy, 0, (1 - 2 * bot) * sy - 1, 0, 0, 1, 0, 0, 0, 0, 1)); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    const R = T.r, rt = R.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(pw, ph) : new THREE.WebGLRenderTarget(pw, ph), px = new Uint8Array(pw * ph * 4);
+    const off = [], hide = (o, f, to) => { off.push([o, f, o[f]]); o[f] = to; }, ca = R.getClearAlpha();
+    if (life) { hide(T.scene, 'background', null); R.setClearAlpha(0); for (const o of [S3 && S3.g, T.gSite, T.ground]) if (o) hide(o, 'visible', false); for (const o of T.gBlocks.children) if (o.isMesh) hide(o.material, 'colorWrite', false); }
+    R.setRenderTarget(rt); R.render(T.scene, cam); R.readRenderTargetPixels(rt, 0, 0, pw, ph, px); R.setRenderTarget(null); rt.dispose(); R.setClearAlpha(ca); for (const [o, f, x] of off) o[f] = x;
+    if (life) { for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a && a < 255) for (let j = i; j < i + 3; j++) px[j] = Math.min(255, px[j] * 255 / a); } }
+    const im = ctx.createImageData(pw, ph); for (let y = 0; y < ph; y++) im.data.set(px.subarray((ph - 1 - y) * pw * 4, (ph - y) * pw * 4), y * pw * 4); if (!life) for (let i = 3; i < im.data.length; i += 4) im.data[i] = 255; ctx.putImageData(im, x0, y0);
+  } };
+}
+/* Drawn strokes. m takes the sheet's px to millimetres, mm is one px in millimetres. Pens become lines in the PDF; what has
+   a texture or lettering is drawn as a picture, neighbours together, in the order it was drawn. */
+function pdfStrokes(list, m, mm, op, paper) {
+  const items = [], perPx = 1 / 2.835 / mm; let run = null;
+  for (const s0 of list) {
+    if (unseen(s0) || !s0.p.length) continue; let s = s0;
+    const text = s.t === 'text' || s.t === 'dimension', area = s.t === 'marker' || s.t === 'tone' || s.tip === 'wash';
+    if (text) { const w = Math.max(s.w, 1.8 / mm); if (w > s.w) s = s.t === 'text' ? fitText(Object.assign({}, s, { w })) : Object.assign({}, s, { w }); }   // never too small to read
+    else if (!area && s.t !== 'symbol') s = Object.assign({}, s, { w: s.w * perPx });
+    if (!isNote(s) && !s.tip && s.t !== 'pencil') {
+      run = null; const rec = new PathRec(), fill = s.k === 'fill'; fill ? outline(s, rec) : centre(s.p, s.crisp, rec);
+      items.push(Object.assign({ t: 'path', d: movePath(rec.d, m), alpha: s.o, blend: s.t === 'marker' }, fill ? { fill: s.c } : { stroke: s.c, w: s.w * mm, cap: 1, join: s.crisp ? 0 : 1 })); continue;
+    }
+    const mul = s.t === 'marker', g = geom(s).bbox, c = [[g[0], g[1]], [g[2], g[1]], [g[2], g[3]], [g[0], g[3]]].map(q => mapPt(m, q)), b = boxOfPts(c);
+    if (!run || run.blend !== mul) { const l = []; run = { t: 'img', blend: mul, alpha: 1, l, b, draw(ctx, k, ox, oy) { onPaper = !!paper; try { for (const s of l) { ctx.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, (m.e - ox) * k, (m.f - oy) * k); drawStroke(ctx, s, 1); } } finally { onPaper = false; } } }; items.push(run); }
+    run.l.push(s); run.b = [Math.min(run.b[0], b[0]), Math.min(run.b[1], b[1]), Math.max(run.b[2], b[2]), Math.max(run.b[3], b[3])]; run.box = [run.b[0] - 1, run.b[1] - 1, run.b[2] - run.b[0] + 2, run.b[3] - run.b[1] + 2];
+  }
+  return op < 1 && items.length ? [{ t: 'group', alpha: op, items }] : items;
+}
+const pdfLines = (list, w, c) => { const by = new Map(); for (const [op, ...q] of list) { if (!by.has(op)) by.set(op, []); by.get(op).push(['M', q[0], q[1]], ['L', q[2], q[3]]); } return [...by].map(([alpha, d]) => ({ t: 'path', d, stroke: c, w, cap: 1, join: 1, alpha })); };
+// The points of a line, and more between those that lie far apart.
+const alongPts = p => p.flatMap((q, i) => { const r = p[i + 1]; if (!r) return [q]; const n = Math.min(200, Math.ceil(D(r[0] - q[0], r[1] - q[1]) / (PXM / 4))) || 1; return Array.from({ length: n }, (_, j) => [q[0] + (r[0] - q[0]) * j / n, q[1] + (r[1] - q[1]) * j / n]); });
+// One drawing in its box, with its name under it.
+function pdfDrawing({ v, box }, scale) {
+  const [x, y, w, h] = box, items = []; pdfScene(v);
+  items.push(pdfShade(v, box, scale));
+  const e = pdfEdges(v, box, scale); items.push(...pdfLines(e.floor, 0.1, '#8E8B84'), ...pdfLines(e.edge, 0.25, '#1D1D1F'));
+  if (!v.cam) {
+    const mm = 1000 / PXM / scale, cx = (v.box[0] + v.box[2]) / 2, cy = (v.box[1] + v.box[3]) / 2, k = 1000 / scale, X = x + w / 2 - cx * k, Y = y + h / 2 + cy * k;
+    // What was drawn on this side is lines on the paper too, unless something hides part of it: then the 3D scene draws it.
+    if (v.elev) { const own = v.walls.filter(({ w: l }) => !l.strokes.some(s => !unseen(s) && alongPts(s.p).some(q => e.behind(wallAt(l.th, q[0], q[1], zOf(s)))))); v.ink = new Set(own.map(k => k.w.id)); for (const { w: l, lay } of own) items.push(...pdfStrokes(l.strokes, { a: mm, b: 0, c: 0, d: mm, e: X, f: Y }, mm, opOf(lay), true)); items.push({ t: 'path', d: [['M', x, Y], ['L', x + w, Y]], stroke: '#1D1D1F', w: 0.5, cap: 0, join: 0, alpha: 1 }); }
+    else {
+      const m = { a: v.R[0] * mm, c: v.R[1] * mm, e: X, b: -v.U[0] * mm, d: -v.U[1] * mm, f: Y }; for (const sh of P.sheets) if (sh.visible) items.push(...pdfStrokes(sh.strokes, m, mm, opOf(sh)));
+      const put = []; for (const b of seenBlocks().sort((a, b) => topOf(b) - topOf(a))) { const r = planRing(b), q = mapPt(m, [0, 1].map(i => r.reduce((a, p) => a + p[i], 0) / r.length)), ws = r.map(p => mapPt(m, p)), bb = boxOfPts(ws); if (bb[2] - bb[0] > 14 && bb[3] - bb[1] > 5 && !put.some(o => Math.abs(o[0] - q[0]) < 15 && Math.abs(o[1] - q[1]) < 3) && put.push(q)) items.push({ t: 'text', s: floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', x: q[0], y: q[1] + 0.8, size: 2.2, bold: true, align: 'center', c: '#6B6860' }); }
+    }
+  }
+  if (v.key !== 'plan' && P.sheets.some(l => l.visible && l.strokes.some(stands))) items.push(pdfShade(v, box, scale, true));
+  if (v.dg) { const z = h / v.dg.h, mk = v.dg.strokes; if (mk.length) items.push({ t: 'img', box, alpha: 1, draw(ctx, k, ox, oy) { onPaper = true; try { for (const s of mk) { ctx.setTransform(z * k, 0, 0, z * k, (x + w / 2 - ox) * k, (y + h / 2 - oy) * k); drawStroke(ctx, s, 1); } } finally { onPaper = false; } } }); }
+  const out = [{ t: 'clip', box, items }], ty = y + h + 5;
+  out.push({ t: 'text', s: v.name, x: v.cam ? x : x + PDF_PAD, y: ty, size: 3.2, bold: true, align: 'left', c: '#1D1D1F' });
+  if (!v.cam) { const tx = x + PDF_PAD + textWide(v.name, 3.2, true) + 3; out.push({ t: 'text', s: '1:' + scale, x: tx, y: ty, size: 3.2, align: 'left', c: '#6B6860' }); if (!v.elev) out.push(...pdfNorth(tx + textWide('1:' + scale, 3.2) + 6, ty - 1.2)); }
+  return out;
+}
+// North is always up on the plan.
+function pdfNorth(x, y) { const r = new PathRec(), n = new PathRec(); r.arc(x, y, 2.6, 0, Math.PI * 2); r.closePath(); n.moveTo(x, y - 2.6); n.lineTo(x + 1.3, y + 2); n.lineTo(x, y + 1.1); n.lineTo(x - 1.3, y + 2); n.closePath(); return [{ t: 'path', d: r.d, stroke: '#1D1D1F', w: 0.2, cap: 0, join: 0, alpha: 1 }, { t: 'path', d: n.d, fill: '#1D1D1F', alpha: 1 }, { t: 'text', s: 'N', x: x + 3.6, y: y + 1, size: 2.6, bold: true, align: 'left', c: '#1D1D1F' }]; }
+const PDF_FONT = (px, bold) => `${bold ? 'bold ' : ''}${px}px Helvetica, Arial, sans-serif`;
+function textWide(s, size, bold) { noteCtx.font = PDF_FONT(100, bold); return noteCtx.measureText(s).width * size / 100; }
+const pdfDate = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+// The foot of a sheet: the project, a scale bar, the date and the sheet's number.
+function pdfFoot(o, scale, flat, n, of) {
+  const [W0, H0] = paperOf(o), y = H0 - PDF_MARGIN - PDF_STRIP + 5, ink = '#1D1D1F', soft = '#6B6860', out = [{ t: 'path', d: [['M', PDF_MARGIN, y], ['L', W0 - PDF_MARGIN, y]], stroke: ink, w: 0.25, cap: 0, join: 0, alpha: 1 }];
+  let name = P.name; while (name.length > 4 && textWide(name, 4.2, true) > W0 * 0.34) name = name.slice(0, -2).trimEnd() + '…';
+  out.push({ t: 'text', s: name, x: PDF_MARGIN, y: y + 6, size: 4.2, bold: true, align: 'left', c: ink }, { t: 'text', s: pdfDate() + (of > 1 ? '   ' + n + ' / ' + of : ''), x: W0 - PDF_MARGIN, y: y + 6, size: 2.8, align: 'right', c: soft });
+  if (flat) {
+    // A bar of about 50 mm, in a round number of metres.
+    const want = 50 * scale / 1000, p = Math.pow(10, Math.floor(Math.log10(want))), m = [5, 2, 1].map(q => q * p).find(q => q <= want * 1.05), L = m * 1000 / scale, x = W0 / 2 - L / 2, by = y + 3, parts = 5;
+    for (let i = 0; i < parts; i++) out.push(Object.assign({ t: 'path', d: [['M', x + L * i / parts, by], ['L', x + L * (i + 1) / parts, by], ['L', x + L * (i + 1) / parts, by + 1.4], ['L', x + L * i / parts, by + 1.4], ['Z']], stroke: ink, w: 0.15, cap: 0, join: 0, alpha: 1 }, i % 2 ? {} : { fill: ink }));
+    out.push({ t: 'text', s: '0', x, y: by + 4.6, size: 2.4, align: 'center', c: soft }, { t: 'text', s: m + ' m', x: x + L, y: by + 4.6, size: 2.4, align: 'center', c: soft }, { t: 'text', s: '1:' + scale + ' at ' + o.paper, x: x + L + 8, y: by + 1.8, size: 2.8, align: 'left', c: soft });
+  }
+  return out;
+}
+
+/* On a canvas, at k px to the millimetre. */
+function paintItems(ctx, items, k) {
+  const path = it => { ctx.beginPath(); for (const q of it.d) { const c = q.slice(1).map(v => v * k); q[0] === 'M' ? ctx.moveTo(...c) : q[0] === 'L' ? ctx.lineTo(...c) : q[0] === 'C' ? ctx.bezierCurveTo(...c) : ctx.closePath(); } };
+  for (const it of items) {
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (it.t === 'clip') { ctx.beginPath(); ctx.rect(...it.box.map(v => v * k)); ctx.clip(); paintItems(ctx, it.items, k); }
+    else if (it.t === 'group') { const c = newCanvas(ctx.canvas.width, ctx.canvas.height); paintItems(c.getContext('2d'), it.items, k); ctx.globalAlpha = it.alpha; ctx.drawImage(c, 0, 0); c.width = c.height = 0; }
+    else if (it.t === 'img') { const x0 = Math.max(0, Math.floor(it.box[0] * k)), y0 = Math.max(0, Math.floor(it.box[1] * k)), x1 = Math.min(ctx.canvas.width, Math.ceil((it.box[0] + it.box[2]) * k)), y1 = Math.min(ctx.canvas.height, Math.ceil((it.box[1] + it.box[3]) * k)); if (x1 > x0 && y1 > y0) { const c = newCanvas(x1 - x0, y1 - y0); it.draw(c.getContext('2d'), k, x0 / k, y0 / k, x1 - x0, y1 - y0); if (it.blend) ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(c, x0, y0); c.width = c.height = 0; } }
+    else if (it.t === 'path') { ctx.globalAlpha = it.alpha; if (it.blend) ctx.globalCompositeOperation = 'multiply'; path(it); if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); } if (it.stroke) { ctx.strokeStyle = it.stroke; ctx.lineWidth = Math.max(it.w * k, 0.35); ctx.lineCap = it.cap ? 'round' : 'butt'; ctx.lineJoin = it.join ? 'round' : 'miter'; ctx.miterLimit = 6; ctx.stroke(); } }
+    else if (it.t === 'text') { ctx.fillStyle = it.c; ctx.textAlign = it.align; ctx.font = PDF_FONT(it.size * k, it.bold); ctx.fillText(it.s, it.x * k, it.y * k); }
+    ctx.restore();
+  }
+}
+
+/* As a PDF, written by hand: 1.7, points, one content stream for each sheet. */
+const PDF_EXTRA = { '€': 0x80, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97 };
+async function squeeze(y) { if (!window.CompressionStream) return null; return new Uint8Array(await new Response(new Blob([y]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()); }
+async function writePDF(pages, title, tick) {
+  const parts = [], at = [0], enc = new TextEncoder(); let len = 0;
+  const put = x => { const y = typeof x === 'string' ? enc.encode(x) : x; parts.push(y); len += y.length; }, claim = () => at.push(0) - 1, obj = (n, body) => { at[n] = len; put(n + ' 0 obj\n'); (Array.isArray(body) ? body : [body]).forEach(put); put('\nendobj\n'); return n; };
+  const stream = async (n, dict, y) => { const z = await squeeze(y), b = z && z.length < y.length ? z : y; return obj(n, [`<<${dict}/Length ${b.length}${b === z ? '/Filter/FlateDecode' : ''}>>stream\n`, b, '\nendstream']); };
+  const num = v => { const s = v.toFixed(4); return s.includes('.') ? s.replace(/\.?0+$/, '') || '0' : s; }, K = 72 / 25.4, col = c => { const { r, g, b } = rgbOf(c); return [r, g, b].map(v => num(v / 255)).join(' '); };
+  const uni = s => '<FEFF' + [...Array(s.length)].map((_, i) => s.charCodeAt(i).toString(16).padStart(4, '0')).join('').toUpperCase() + '>';
+  const known = s => [...s].every(c => PDF_EXTRA[c] || c >= ' ' && c <= '~' || c >= '\u00a0' && c <= '\u00ff'), bytes = s => '<' + [...s].map(c => (PDF_EXTRA[c] || c.charCodeAt(0)).toString(16).padStart(2, '0')).join('') + '>';
+  put('%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n'); const root = claim(), tree = claim(), F1 = claim(), F2 = claim(), info = claim(), kids = [];
+  obj(F1, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>'); obj(F2, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>');
+  let done = 0; const count = items => items.reduce((t, i) => t + (i.items ? count(i.items) : i.t === 'img' ? 1 : 0), 0), total = pages.reduce((t, p) => t + count(p.items), 0) || 1;
+  for (const pg of pages) {
+    const res = { img: [], gs: new Map() }, [W0, H0] = pg.size, dpi = pg.dpi, rest = () => new Promise(r => setTimeout(r, 0));
+    const gs = (alpha, mul) => { const k = num(alpha) + (mul ? 'm' : ''); if (!res.gs.has(k)) res.gs.set(k, { name: 'G' + res.gs.size, dict: `<</ca ${num(alpha)}/CA ${num(alpha)}/BM/${mul ? 'Multiply' : 'Normal'}>>` }); return '/' + res.gs.get(k).name + ' gs'; };
+    const write = async items => { const c = []; for (const it of items) {
+      if (it.t === 'clip') c.push('q', it.box.map(num).join(' ') + ' re W n', await write(it.items), 'Q');
+      else if (it.t === 'group') { const n = claim(), body = await write(it.items); res.img.push(n); await stream(n, `/Type/XObject/Subtype/Form/BBox[0 0 ${num(W0)} ${num(H0)}]/Group<</S/Transparency/CS/DeviceRGB>>/Resources ${resNo} 0 R`, enc.encode(body)); c.push('q', gs(it.alpha), `/X${n} Do`, 'Q'); }
+      else if (it.t === 'path') { const d = it.d.map(q => q[0] === 'Z' ? 'h' : q.slice(1).map(num).join(' ') + ' ' + { M: 'm', L: 'l', C: 'c' }[q[0]]).join('\n'); c.push('q', gs(it.alpha, it.blend), it.fill ? col(it.fill) + ' rg' : '', it.stroke ? `${col(it.stroke)} RG ${num(it.w)} w ${it.cap} J ${it.join} j 6 M` : '', d, it.fill && it.stroke ? 'B' : it.fill ? 'f' : 'S', 'Q'); }
+      else if (it.t === 'text' && known(it.s)) { const w = textWide(it.s, it.size, it.bold), x = it.x - (it.align === 'center' ? w / 2 : it.align === 'right' ? w : 0); c.push('BT', col(it.c) + ' rg', `/F${it.bold ? 2 : 1} ${num(it.size)} Tf 1 0 0 -1 ${num(x)} ${num(it.y)} Tm`, bytes(it.s) + ' Tj', 'ET'); }
+      else {
+        // A picture, in pieces small enough for the iPad. Letters the PDF's own font lacks are drawn as a fine one.
+        let im = it, k = dpi / 25.4; if (it.t === 'text') { const w = textWide(it.s, it.size, it.bold) + 2, x = it.x - (it.align === 'center' ? w / 2 : it.align === 'right' ? w - 1 : 1); k = 600 / 25.4; im = { box: [x, it.y - it.size * 1.3, w, it.size * 1.9], alpha: 1, draw(ctx, kk, ox, oy) { ctx.setTransform(1, 0, 0, 1, -ox * kk, -oy * kk); ctx.fillStyle = it.c; ctx.textAlign = it.align; ctx.font = PDF_FONT(it.size * kk, it.bold); ctx.fillText(it.s, it.x * kk, it.y * kk); } }; }
+        const S = 2048, X0 = Math.max(0, Math.floor(im.box[0] * k)), Y0 = Math.max(0, Math.floor(im.box[1] * k)), X1 = Math.min(Math.ceil(W0 * k), Math.ceil((im.box[0] + im.box[2]) * k)), Y1 = Math.min(Math.ceil(H0 * k), Math.ceil((im.box[1] + im.box[3]) * k));
+        for (let y = Y0; y < Y1; y += S) for (let x = X0; x < X1; x += S) {
+          const w = Math.min(S, X1 - x), h = Math.min(S, Y1 - y), cv = newCanvas(w, h), g = cv.getContext('2d', { willReadFrequently: true }); im.draw(g, k, x / k, y / k, w, h);
+          const px = g.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3), a = new Uint8Array(w * h); let any = false, clear = false; cv.width = cv.height = 0;
+          for (let i = 0, j = 0; i < a.length; i++, j += 4) { const v = a[i] = px[j + 3]; if (v) any = true; if (v < 255) clear = true; rgb[i * 3] = px[j]; rgb[i * 3 + 1] = px[j + 1]; rgb[i * 3 + 2] = px[j + 2]; }
+          if (!any) continue; let mask = ''; if (clear) { const m = claim(); await stream(m, `/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceGray/BitsPerComponent 8`, a); mask = `/SMask ${m} 0 R`; }
+          const n = claim(); await stream(n, `/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8${mask}`, rgb); res.img.push(n); c.push('q', gs(im.alpha === undefined ? 1 : im.alpha, im.blend), `${num(w / k)} 0 0 ${num(-h / k)} ${num(x / k)} ${num((y + h) / k)} cm /X${n} Do`, 'Q'); await rest();
+        }
+        if (it.t === 'img') tick && tick(++done / total);
+      }
+    } return c.filter(Boolean).join('\n'); };
+    const page = claim(), cont = claim(), resNo = claim(), body = `${num(K)} 0 0 ${num(-K)} 0 ${num(H0 * K)} cm\n` + await write(pg.items); kids.push(page); await stream(cont, '', enc.encode(body));
+    obj(resNo, `<</Font<</F1 ${F1} 0 R/F2 ${F2} 0 R>>/XObject<<${res.img.map(n => `/X${n} ${n} 0 R`).join('')}>>/ExtGState<<${[...res.gs.values()].map(g => '/' + g.name + g.dict).join('')}>>>>`);
+    // Each drawing's scale, for the measuring tools of PDF readers.
+    const vp = pg.scaled.map(d => { const [x, y, w, h] = d.box, m = d.scale / K / 1000, u = (t, c) => `[<</Type/NumberFormat/U(${t})/C ${c}/D 100>>]`; return `<</Type/Viewport/BBox[${[x * K, (H0 - y - h) * K, (x + w) * K, (H0 - y) * K].map(num).join(' ')}]/Name${uni(d.name)}/Measure<</Type/Measure/Subtype/RL/R(1:${d.scale})/X${u('m', m.toFixed(8))}/D${u('m', 1)}/A${u('sq m', 1)}>>>>`; });
+    obj(page, `<</Type/Page/Parent ${tree} 0 R/MediaBox[0 0 ${num(W0 * K)} ${num(H0 * K)}]/Resources ${resNo} 0 R/Contents ${cont} 0 R/Group<</S/Transparency/CS/DeviceRGB>>${vp.length ? '/VP[' + vp.join('') + ']' : ''}>>`);
+  }
+  obj(tree, `<</Type/Pages/Count ${kids.length}/Kids[${kids.map(k => k + ' 0 R').join(' ')}]>>`); obj(root, `<</Type/Catalog/Pages ${tree} 0 R/ViewerPreferences<</PrintScaling/None>>>>`); obj(info, `<</Title${uni(title)}/Creator(Ideate)>>`);
+  const x = len; put(`xref\n0 ${at.length}\n0000000000 65535 f \n` + at.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<</Size ${at.length}/Root ${root} 0 R/Info ${info} 0 R>>\nstartxref\n${x}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+
+/* The scene is lent to fn: light, nothing selected, no grid. Everything is put back after it. */
+async function lendScene(fn) {
+  const c = T.cam, k = { v3d, line: T.lineStyle, sun: P.sun, grid: P.grid }; pdfBusy = true; dark = false; v3d = true; P.grid = Object.assign({}, k.grid, { style: 'none' }); pdfNow.at = null; grainCache.clear();
+  try { T.lineStyle = false; build3D(); return await fn(); }
+  finally { v3d = k.v3d; dark = document.documentElement.classList.contains('dark'); grainCache.clear(); T.lineStyle = k.line; T.cam = c; P.sun = k.sun; P.grid = k.grid; pdfNow.at = null; if (S3) { for (const e of S3.sheets.values()) e.key = e.fkey = ''; S3.camKey = ''; } for (const e of wallTex.values()) e.key = ''; pdfBusy = false; build3D(); if (v3d) sheets3Update(true); need(); render3D(); }
+}
+function pdfSheets(q) {
+  const o = pdfOpt(); return q.pages.map((l, i) => { const items = l.flatMap(d => pdfDrawing(d, q.scale)), flat = l.some(d => !d.v.cam); return { size: paperOf(o), dpi: o.paper === 'A4' || o.paper === 'A3' ? 300 : 200, items: items.concat(pdfFoot(o, q.scale, flat, i + 1, q.pages.length)), scaled: l.filter(d => !d.v.cam).map(d => ({ box: d.box, name: d.v.name, scale: q.scale })) }; });
+}
+
+/* The panel: the sheets on the left, what goes on them on the right. */
+const pdfOpt = () => (P.pdf = P.pdf || { paper: 'A3', tall: false, each: false, scale: 0, off: [] });
+async function openPDF() {
+  if (dg) endDia(); if (wl) endWall(); stopSun(); if (faceEd) commitFace(); if (tf) endTf(); if (shEd) endShapeEdit(); clearSel(); blkSel = faceSel = floorSel = null; refreshPill();
+  try { await loadThree(); if (!T) { init3D(); camFromPlan(); } await ensureManifold(); } catch (e) { toast("The sheets couldn't be made. Check your connection and try again"); return; }
+  let cam = Object.assign({}, T.cam); const line = !!T.lineStyle;
+  if (!v3d || cam.elev) { frameAll(); Object.assign(T.cam, { th: -0.75 + northUp(), ph: 0.95, elev: null, axo: false, two: false, lens: 33 }); pdfFrame(); const f = Object.assign({}, T.cam); T.cam = cam; cam = f; }
+  pdfNow = { cam, line, sun: P.sun, busy: false }; $('#pdf').classList.add('open'); await refreshPDF();
+}
+// The view stepped back or closer until the whole model just fits, in the middle.
+function pdfFrame() {
+  const l = seenBlocks().flatMap(b => blockBody(b).V).map(p => toThree(T.THREE, p)); if (!l.length) return; const c = T.cam, b = new T.THREE.Box3().setFromPoints(l), m = b.getCenter(new T.THREE.Vector3());
+  c.tx = m.x; c.ty = m.y; c.tz = m.z; for (let i = 0; i < 12; i++) { const e = placeCamera(); e.updateMatrixWorld(true); const w = Math.max(...l.map(p => { const q = p.clone().project(e); return q.z > 1 ? 4 : Math.max(Math.abs(q.x), Math.abs(q.y)); })); c.d *= clamp(w / 0.9, 0.5, 2); }
+}
+function pdfPlan() { const o = pdfOpt(); pdfNow.views = pdfViews(); for (const v of pdfNow.views) pdfMeasure(v); pdfNow.views = pdfNow.views.filter(v => v.cam || v.box); return pdfLayout(pdfNow.views.filter(v => !o.off.includes(v.key)), o); }
+function renderPDF() {
+  const o = pdfOpt(), q = pdfNow.q, seg = (act, list, on) => `<div class="seg">${list.map(([v, t]) => `<button data-act="${act}" data-v="${v}" class="${v === on ? 'on' : ''}">${t}</button>`).join('')}</div>`, flat = q && q.pages.flat().some(d => !d.v.cam);
+  $('#pdfSet').innerHTML = `<div class="sec">Paper</div>${seg('pdfPaper', Object.keys(PAPER).map(k => [k, k]), o.paper)}${seg('pdfTall', [['0', 'Landscape'], ['1', 'Portrait']], o.tall ? '1' : '0')}
+    <div class="sec">Scale</div><div class="pscale"><button class="pill${o.scale ? '' : ' dark'}" data-act="pdfFit" aria-pressed="${!o.scale}">Fit</button><span class="in">1 : <input class="num" id="pdfScale" type="number" inputmode="decimal" value="${q ? q.scale : ''}" aria-label="Scale, one to"></span></div>
+    <div class="pscales">${[50, 100, 200, 500, 1000].map(s => `<button data-act="pdfScaleTo" data-v="${s}" class="${o.scale === s ? 'on' : ''}">1:${s}</button>`).join('')}</div>
+    <div class="sec">Arrangement</div>${seg('pdfEach', [['0', 'Together'], ['1', 'One a sheet']], o.each ? '1' : '0')}
+    <div class="sec">On the sheets</div><div class="plist">${pdfNow.views.map(v => `<button data-act="pdfPick" data-v="${esc(v.key)}" role="checkbox" aria-checked="${!o.off.includes(v.key)}" class="${o.off.includes(v.key) ? '' : 'on'}"><i>${o.off.includes(v.key) ? '' : LINE.check}</i><span>${esc(v.name)}</span></button>`).join('')}</div>
+    <div class="sub pnote">${!q || !q.pages.length ? 'Pick at least one drawing.' : q.cut ? 'Too big for the paper at this scale: the edges are cut off.' : flat ? '' : '3D views have no scale.'}</div>`;
+  $('#pdfScale').addEventListener('change', e => { const n = Math.round(parseFloat(e.target.value)); if (n >= 1 && n <= 100000) { pdfOpt().scale = n; pdfChanged(); } else renderPDF(); });
+  $('#pdfSave').disabled = !q || !q.pages.length;
+}
+function pdfChanged() { dirty(true); pdfNow.file = null; refreshPDF(); }
+// Draw the preview; a change made while it is being drawn is taken up after it.
+async function refreshPDF() {
+  const n = pdfNow; if (n.busy) { n.again = true; return; } n.busy = true; $('#pdfSave').textContent = 'Save PDF';
+  try { do { n.again = false;
+    await lendScene(async () => {
+      n.q = pdfPlan(); renderPDF(); const box = $('#pdfView'), [w] = paperOf(pdfOpt()), wide = Math.max(200, box.clientWidth - 4), dpr = PR3(), sheets = pdfSheets(n.q);
+      while (box.children.length > sheets.length) box.lastChild.remove(); if (!sheets.length) return;
+      for (let i = 0; i < sheets.length && !n.again; i++) { const s = sheets[i], tall = Math.min(1, (box.clientHeight - 8) / (wide * s.size[1] / s.size[0])), cw = wide * tall, k = cw * dpr / s.size[0], c = newCanvas(Math.round(s.size[0] * k), Math.round(s.size[1] * k)), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); paintItems(g, s.items, k); c.style.width = cw + 'px'; c.setAttribute('aria-label', 'Sheet ' + (i + 1)); const old = box.children[i]; old ? old.replaceWith(c) : box.appendChild(c); await new Promise(r => setTimeout(r, 0)); }
+    });
+  } while (n.again && n === pdfNow); } catch (e) { console.error(e); toast("The sheets couldn't be drawn"); } finally { n.busy = false; }
+}
+async function savePDF() {
+  const n = pdfNow; if (n.busy || !n.q || !n.q.pages.length) return; const send = () => shareFile(n.file, safe(P.name) + '.pdf', 'PDF sheets'); if (n.file) { send(); return; }
+  n.busy = true; const b = $('#pdfSave'), t0 = performance.now(); b.textContent = 'Making…'; b.disabled = true;
+  try { await saveNow(); n.file = await lendScene(() => writePDF(pdfSheets(n.q), P.name, f => { b.textContent = 'Making… ' + Math.round(f * 100) + '%'; })); }
+  catch (e) { console.error(e); toast("The PDF couldn't be made"); n.file = null; } finally { n.busy = false; b.disabled = false; b.textContent = 'Save PDF'; }
+  if (n.again) { n.file = null; refreshPDF(); return; }
+  // The iPad only opens its share sheet soon after a tap: when making the file took longer, the button asks for one more.
+  if (n.file && n === pdfNow) { if (performance.now() - t0 < 900) send(); else { b.textContent = 'Ready, tap to save'; } }
 }
 
 /* ---------- Start ---------- */
