@@ -2522,7 +2522,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.51 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.52 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2628,7 +2628,7 @@ document.addEventListener('click', async e => {
       if (faceEd.sel === -2) { toast('Tap one side of the line first'); break; }
       const b = blocks().find(k => k.id === faceEd.id), pl = faceEd.plane, base = baseOf(b); let lo = 0;
       for (const q of b.pts) for (const z of [base, base + b.h]) lo = Math.min(lo, V3.dot(V3.sub([q[0] / PXM, q[1] / PXM, z], pl.o), pl.N));
-      if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(lo - 0.5); refreshPill(); toast('Cut right through');
+      if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(Math.round((lo - 0.5) * 10) / 10); refreshPill(); toast('Cut right through');
     } break;
     case 'floorDone': floorSel = null; refreshPill(); build3D(); break;
     case 'stkClose': stkOpen = false; renderStack(); refreshPill(); break;
@@ -3728,7 +3728,8 @@ function gripDown(e) {
   const b = blocks().find(k => k.id === blkSel); if (!b) return;
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const at = up => project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h + up]))), p0 = at(0), p1 = at(1);
-  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, b.tilt ? D(p1[0] - p0[0], p1[1] - p0[1]) : Math.abs(p1[1] - p0[1])), before };
+  grip = { id: e.pointerId, y0: e.clientY, h0: b.h, ppm: Math.max(2, b.tilt ? D(p1[0] - p0[0], p1[1] - p0[1]) : Math.abs(p1[1] - p0[1])), before,
+    tops: S.smart && !b.tilt ? seenBlocks().filter(k => k.id !== b.id).flatMap(k => geoOf(k).pts.map(q => Math.round((q[2] - baseOf(b)) * 1e6) / 1e6)) : [] };   // heights level with the other blocks
   try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
@@ -3738,7 +3739,8 @@ addEventListener('pointermove', e => {
   const sb = blocks().find(k => k.id === blkSel);
   if (sb && isStacked(sb)) { let best = 1, bd = Infinity; for (let n = 1; n < 400; n++) { const d = Math.abs(heightFor(sb, n) - h); if (d < bd) { bd = d; best = n; } else if (heightFor(sb, n) > h) break; } setFloors(sb.id, best, false); return; }
   const bb = blocks().find(k => k.id === blkSel), lv = [0].concat(levelsOf(bb, h + 20)).concat([heightFor(bb, floorsOf(Object.assign({}, bb, { h: h + 20 })))]);
-  const f = lv.reduce((a, x) => Math.abs(x - h) < Math.abs(a - h) ? x : a, 0); h = Math.abs(h - f) < 0.35 ? f : Math.round(h * 10) / 10;
+  const f = lv.reduce((a, x) => Math.abs(x - h) < Math.abs(a - h) ? x : a, 0), top = grip.tops.reduce((a, x) => Math.abs(x - h) < Math.abs(a - h) ? x : a, -1e9);
+  h = Math.abs(h - top) < Math.min(0.35, 10 / grip.ppm) && Math.abs(h - top) <= Math.abs(h - f) ? top : Math.abs(h - f) < 0.35 ? f : Math.round(h * 10) / 10;
   setHeight(blkSel, Math.max(0.1, h), false);
 });
 addEventListener('pointerup', e => {
@@ -4124,7 +4126,9 @@ function snapOp(b, op, ctx) {
   const offs = P.flat().map(p => V3.dot(p, N)).sort((x, y) => x - y), off = offs[offs.length >> 1];
   const o = V3.add(o0, V3.mul(N, off - V3.dot(o0, N)));
   const uv = l => l.map(p => { const r = V3.sub(p, o); return [V3.dot(r, U), V3.dot(r, V)]; });
-  return { N, U, V, o, poly: P.map(uv), face: FL && FL.map(uv), d: op.d, round: op.round };
+  // One that ends level with something already there ends exactly on it.
+  let d = op.d, e = 2e-5; for (const p of ctx.pts) { const k = V3.dot(p, N) - off; if (Math.abs(k - op.d) < e) { e = Math.abs(k - op.d); d = k; } }
+  return { N, U, V, o, poly: P.map(uv), face: FL && FL.map(uv), d, round: op.round };
 }
 // Is a point inside the solid? Slices it at the point's height and looks under a 2 mm square.
 function insideSolid(s, p, cuts) {
@@ -4398,24 +4402,67 @@ function screenToFace(x, y) {
   return [V3.dot(r, pl.U), V3.dot(r, pl.V)];
 }
 function inLoops(q, loops) { let inside = false; for (const l of loops) for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
-// Snap to the face's corners and edges first, then to a half-metre grid.
-function snapFace(q, step) {
+/* What the model itself offers to catch on: the corners of a block and its edges as it stands, carved or not. Joins within a
+   flat wall and the small sides of a round one are left out. Metres. */
+const geoCache = new WeakMap();
+function geoOf(b) {
+  const z = baseOf(b), was = geoCache.get(b), so = hasOps(b) ? solidOf(b) : null; if (was && was.z === z && was.so === so) return was;
+  const segs = [];
+  if (so) {
+    const ctx = blockCtx(b), a = solidEdges(T.THREE, so, ctx).attributes.position.array, seen = new Map();
+    const at = i => { const p = [a[i], a[i + 2], a[i + 1]], k = p.join(); let r = seen.get(k); if (!r) seen.set(k, r = snapP(p, ctx, 1e-3)); return r; };
+    for (let i = 0; i < a.length; i += 6) segs.push([at(i), at(i + 3)]);
+  } else for (const l of [b.pts].concat(b.holes || [])) l.forEach((q, i) => {
+    const r = l[(i + 1) % l.length], o = l[(i - 1 + l.length) % l.length], up = (k, h) => [k[0] / PXM, k[1] / PXM, z + h]; segs.push([up(q, 0), up(r, 0)], [up(q, b.h), up(r, b.h)]);
+    if (V3.dot(V3.norm([q[0] - o[0], q[1] - o[1], 0]), V3.norm([r[0] - q[0], r[1] - q[1], 0])) < 0.98) segs.push([up(q, 0), up(q, b.h)]);
+  });
+  const ends = new Map();
+  for (const [p, q] of segs) for (const [x, y] of [[p, q], [q, p]]) { const k = x.map(v => Math.round(v * 1e3)).join(), d = V3.sub(y, x); if (Math.hypot(...d) < 1e-3) continue; let e = ends.get(k); if (!e) ends.set(k, e = { p: x, d: [] }); const n = V3.norm(d); if (!e.d.some(m => V3.dot(m, n) > 0.9999)) e.d.push(n); }
+  const pts = [...ends.values()].filter(e => e.d.length !== 2 || V3.dot(e.d[0], e.d[1]) > -0.98).map(e => toStand(b, e.p)), res = { z, so, pts, segs: segs.map(e => e.map(q => toStand(b, q))) };
+  geoCache.set(b, res); return res;
+}
+const seenBlocks = () => blocks().filter(b => { const s = sheetOf(b); return !s || s.visible; });
+// The same for every block in view, measured on the face being worked: across, up, and out from it. but: a push or pull to leave out, the one being changed.
+function faceGeo(but) {
+  const pl = faceEd.plane, fb = faceBlock(), on = p => { const r = V3.sub(fromStand(fb, p), pl.o); return [V3.dot(r, pl.U), V3.dot(r, pl.V), V3.dot(r, pl.N)]; }, pts = [], segs = [];
+  for (const b of seenBlocks()) {
+    let g; if (but && b.id === fb.id && (b.ops || []).some(o => o.id === but)) { const k = Object.assign({}, b, { id: b.id + '~', ops: b.ops.filter(o => o.id !== but) }); g = geoOf(k); const c = solidCache.get(k.id); if (c) { c.solid.delete(); solidCache.delete(k.id); } } else g = geoOf(b);
+    g.pts.forEach(p => pts.push(on(p))); g.segs.forEach(e => segs.push(e.map(on)));
+  }
+  return { pts, flat: segs.filter(e => e.every(q => Math.abs(q[2]) < 0.01)) };
+}
+// Is a place in the model in sight, with no block in front of it?
+function inSight(v) {
+  const rc = T.raycaster, a = project3(v); if (a[2] >= 1) return false; rc.setFromCamera(new T.THREE.Vector2(a[0] / innerWidth * 2 - 1, -(a[1] / innerHeight) * 2 + 1), camNow());
+  const d = v.clone().sub(rc.ray.origin).dot(rc.ray.direction); return !rc.intersectObjects(T.gBlocks.children.filter(o => o.userData.kind === 'block'), false).some(h => h.distance < d - 0.05);
+}
+/* Snap to corners first, the face's own and those of other shapes and blocks that touch it; then to edges, keeping level with
+   the corners around; then to a half-metre grid. from: where the shape was started. */
+function snapFace(q, from) {
   // Close up, the grid is finer and the pull of the corners shorter, so small things can be drawn too.
   const p0 = project3(toThree(T.THREE, faceAt(q[0], q[1]))), px = [[1, 0], [0, 1]].map(k => project3(toThree(T.THREE, faceAt(q[0] + k[0], q[1] + k[1])))), ppm = Math.max(1, ...px.map(k => Math.hypot(k[0] - p0[0], k[1] - p0[1])));
-  step = step || (ppm > 60 ? 0.1 : 0.5); const near = Math.min(0.45, 16 / ppm); let best = null, bd = near;
+  const step = ppm > 60 ? 0.1 : 0.5, near = Math.min(0.45, 16 / ppm), geo = S.smart && faceEd.geo, hold = faceEd.hold = []; let best = null, bd = near;
+  const drawn = geo ? faceEd.regions.filter(r => r.band === undefined && !r.round && !(r.shape && r.shape.type === 'circle')).flat() : [], pts = geo ? geo.pts.concat(drawn.flat().map(k => [k[0], k[1], 0])) : [];
   for (const l of faceEd.loops) for (let i = 0; i < l.length; i++) {
     const a = l[i], b = l[(i + 1) % l.length], dv = Math.hypot(q[0] - a[0], q[1] - a[1]); if (dv < bd) { bd = dv; best = a.slice(); }
   }
   { const l = faceEd.loops.flat(), m = [0, 1].map(k => (Math.min(...l.map(v => v[k])) + Math.max(...l.map(v => v[k]))) / 2); if (Math.hypot(q[0] - m[0], q[1] - m[1]) < bd) best = m; }   // and its middle
-  if (best) return best;
+  for (const p of pts) if (Math.abs(p[2]) < 0.01) { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if (d < bd) { bd = d; best = [p[0], p[1]]; } }
+  // Past the edge of the face, a corner in sight under the Pencil counts too, square to the face.
+  if (!best && geo && !inLoops(q, faceEd.loops)) { let e = 12; for (const p of geo.pts) { const v = toThree(T.THREE, faceAt(...p)), k = project3(v), d = Math.hypot(k[0] - p0[0], k[1] - p0[1]); if (d < e && inSight(v)) { e = d; best = [p[0], p[1]]; hold.push({ p, to: best }); } } }
+  if (best) { hold.push({ at: best }); return best; }
   let s = [Math.round(q[0] / step) * step, Math.round(q[1] / step) * step];
+  // Level with a corner, or straight above or below it.
+  const lined = [null, null]; if (faceEd.tool !== 'circle' || !from) for (const i of [0, 1]) { let e = Math.min(0.3, 10 / ppm); for (const p of pts) { const d = Math.abs(p[i] - q[i]) + (Math.abs(p[2]) < 0.01 ? 0 : 1 / ppm) + Math.min(1, Math.abs(p[1 - i] - q[1 - i]) / 100) / ppm; if (d < e && !(from && faceEd.tool === 'rect' && Math.abs(p[i] - from[i]) < 0.05)) { e = d; lined[i] = p; s[i] = p[i]; } } }
   // On a wall, the lines between floors pull too.
   if (isWall()) { const b = faceBlock(), dz = baseOf(b) - faceEd.plane.o[2]; let d = Math.min(near, 0.26); for (const y of levelsOf(b, b.h)) if (Math.abs(q[1] - dz - y) < d) { d = Math.abs(q[1] - dz - y); s[1] = y + dz; } }
-  for (const l of faceEd.loops) for (let i = 0; i < l.length; i++) {
-    const a = l[i], b = l[(i + 1) % l.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1), px = a[0] + dx * t, py = a[1] + dy * t;
+  for (const [a, b] of faceEd.loops.concat(drawn).flatMap(l => l.map((k, i) => [k, l[(i + 1) % l.length]])).concat(geo ? geo.flat : [])) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1), px = a[0] + dx * t, py = a[1] + dy * t;
     if (Math.hypot(q[0] - px, q[1] - py) < near) { // on an edge: stay on it, but keep the grid along it
-      if (Math.abs(dx) > Math.abs(dy)) s = [s[0], py]; else s = [px, s[1]]; }
+      const w = Math.abs(dx) > Math.abs(dy) ? 0 : 1, d = [dx, dy], k = a[1 - w] + (s[w] - a[w]) * d[1 - w] / d[w];
+      s = w ? [Math.abs(dx) < 1e-6 ? px : k, s[1]] : [s[0], Math.abs(dy) < 1e-6 ? py : k]; }
   }
+  for (const i of [0, 1]) if (lined[i] && Math.abs(s[i] - lined[i][i]) < 1e-6) hold.push({ p: lined[i], to: s });
   return s;
 }
 function enterFace(b, mesh, hit) {
@@ -4473,7 +4520,7 @@ function faceDown(e) {
   const onFace = inLoops(q, faceEd.loops) || faceEd.regions.some(r => madeBy(r) && inLoops(q, r)) || faceEd.loops.some(l => l.some((a, i) => { const b = l[(i + 1) % l.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1); return Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < 0.6; }));
   if (!onFace) return false;
   if (e.pointerType === 'touch' && T.pointers.size) return false;   // a second finger means move or zoom
-  fdraw = { id: e.pointerId, a: snapFace(q), b: null, x0: e.clientX, y0: e.clientY, moved: false, q0: q };
+  faceEd.geo = S.smart ? faceGeo() : null; fdraw = { id: e.pointerId, a: snapFace(q), b: null, x0: e.clientX, y0: e.clientY, moved: false, q0: q };
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   return true;
 }
@@ -4487,11 +4534,11 @@ function faceMove(e) {
   if (e.pointerType === 'touch' && S.pencilOnly) { fdraw = null; startTurn(e); return true; }
   fdraw.moved = true;
   const q = screenToFace(e.clientX, e.clientY); if (!q) return true;
-  let b = snapFace(q);
+  let b = snapFace(q, fdraw.a);
   if (faceEd.tool === 'line') { const dx = b[0] - fdraw.a[0], dy = b[1] - fdraw.a[1]; if (Math.abs(dx) > Math.abs(dy) * 3) b = [b[0], fdraw.a[1]]; else if (Math.abs(dy) > Math.abs(dx) * 3) b = [fdraw.a[0], b[1]]; }
   fdraw.b = b; faceEd.draft = { tool: faceEd.tool, a: fdraw.a, b };
   const far = Math.hypot(b[0] - fdraw.a[0], b[1] - fdraw.a[1]);
-  showDim(e.clientX, e.clientY, faceEd.tool === 'line' ? far.toFixed(1) + ' m' : faceEd.tool === 'circle' ? 'Radius ' + far.toFixed(1) + ' m' : Math.abs(b[0] - fdraw.a[0]).toFixed(1) + ' × ' + Math.abs(b[1] - fdraw.a[1]).toFixed(1) + ' m');
+  showDim(e.clientX, e.clientY, faceEd.tool === 'line' ? fmtH(far) + ' m' : faceEd.tool === 'circle' ? 'Radius ' + fmtH(far) + ' m' : fmtH(Math.abs(b[0] - fdraw.a[0])) + ' × ' + fmtH(Math.abs(b[1] - fdraw.a[1])) + ' m');
   build3D(); return true;
 }
 function faceUp(e) {
@@ -4568,7 +4615,7 @@ function sizeFaceShape(k, v) {
   const c = faceShape(n, reg.rep, reg); if (!c) { refreshPill(); return; }
   const l = (c.first || c).flat(), i = k === 'h' ? 1 : 0, got = Math.max(...l.map(q => q[i])) - Math.min(...l.map(q => q[i])); if (Math.abs(got - (k === 'r' ? 2 * v : v)) > 0.02) toast('It reaches past the face, so it stops at the edge');
   if (!f.d) faceSnap(); f.regions = f.regions.map((q, j) => j === f.sel ? c : q);
-  if (f.d) { f.before = blocks().slice(); previewDepth(f.d); saveFaceStep(); } refreshPill(); build3D();
+  if (f.d) { f.before = blocks().slice(); previewDepth(f.d, true); saveFaceStep(); } refreshPill(); build3D();
 }
 // The sizes of the picked shape, beside it: tap one to type it.
 const FACE_SIZES = [['w', 'Width'], ['h', 'Height'], ['r', 'Radius']];
@@ -4624,12 +4671,12 @@ const faceRep = t => { const m = q => [q[0] / PXM, q[1] / PXM], r = { mode: t.mo
 const setRegion = c => { faceEd.regions = faceEd.regions.map((q, j) => j === faceEd.sel ? c : q); };
 function liveFaceRepeat() {
   const c = faceShape(tf.was.shape, faceRep(tf), tf.was); if (!c) return; setRegion(c);
-  if (faceEd.d) previewDepth(faceEd.d); else build3D();
+  if (faceEd.d) previewDepth(faceEd.d, true); else build3D();
 }
 function endFaceRepeat(t, apply) {
   const f = faceEd; if (!f) return; const c = f.regions[f.sel], d = f.d; setRegion(t.was); P.blocks = t.blocks;
   if (apply && c) {
-    if (d) { f.before = blocks().slice(); setRegion(c); previewDepth(d); saveFaceStep(); } else { faceSnap(); setRegion(c); }
+    if (d) { f.before = blocks().slice(); setRegion(c); previewDepth(d, true); saveFaceStep(); } else { faceSnap(); setRegion(c); }
     if (c.missed) toast(c.missed === 1 ? "1 copy doesn't fit on the face, so it is left out" : c.missed + " copies don't fit on the face, so they are left out"); else if (!d) toast('Drag the arrow to push or pull them all');
   }
   renderAreas(); refreshPill();
@@ -4748,10 +4795,11 @@ function combineBlocks(how) {
 }
 function showDim(x, y, t) { if (dg && /\d m\b/.test(t)) return; const el = $('#fdim'); el.textContent = t; el.classList.add('open'); el.style.left = (x + 18) + 'px'; el.style.top = (y - 44) + 'px'; }
 // Live push or pull: a pending edit on the block, replaced as the depth changes.
-function previewDepth(d) {
+// d is taken as it is, since a depth that has caught on something is rarely a round figure. Under 5 cm is nothing, unless it has caught (on).
+function previewDepth(d, on) {
   const b = blocks().find(k => k.id === faceEd.id); if (!b) return;
   const prof = faceProfile(); if (!prof) return;
-  faceEd.d = Math.round(d * 10) / 10;
+  faceEd.d = Math.abs(d) < 0.05 && !on ? 0 : d;
   // An edit on the roof, or on anything built up from it, rides on the roof when floors change.
   // So does a push or pull on a roof that was already pushed down, as long as it is still within the top floor.
   const pl = faceEd.plane, base = baseOf(b), zlo = Math.min(...prof.flat().map(q => pl.o[2] + q[1] * pl.V[2] + q[0] * pl.U[2]));
@@ -4778,7 +4826,7 @@ function cancelFace() { if (faceEd && faceEd.before) { P.blocks = faceEd.before;
 // The face handle: drag along the face's normal, type a depth, cut through, finish.
 function renderFacePill(el) {
   const f = faceEd, reg = f.sel >= 0 ? f.regions[f.sel] : null, what = reg && reg.band !== undefined ? 'Floor ' + (reg.band + 1) : f.sel >= 0 ? 'Shape' : f.sel === -2 ? 'Pick a side' : 'Whole face', d = f.d || 0;
-  el.innerHTML = `<label class="hv"><input id="fpIn" type="number" inputmode="decimal" step="0.1" value="${d.toFixed(1)}" aria-label="Depth in metres: plus pulls out, minus pushes in"><span>m</span></label>
+  el.innerHTML = `<label class="hv"><input id="fpIn" type="number" inputmode="decimal" step="0.1" value="${fmtH(d)}" aria-label="Depth in metres: plus pulls out, minus pushes in"><span>m</span></label>
   <span class="fl">${d > 0 ? 'Out' : d < 0 ? 'In' : what}</span>
   <span class="sdiv"></span>
   <div class="ftool" role="group" aria-label="Draw on the face">${[['rect', 'Rectangle'], ['circle', 'Circle'], ['line', 'Line across the face']].map(([k, t]) => toolBtn(TOOL_IC['f' + k], t, `data-act="fTool" data-v="${k}"`, f.tool === k)).join('')}</div>
@@ -4789,32 +4837,43 @@ function renderFacePill(el) {
   ${reg && reg.band !== undefined ? toolBtn(TOOL_IC.floor, `Height and use of floor ${reg.band + 1}`, 'data-act="fFloor"') : ''}
   <span class="sdiv"></span>
   ${doneBtn('Done', 'data-act="fDone"')}`;
-  $('#fpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (!faceEd.before) faceEd.before = blocks().slice(); previewDepth(clamp(v, -500, 500)); saveFaceStep(); refreshPill(); });
+  $('#fpIn').addEventListener('change', e => { const v = parseFloat(e.target.value); if (!isFinite(v)) return; if (!faceEd.before) faceEd.before = blocks().slice(); const at = depthAt(clamp(v, -500, 500), 0.0051, depthMarks()); previewDepth(at.d, !!at.p); saveFaceStep(); refreshPill(); });
 
 }
 let fgrip = null;
+/* Depths at which the face being pushed or pulled comes level with something: a corner of this or another block, a layer or the
+   ground, and on a roof the block's own floors. Each with the place it comes from. */
+function depthMarks() {
+  const pl = faceEd.plane, b = faceBlock(), c = faceCentre(), far = p => Math.hypot(p[0] - c[0], p[1] - c[1]), out = faceGeo(faceEd.opId).pts.sort((p, q) => far(p) - far(q)), n = wayStand(b, pl.N);
+  if (Math.abs(n[2]) > 0.9999) { const z = faceAt(...c)[2], zs = [0].concat(P.sheets.filter(s => s.visible).map(s => s.height)); if (!b.tilt) zs.push(...levelsOf(b, b.h).map(y => baseOf(b) + y)); zs.forEach(k => out.push([c[0], c[1], (k - z) / n[2]])); }
+  return out.filter(p => Math.abs(p[2]) > 0.01);
+}
+// A depth put level with the nearest of them within reach, else as it was.
+function depthAt(d, reach, marks) { let r = { d }, e = reach; for (const p of marks) if (Math.abs(p[2] - d) < e - 1e-6) { e = Math.abs(p[2] - d); r = { d: p[2], p }; } return r; }
 function fgripDown(e) {
   e.preventDefault(); e.stopPropagation();
   if (faceEd.sel === -2) { toast('Tap one side of the line first'); return; }
   const THREE = T.THREE, [cu, cv] = faceCentre();
-  const p0 = project3(toThree(THREE, faceAt(cu, cv, faceEd.d || 0))), p1 = project3(toThree(THREE, faceAt(cu, cv, (faceEd.d || 0) + 1)));
+  const o = faceAt(cu, cv, faceEd.d || 0), N = wayStand(faceBlock(), faceEd.plane.N), p0 = project3(toThree(THREE, o)), p1 = project3(toThree(THREE, faceAt(cu, cv, (faceEd.d || 0) + 1)));
   const dir = [p1[0] - p0[0], p1[1] - p0[1]], ppm = Math.hypot(dir[0], dir[1]) || 1;
   if (!faceEd.before) faceEd.before = blocks().slice();
-  fgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, d0: faceEd.d || 0, dir: [dir[0] / ppm, dir[1] / ppm], ppm, moved: false };
+  fgrip = { id: e.pointerId, o, N, x0: e.clientX, y0: e.clientY, d0: faceEd.d || 0, marks: S.smart ? depthMarks() : [], dir: [dir[0] / ppm, dir[1] / ppm], ppm, moved: false };
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
 }
 addEventListener('pointermove', e => {
   if (!fgrip || e.pointerId !== fgrip.id) return;
   if (!fgrip.moved && Math.hypot(e.clientX - fgrip.x0, e.clientY - fgrip.y0) < 5) return;
   fgrip.moved = true;
-  const along = ((e.clientX - fgrip.x0) * fgrip.dir[0] + (e.clientY - fgrip.y0) * fgrip.dir[1]) / fgrip.ppm;
-  setLo(true); previewDepth(fgrip.d0 + along);
-  const inp = $('#fpIn'); if (inp) inp.value = faceEd.d.toFixed(1);
-  showDim(e.clientX, e.clientY, (faceEd.d > 0 ? 'Out ' : faceEd.d < 0 ? 'In ' : '') + Math.abs(faceEd.d).toFixed(1) + ' m');
+  // Along the arrow's own line, so the face stays under the Pencil in perspective; seen end on, by the distance on screen.
+  const g = fgrip, along = Math.abs(V3.dot(gizRay(e.clientX, e.clientY).d, g.N)) < 0.97 ? alongAt(g.o, g.N, e.clientX, e.clientY) - alongAt(g.o, g.N, g.x0, g.y0) : ((e.clientX - g.x0) * g.dir[0] + (e.clientY - g.y0) * g.dir[1]) / g.ppm;
+  const raw = clamp(fgrip.d0 + along, -500, 500), on = depthAt(raw, Math.min(0.5, 10 / fgrip.ppm), fgrip.marks), d = on.p ? on.d : Math.round(raw * 10) / 10; faceEd.hold = on.p ? [{ p: on.p, to: [...faceCentre(), d], level: true }] : [];
+  setLo(true); previewDepth(d, !!on.p);
+  const inp = $('#fpIn'); if (inp) inp.value = fmtH(faceEd.d);
+  showDim(e.clientX, e.clientY, (faceEd.d > 0 ? 'Out ' : faceEd.d < 0 ? 'In ' : '') + fmtH(Math.abs(faceEd.d)) + ' m');
 });
 addEventListener('pointerup', e => { if (!fgrip || e.pointerId !== fgrip.id) return; const g = fgrip; fgrip = null; setLo(false);
   if (!g.moved) { if (!faceEd.d) faceEd.before = null; const q = screenToFace(e.clientX, e.clientY); if (q) faceTap(q); return; }
-  saveFaceStep(); $('#fdim').classList.remove('open'); if (T) T.r.shadowMap.needsUpdate = true; refreshPill(); render3D(); });
+  saveFaceStep(); if (faceEd && (faceEd.hold || []).length) { faceEd.hold = []; build3D(); } $('#fdim').classList.remove('open'); if (T) T.r.shadowMap.needsUpdate = true; refreshPill(); render3D(); });
 // The push-pull handle: a 3D arrow standing on the face, square to it, at the middle of what will move.
 function faceCentre() { const prof = faceProfile(); if (prof.rep) return shapeMid(prof.shape); let cu = 0, cv = 0, n = 0; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; })); return [cu / n, cv / n]; }
 function buildGizmo(THREE) {
@@ -4873,8 +4932,18 @@ function drawFaceOverlay(THREE, g, dark) {
   }
   faceEd.regions.forEach((r, k) => { if (faceEd.d && k === faceEd.sel) return; if (r.band === undefined || k === faceEd.sel) r.forEach(l => line(l, true, 0.03, r.band === undefined ? ink : SEL_TINT, 0.9)); });
   faceEd.lines.forEach(([a, b]) => line([a, b], false, 0.03, ink));
-  const d = faceEd.draft;
-  if (d && d.b) { if (d.tool === 'circle') { const R = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); if (R > 0.01) line(roundLoop(d.a, R), true, 0.035, ink); } else if (d.tool === 'rect') line([d.a, [d.b[0], d.a[1]], d.b, [d.a[0], d.b[1]]], true, 0.035, ink); else line([d.a, d.b], false, 0.035, ink); }
+  const d = faceEd.draft; if (fgrip && faceEd.d) drawHold(THREE, g);
+  if (d && d.b) { drawHold(THREE, g); if (d.tool === 'circle') { const R = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1]); if (R > 0.01) line(roundLoop(d.a, R), true, 0.035, ink); } else if (d.tool === 'rect') line([d.a, [d.b[0], d.a[1]], d.b, [d.a[0], d.b[1]]], true, 0.035, ink); else line([d.a, d.b], false, 0.035, ink); }
+}
+
+// What a shape or a depth has caught on: a dashed line from the corner it is level with, or a small square on the corner itself.
+function drawHold(THREE, g) {
+  const pl = faceEd.plane, put = (l, dash) => { const o = new THREE.Line(new THREE.BufferGeometry().setFromPoints(l.map(q => toThree(THREE, planeToWorld(pl, q[0], q[1], q[2] || 0)))), dash ? new THREE.LineDashedMaterial({ color: SEL_TINT, dashSize: dash, gapSize: dash * 0.7, depthTest: false, transparent: true }) : new THREE.LineBasicMaterial({ color: SEL_TINT, depthTest: false, transparent: true })); if (dash) o.computeLineDistances(); o.renderOrder = 9; g.add(o); };
+  for (const k of faceEd.hold || []) {
+    const c = k.at || k.to, [p, u, v] = [[0, 0], [1, 0], [0, 1]].map(e => project3(toThree(THREE, faceAt(c[0] + e[0], c[1] + e[1], c[2] || 0)))), m = 1 / Math.max(1, Math.hypot(u[0] - p[0], u[1] - p[1]), Math.hypot(v[0] - p[0], v[1] - p[1]));   // a pixel, in metres
+    if (k.at) { const r = 6 * m; put([[-r, -r], [r, -r], [r, r], [-r, r], [-r, -r]].map(e => [c[0] + e[0], c[1] + e[1], 0.035])); }
+    else put(k.level ? [k.p, c] : [k.p, [k.p[0], k.p[1], 0], c], 7 * m);
+  }
 }
 
 /* ---------- One view: plan is the 3D camera looking straight down ----------
@@ -5423,13 +5492,15 @@ function spanOf(pts, w) {
   for (const x of pts.length <= 24 ? l.concat(b) : [b]) if (e.every(y => Math.abs(y - x) > 0.002)) e.push(x);
   return { a, b, m: (a + b) / 2, e };
 }
+// A block's corners as seen from above, with what has been pushed in or pulled out.
+const planCorners = b => { const l = hasOps(b) && MF && T ? geoOf(b).pts : []; return l.length ? l.map(q => [q[0] * PXM, q[1] * PXM]) : planRing(b); };
 function smartStart() {
-  const ways = selAxes(), mb = selBlocks(), own = new Set(sel.copy ? [] : sel.ids), mine = mb.length ? mb.flatMap(planRing) : seenStrokes().flatMap(ptsOfLine), items = [];
+  const ways = selAxes(), mb = selBlocks(), own = new Set(sel.copy ? [] : sel.ids), mine = mb.length ? mb.flatMap(planCorners) : seenStrokes().flatMap(ptsOfLine), items = [];
   if (!mine.length) return { ways, mine: null, items };
   if (!sel.copy) for (const b of mb) outlineStrokes(b).forEach(i => own.add(i));   // the lines a block stands on are no target for it
   const seen = pts => { const q = pts.map(p => gizScreen([p[0] / PXM, p[1] / PXM, 0])), x = q.map(p => p[0]), y = q.map(p => p[1]); return q.every(p => p[2] < 1) && Math.max(...x) > 0 && Math.min(...x) < innerWidth && Math.max(...y) > 0 && Math.min(...y) < innerHeight; };
   const add = (pts, solid) => { if (pts.length > 1 && seen(pts)) items.push({ s: ways.map(w => spanOf(pts, w)), solid }); };
-  for (const b of blocks()) { const sh = sheetOf(b); if (sh && sh.visible && (sel.copy || !sel.blocks || !sel.blocks.has(b.id))) add(planRing(b), true); }
+  for (const b of blocks()) { const sh = sheetOf(b); if (sh && sh.visible && (sel.copy || !sel.blocks || !sel.blocks.has(b.id))) add(planCorners(b), true); }
   if (wl) wl.marks.boxes.forEach(q => add(q, true));
   for (const sh of P.sheets) if (sh.visible) {
     const rest = sh.strokes.filter(s => !own.has(s.id) && ['shapes', 'lines'].includes(kindOf(s)) && s.p.length > 1);
@@ -5546,7 +5617,7 @@ const xfWay = kind => kind === 'z' ? [0, 0, 1] : kind[0] === 'a' ? [...dialDir(k
 function rayAlong(r, o, a) { const w = V3.add(r.o, V3.mul(o, -1)), k = V3.dot(a, r.d), den = 1 - k * k; return den < 1e-4 ? null : (V3.dot(w, a) - V3.dot(w, r.d) * k) / den; }
 function rayPlane(r, o, n) { const den = V3.dot(r.d, n); if (Math.abs(den) < 0.02) return null; const t = V3.dot(V3.sub(o, r.o), n) / den; return v3d && t < 0 && !camNow().isOrthographicCamera ? null : V3.add(r.o, V3.mul(r.d, t)); }
 // Heights a move straight up or down stops at: the ground, its layer, and the feet and roofs of the other blocks.
-function xfLevels() { const sh = P.sheets.find(s => s.id === sel.sheet), zs = [0, sh ? sh.height : 0]; for (const b of blocks()) { if (sel.blocks && sel.blocks.has(b.id) && !sel.copy) continue; const s = sheetOf(b); if (s && !s.visible) continue; zs.push(lowOf(b), topOf(b)); } return zs; }
+function xfLevels() { const sh = P.sheets.find(s => s.id === sel.sheet), zs = [0, sh ? sh.height : 0]; for (const b of blocks()) { if (sel.blocks && sel.blocks.has(b.id) && !sel.copy) continue; const s = sheetOf(b); if (s && !s.visible) continue; zs.push(lowOf(b), topOf(b)); if (hasOps(b)) geoOf(b).pts.forEach(q => zs.push(q[2])); } return zs; }
 // Places the turning point can go: the centre, the corners and the middles of the sides, at the foot and at the roof.
 function pivotSpots() {
   const bl = selBlocks(), base = xfBase() - 0.03, out = [], b = selBox(); if (!b) return out;
@@ -5795,6 +5866,8 @@ function preciseSnap(w, from, opt) {
   if (wl && on) wl.marks.pts.forEach(q => cands.push([q, 'corner']));
   for (const [q, k] of cands) { const d = D(q[0] - w[0], q[1] - w[1]); if (d < bd && !(opt && opt.skip && D(q[0] - opt.skip[0], q[1] - opt.skip[1]) < 1e-6)) { bd = d; best = { p: [q[0], q[1]], k }; } }
   if (best) return best;
+  // On a sloping edge of the model.
+  if (wl && on) { bd = 8 / V.z; for (const [a, b] of wl.marks.slopes) { const x = b[0] - a[0], y = b[1] - a[1], t = clamp(((w[0] - a[0]) * x + (w[1] - a[1]) * y) / (x * x + y * y), 0, 1), q = [a[0] + x * t, a[1] + y * t], d = D(q[0] - w[0], q[1] - w[1]); if (d < bd && !(from && segDist(from, a, b) < 0.01)) { bd = d; best = { p: q, k: 'edge' }; } } if (best) return best; }
   const line = on && !v3d && !(opt && opt.dim) ? inLine(w, from, opt && opt.skip) : null;
   if (on && from && !(opt && opt.free)) {
     const dx = w[0] - from[0], dy = w[1] - from[1], len = D(dx, dy), ang = Math.atan2(dy, dx), st = Math.PI / 12, k = Math.round(ang / st), near = k * st, sq = k % 6 === 0;
@@ -7450,20 +7523,21 @@ function camFromWall() {
 function wallTurn() {
   const [id, t] = [...touches.entries()][0]; touches.clear(); gest = null; endWall(); startTurn({ pointerId: id, clientX: t.x, clientY: t.y, pointerType: 'touch' });
 }
-// What the Pencil can catch on: the corners of the blocks, the ends of their floor lines, and each block's box. front: the nearest wall.
+// What the Pencil can catch on: the corners of the blocks, their sloping edges, the ends of their floor lines, and each block's box. front: the nearest wall.
 function wallMarks(th) {
-  const { R, N } = wallAxes(th), pts = [], boxes = [], seen = new Set(); let front = -Infinity;
+  const { R, N } = wallAxes(th), pts = [], boxes = [], slopes = [], seen = new Set(); let front = -Infinity;
   const put = (u, y) => { const k = u.toFixed(2) + ',' + y.toFixed(2); if (seen.has(k)) return; seen.add(k); pts.push([u * PXM, -y * PXM]); };
   for (const b of blocks()) {
     const lay = sheetOf(b); if (lay && !lay.visible) continue;
-    const so = hasOps(b) ? solidOf(b) : null; let l = standPts(b); if (so) { const m = so.getMesh(), n = m.numProp, vp = m.vertProperties; l = []; for (let i = 0; i < vp.length; i += n) l.push(toStand(b, [vp[i], vp[i + 1], vp[i + 2]])); }
+    const g = geoOf(b), l = g.pts.length ? g.pts : standPts(b);
     const us = l.map(q => q[0] * R[0] + q[1] * R[1]), hs = l.map(q => q[2]); if (!us.length) continue; const u0 = Math.min(...us), u1 = Math.max(...us), h0 = Math.min(...hs), h1 = Math.max(...hs);
-    if (l.length < 400) l.forEach((q, i) => put(us[i], hs[i])); else [[u0, h0], [u1, h0], [u1, h1], [u0, h1]].forEach(q => put(...q));
+    g.segs.forEach(e => { const [p, q] = e.map(k => [(k[0] * R[0] + k[1] * R[1]) * PXM, -k[2] * PXM]); if (Math.abs(p[0] - q[0]) > 1 && Math.abs(p[1] - q[1]) > 0.1) slopes.push([p, q]); });
+    if (l.length < 1500) l.forEach((q, i) => put(us[i], hs[i])); else [[u0, h0], [u1, h0], [u1, h1], [u0, h1]].forEach(q => put(...q));
     if (!b.tilt) levelsOf(b, b.h).forEach(y => { put(u0, baseOf(b) + y); put(u1, baseOf(b) + y); });
     boxes.push([[u0, h0], [u1, h0], [u1, h1], [u0, h1]].map(q => [q[0] * PXM, -q[1] * PXM])); front = Math.max(front, ...l.map(q => q[0] * N[0] + q[1] * N[1]));
   }
   if (!isFinite(front)) { const b = contentBox(); front = b ? ((b[0] + b[2]) * N[0] + (b[1] + b[3]) * N[1]) / 2 / PXM : 0; }
-  return { pts, boxes, front };
+  return { pts, boxes, slopes, front };
 }
 /* The plane a new line goes on: that of a line whose end it starts from; else of the wall under the Pencil, when it faces
    you; else the one used last, which to begin with is the front of the building. */
@@ -7588,7 +7662,7 @@ const wallPlane = f => { const { R, N } = wallAxes(wallById(f.wall).th), b = box
 function alongAt(o, N, x, y) { const r = gizRay(x, y), w = V3.sub(o, r.o), k = V3.dot(N, r.d), l = 1 - k * k; return l < 1e-3 ? 0 : (k * V3.dot(w, r.d) - V3.dot(w, N)) / l; }
 function wgripDown(e) {
   e.preventDefault(); e.stopPropagation(); if (!MF) return; const { o, N } = wallPlane(faceSel), a = project3(toThree(T.THREE, o)), b = project3(toThree(T.THREE, V3.add(o, N))), ppm = D(b[0] - a[0], b[1] - a[1]) || 1;
-  const near = blocks().flatMap(k => standPts(k).map(q => V3.dot(q, N) - faceSel.z)); wgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, o, N, ppm, near, before: blocks().slice(), bid: uid(), d: 0 }; try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
+  const near = seenBlocks().flatMap(k => geoOf(k).pts.map(q => V3.dot(q, N) - faceSel.z)); wgrip = { id: e.pointerId, x0: e.clientX, y0: e.clientY, o, N, ppm, near, before: blocks().slice(), bid: uid(), d: 0 }; try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
 }
 function wallPull(d, bid, before) { const b = Math.abs(d) >= 0.1 ? wallBlock(faceSel, d, bid) : null; P.blocks = b ? before.concat([b]) : before; faceSel.d = b ? d : 0; build3D(); return b; }
 function wallMade(b, before) { faceSel = null; blkSel = b.id; recordBlocks(before); refreshPill(); build3D(); renderAreas(); toast('Tap one of its faces to push or pull it further'); }
