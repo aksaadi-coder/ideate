@@ -534,7 +534,7 @@ let tf = null;             // the tool in hand on a selection: scale, repeat, or
 let noteDraft = null;      // a dimension whose two ends are set, waiting for its place
 let H = [], F = [];        // undo, redo
 let recent = store.get('recent', []);
-const V = { x: 0, y: 0, z: 1 };
+const V = { x: 0, y: 0, z: 1, r: 0 };   // the plan on the screen: where its zero point is, the zoom, and how far it is turned (radians)
 const G = {
   ruler: { x: 0, y: 0, r: -0.12, s: 1 },
   protractor: { x: 0, y: 0, r: 0, s: 1, k: 1 },
@@ -812,8 +812,9 @@ function drawFlat(ctx, s, g, col) {
   const x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1, w = Math.ceil(Math.max(...xs)) + 2 - x0, h = Math.ceil(Math.max(...ys)) + 2 - y0;
   if (x0 >= cw || y0 >= ch || x0 + w <= 0 || y0 + h <= 0) return;
   const put = (pic, pw, ph, x, y, z = 1) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(pic, 0, 0, pw, ph, x, y, pw * z, ph * z); ctx.restore(); };
-  if (flatView && !m.b && !m.c && m.a === m.d) {
-    const now = performance.now(), size = (w + 1) * (h + 1), key = k.toFixed(5) + col, z = f.pic ? k / f.k : 0;
+  const even = Math.abs(m.a - m.d) + Math.abs(m.b + m.c) < 1e-9 * k, turn = Math.atan2(m.b, m.a), same = f.pic && Math.abs(turn - f.turn) < 1e-9;
+  if (flatView && even) {
+    const now = performance.now(), size = (w + 1) * (h + 1), key = k.toFixed(5) + col + turn.toFixed(6), z = same ? k / f.k : 0;
     if (f.pic && f.key !== key && f.col === col && !flatRest && z > 0.3 && z < 4) {
       flatKept.set(f, now); clearTimeout(flatTimer); flatTimer = setTimeout(() => { flatRest = true; need(); }, 140);
       put(f.pic, f.pic.width, f.pic.height, m.e - f.ox * z, m.f - f.oy * z, z); return;
@@ -822,14 +823,14 @@ function drawFlat(ctx, s, g, col) {
     if (!f.pic && size <= FLAT_MAX / 6) {
       for (const [o, at] of flatKept) { if (flatPx + size <= FLAT_MAX || now - at < 1500) break; dropFlat(o); }
       if (flatPx + size <= FLAT_MAX) {
-        f.pic = document.createElement('canvas'); f.pic.width = w + 1; f.pic.height = h + 1; flatPx += size; f.key = key; f.col = col; f.k = k; f.ox = 1 - Math.floor(b[0] * k); f.oy = 1 - Math.floor(b[1] * k);
-        const c = f.pic.getContext('2d'); c.setTransform(k, 0, 0, k, f.ox, f.oy); inkFlat(c, s, f, col, k);
+        f.pic = document.createElement('canvas'); f.pic.width = w + 1; f.pic.height = h + 1; flatPx += size; f.key = key; f.col = col; f.k = k; f.turn = turn; f.ox = -Math.floor(Math.min(...xs) - m.e) + 1; f.oy = -Math.floor(Math.min(...ys) - m.f) + 1;
+        const c = f.pic.getContext('2d'); c.setTransform(m.a, m.b, m.c, m.d, f.ox, f.oy); inkFlat(c, s, f, col, k);
       }
     }
     if (f.pic) { flatKept.delete(f); flatKept.set(f, now); put(f.pic, f.pic.width, f.pic.height, Math.round(m.e) - f.ox, Math.round(m.f) - f.oy); return; }
   }
   // The sheets behind the 3D view and the thumbnail borrow the plan's picture where it is sharp enough for them.
-  if (!flatView && f.pic && f.col === col && !m.b && !m.c && m.a === m.d && k <= f.k * 1.1) { const z = k / f.k; put(f.pic, f.pic.width, f.pic.height, m.e - f.ox * z, m.f - f.oy * z, z); return; }
+  if (!flatView && f.pic && f.col === col && even && k <= f.k * 1.1) { const z = k / f.k; if (same) put(f.pic, f.pic.width, f.pic.height, m.e - f.ox * z, m.f - f.oy * z, z); else { ctx.save(); ctx.setTransform(1, 0, 0, 1, m.e, m.f); ctx.rotate(turn - f.turn); ctx.scale(z, z); ctx.drawImage(f.pic, -f.ox, -f.oy); ctx.restore(); } return; }
   const rx = Math.max(0, x0), ry = Math.max(0, y0), rw = Math.min(cw, x0 + w) - rx, rh = Math.min(ch, y0 + h) - ry;
   if (!flatScratch) flatScratch = document.createElement('canvas');
   const q = flatScratch; roomFor(q, rw, rh);
@@ -906,10 +907,10 @@ function drawScene(ctx, w, h, dpr, v, opt) {
   if (!(T && ctx === cx)) drawSite(ctx, v, dpr);
   if (opt.grid) drawGrid(ctx, w, h, v, dpr);
   drawFootprints(ctx, v, dpr);
-  const vx0 = -v.x / v.z, vy0 = -v.y / v.z, vx1 = (w - v.x) / v.z, vy1 = (h - v.y) / v.z;
+  const [vx0, vy0, vx1, vy1] = boxShown(w, h, v);
   for (const sh of P.sheets) {
     if (!sh.visible || !sh.strokes.length) continue;
-    ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
+    onSheet(ctx, v, dpr);
     const moving = opt.sel && sel && sel.sheet === sh.id && selMoving(), mm = moving ? selMat() : null;
     faded(ctx, opOf(sh), c => { for (const s of sh.strokes) {
       const b = geom(s).bbox;
@@ -934,6 +935,12 @@ function drawGrid(ctx, w, h, v, dpr) {
   const a = gr.opacity * (dark ? 0.2 : 0.28);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = ctx.strokeStyle = dark ? `rgba(255,255,255,${a})` : `rgba(40,35,25,${a})`;
+  if (v.r) {   // turned: the same grid, along the sheet
+    ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(v.r); const b = boxShown(w, h, v).map(q => q * v.z), i0 = Math.floor(b[0] / step), i1 = Math.ceil(b[2] / step), j0 = Math.floor(b[1] / step), j1 = Math.ceil(b[3] / step); ctx.beginPath(); ctx.lineWidth = 0.7;
+    if (gr.style === 'dots') { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = i * step, y = j * step, q = turnBy([x, y], v.r), sx = q[0] + v.x, sy = q[1] + v.y; if (sx < -2 || sy < -2 || sx > w + 2 || sy > h + 2) continue; ctx.moveTo(x + 1.15, y); ctx.arc(x, y, 1.15, 0, Math.PI * 2); } ctx.fill(); }
+    else { for (let i = i0; i <= i1; i++) { ctx.moveTo(i * step, b[1]); ctx.lineTo(i * step, b[3]); } for (let j = j0; j <= j1; j++) { ctx.moveTo(b[0], j * step); ctx.lineTo(b[2], j * step); } ctx.stroke(); }
+    ctx.restore(); return;
+  }
   let sx = v.x % step; if (sx > 0) sx -= step;
   let sy = v.y % step; if (sy > 0) sy -= step;
   if (gr.style === 'dots') {
@@ -955,7 +962,7 @@ function drawLive() { drawLiveTo(lx, DPR, V, W, Hh); if (!v3d && P && (draft || 
 function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); if (!keep) lx.clearRect(0, 0, W, Hh);
   if (!P) return;
-  lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y);
+  onSheet(lx, V, DPR);
   if (live && live.kind === 'ink' && live.stroke.p.length) {
     const s = live.stroke;
     const show = live.pred && live.pred.length ? Object.assign({}, s, { p: s.p.concat(live.pred) }) : s;
@@ -966,7 +973,7 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
     lx.globalAlpha = 1; lx.strokeStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.lineWidth = 1.4; lx.setLineDash([5, 5]);
     // Show what the lasso will take: solid for "inside", dashed for "touching". It closes itself when let go, so the
     // closing side is drawn too.
-    const pts = live.pts, n = pts.length, sc = pts.map(q => [q[0] * V.z + V.x, q[1] * V.z + V.y]);
+    const pts = live.pts, n = pts.length, sc = pts.map(q => scr(q, V));
     const looping = n > 8 && !flatLoop(sc, 1), mode = loopMode(sc);
     lx.beginPath(); sc.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1]));
     if (looping) { lx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.05)'; lx.fill(); }
@@ -987,12 +994,12 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
   if (live && live.kind === 'erase' && live.at) {
     lx.setTransform(DPR, 0, 0, DPR, 0, 0);
     lx.globalAlpha = 1; lx.strokeStyle = dark ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.45)'; lx.lineWidth = 1;
-    lx.beginPath(); lx.arc(live.at[0] * V.z + V.x, live.at[1] * V.z + V.y, live.r * V.z, 0, Math.PI * 2); lx.stroke();
+    lx.beginPath(); lx.arc(...scr(live.at, V), live.r * V.z, 0, Math.PI * 2); lx.stroke();
   }
   if (sel) {
     const b = selBox(); if (b) {
       lx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const mm = selMat(), pad = 8 / V.z, cs = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[1] - pad], [b[2] + pad, b[3] + pad], [b[0] - pad, b[3] + pad]].map(q => { const w = mapPt(mm, q); return [w[0] * V.z + V.x, w[1] * V.z + V.y]; });
+      const mm = selMat(), pad = 8 / V.z, cs = [[b[0] - pad, b[1] - pad], [b[2] + pad, b[1] - pad], [b[2] + pad, b[3] + pad], [b[0] - pad, b[3] + pad]].map(q => scr(mapPt(mm, q), V));
       lx.globalAlpha = 1; lx.strokeStyle = dark ? '#ECEAE5' : '#1D1D1F'; lx.lineWidth = 1.2; lx.setLineDash([6, 5]);
       lx.beginPath(); cs.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1])); lx.closePath(); lx.stroke(); lx.setLineDash([]);
       if (!tf && !$('#selbar').classList.contains('open')) { $('#selbar').classList.add('open'); document.body.classList.add('selon'); renderSelbar(); }
@@ -1002,8 +1009,20 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
 }
 
 /* ---------- View ---------- */
-const toWorld = (x, y) => [(x - V.x) / V.z, (y - V.y) / V.z];
-function centreView() { V.z = 1; V.x = W / 2; V.y = Hh / 2; }
+/* North is always up in plan: the sheet lies turned under the screen by however far north is from its top. Everything drawn
+   keeps its own coordinates; only the view turns. */
+const northUp = () => dg ? 0 : -((P && P.north) || 0) * Math.PI / 180;
+const turnBy = (q, r) => { const c = Math.cos(r), s = Math.sin(r); return [q[0] * c - q[1] * s, q[0] * s + q[1] * c]; };
+const byScreen = (dx, dy, v = V) => { const q = turnBy([dx, dy], -(v.r || 0)); return [q[0] / v.z, q[1] / v.z]; };   // a way across the screen, on the sheet
+const toWorld = (x, y) => byScreen(x - V.x, y - V.y);
+const scr = (q, v = V) => { const p = turnBy(q, v.r || 0); return [p[0] * v.z + v.x, p[1] * v.z + v.y]; };
+const onSheet = (ctx, v, dpr) => { const c = Math.cos(v.r || 0) * v.z * dpr, n = Math.sin(v.r || 0) * v.z * dpr; ctx.setTransform(c, n, -n, c, dpr * v.x, dpr * v.y); };   // from here on, draw in the sheet's own coordinates
+// The part of the sheet that a view w by h shows: a box round it, along the sheet.
+function boxShown(w, h, v = V) { const q = [[0, 0], [w, 0], [w, h], [0, h]].map(p => byScreen(p[0] - v.x, p[1] - v.y, v)), xs = q.map(p => p[0]), ys = q.map(p => p[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+function lookAt(w) { const q = turnBy(w, V.r); V.x = W / 2 - q[0] * V.z; V.y = Hh / 2 - q[1] * V.z; }
+// Turn the plan so that north is up again, about the middle of the screen.
+function turnPlan() { const c = toWorld(W / 2, Hh / 2); V.r = northUp(); lookAt(c); }
+function centreView() { V.z = 1; V.x = W / 2; V.y = Hh / 2; V.r = northUp(); }
 function zoomAt(sx, sy, f) {
   const nz = clamp(V.z * f, ZMIN, 8); const k = nz / V.z;
   V.x = sx - (sx - V.x) * k; V.y = sy - (sy - V.y) * k; V.z = nz;
@@ -1203,7 +1222,7 @@ function renderGuides() {
       if (big && i && !dg) { const c = rot([x, -RULER_H / 2 + 28], g); lab += `<text x="${c[0].toFixed(1)}" y="${c[1].toFixed(1)}" transform="rotate(${(g.r * 180 / Math.PI).toFixed(2)} ${c[0].toFixed(1)} ${c[1].toFixed(1)})" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="${tick}">${Math.abs(i * k)}</text>`; }
     }
     out += `<path d="${tk}" stroke="${tick}" stroke-width="0.9"/>` + lab;
-    let deg = ((-g.r * 180 / Math.PI) % 180 + 180) % 180;
+    let deg = (((V.r - g.r) * 180 / Math.PI) % 180 + 180) % 180;
     out += `<text x="${g.x}" y="${g.y + 5}" text-anchor="middle" font-size="15" font-weight="600" fill="${tick}">${deg.toFixed(0)}°</text>`;
   }
   if (guide === 'protractor') {
@@ -1332,14 +1351,14 @@ function moveGesture() {
     const g = G[guide], g0 = gest.g0;
     g.x = g0.x + dx; g.y = g0.y + dy;
     if (cur.n > 1 && gest.base.d > 0) {
-      let r = g0.r + (cur.ang - gest.base.ang); const st = Math.PI / 12, near = Math.round(r / st) * st;
+      let r = g0.r + (cur.ang - gest.base.ang); const st = Math.PI / 12, near = Math.round((r - V.r) / st) * st + V.r;   // steps from the sheet's own lines
       if (Math.abs(r - near) < 2.5 * Math.PI / 180) r = near; g.r = r;
       // A typed radius holds while two fingers turn the protractor; a clear pinch resizes it.
       const q = cur.d / gest.base.d; if (guide !== 'ruler' && !(g.m && Math.abs(q - 1) < 0.15)) { g.m = 0; g.s = clamp(g0.s * q, 0.4, 3); }
     }
     renderGuides(); return;
   }
-  if (gest.target === 'sel' && cur.n === 1) { smartDrag(gest.s0[0] + dx / V.z, gest.s0[1] + dy / V.z); need(); return; }
+  if (gest.target === 'sel' && cur.n === 1) { smartDrag(...byScreen(dx, dy).map((d, i) => gest.s0[i] + d)); need(); return; }
   if (dg) { if (gest.moved > 40 && !dg.told) { dg.told = true; toast('The view is locked while you draw on it. Tap the tick when done'); } return; }
   if (tilt) { tiltMove(cur.my); return; }
   if (cur.n === 2 && gest.target === 'canvas' && !v3d && gest.base.d > 0 && dy < -28 && Math.abs(dy) > Math.abs(dx) * 2 && Math.abs(cur.d / gest.base.d - 1) < 0.12) { if (tiltStart(gest.base.my)) { tiltMove(cur.my); return; } }
@@ -1377,9 +1396,9 @@ function guideTap() {
   if (now - lastGuideTap < 380 && guide === 'ruler') {
     lastGuideTap = 0;
     const st = Math.PI / 4, g = G.ruler;
-    g.r = (Math.floor(g.r / st + 1e-6) - 1) * st;
+    g.r = V.r + (Math.floor((g.r - V.r) / st + 1e-6) - 1) * st;
     renderGuides();
-    toast('Ruler ' + Math.round(((-g.r * 180 / Math.PI) % 180 + 180) % 180) + '°');
+    toast('Ruler ' + Math.round((((V.r - g.r) * 180 / Math.PI) % 180 + 180) % 180) + '°');
     return;
   }
   lastGuideTap = now;
@@ -1397,7 +1416,7 @@ function viewChanged() {
   if (st) placeSiteTool();
   need(); if (T && !v3d) { camFromPlan(); render3D(); }
   if (guide === 'ruler' || guide === 'protractor') renderGuides();
-  clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z }; dirty(true); } }, 600);
+  clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z, r: V.r }; dirty(true); } }, 600);
 }
 
 /* Pen: draw, erase, cut */
@@ -1989,7 +2008,7 @@ function load(p) {
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
   if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
   stopSun(); if (st) endSiteTool(); H = []; F = []; for (const [id, p] of pics) if (p.cv && !(P.site || []).some(s => s.pic === id)) pics.delete(id); if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
-  if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
+  if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; V.r = P.view.r || 0; turnPlan(); } else centreView();
   store.set('last', P.id);
   renderAll(); renderAreas(); need(); if (v3d) { frameAll(); build3D(); } else planScene();
 }
@@ -2006,11 +2025,13 @@ function extents(p) {
   for (const sh of p.sheets) if (sh.visible) for (const s of sh.strokes) { if (unseen(s)) continue; const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
   return b || (p === P ? siteBox() : null);   // with nothing drawn yet, the site plan alone
 }
+// How wide and high a box of the sheet is on a picture with north up.
+function sizeUp(b) { const r = northUp(), c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)), w = b[2] - b[0], h = b[3] - b[1]; return [w * c + h * s, w * s + h * c]; }
 function renderPicture(w, h, scale, box, withGrid) {
   const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
   const ctx = c.getContext('2d');
   let v;
-  if (box) { const bw = box[2] - box[0], bh = box[3] - box[1], z = Math.min((w - 40) / Math.max(bw, 1), (h - 40) / Math.max(bh, 1), 4); v = { z, x: w / 2 - (box[0] + bw / 2) * z, y: h / 2 - (box[1] + bh / 2) * z }; }
+  if (box) { const [bw, bh] = sizeUp(box), z = Math.min((w - 40) / Math.max(bw, 1), (h - 40) / Math.max(bh, 1), 4), r = northUp(), c = turnBy([(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], r); v = { z, r, x: w / 2 - c[0] * z, y: h / 2 - c[1] * z }; }
   else v = Object.assign({}, V);
   const keep = sel; sel = null;
   drawScene(ctx, w, h, scale, v, { grid: withGrid });
@@ -2045,7 +2066,7 @@ function exportPNG(whole) {
   if (v3d && !whole && T) { const pic = view3DCanvas(); const nm = T.cam.elev ? (T.cam.elev === 'T' ? 'Plan from above' : ELEV[T.cam.elev].name + ' elevation') : '3D view'; pic.toBlob(bl => bl && shareFile(bl, safe(P.name) + ' ' + nm + '.png', nm), 'image/png'); return; }
   const b = whole ? extents(P) : null;
   if (whole && !b) { toast('Nothing drawn yet'); return; }
-  const w = whole ? Math.min(3000, Math.max(1200, (b[2] - b[0]) * 2)) : W, h = whole ? w * Math.max(0.3, Math.min(2, (b[3] - b[1]) / Math.max(b[2] - b[0], 1))) : Hh;
+  const [bw, bh] = whole ? sizeUp(b) : [], w = whole ? Math.min(3000, Math.max(1200, bw * 2)) : W, h = whole ? w * Math.max(0.3, Math.min(2, bh / Math.max(bw, 1))) : Hh;
   const c = renderPicture(w, h, whole ? 1 : 2, b, P.grid.style !== 'none' && !whole);
   c.toBlob(bl => bl && shareFile(bl, safe(P.name) + (whole ? ' drawing' : ' view') + '.png', whole ? 'Whole drawing' : 'This view'), 'image/png');
 }
@@ -2487,7 +2508,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.48 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.49 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -3273,7 +3294,7 @@ function renderSunPop() {
   el.innerHTML = `<div class="row"><span class="lbl">Sun and shadows</span><button class="tog${u.on ? ' on' : ''}" data-act="sunOn" aria-pressed="${!!u.on}" aria-label="Sun and shadows"></button></div>
   <div class="sbl"><div class="row"><span>Place</span><select id="sunP" aria-label="Place">${SUN_PLACES.map(z => `<option${z[0] === u.place ? ' selected' : ''}>${z[0]}</option>`).join('')}<option value="Other"${own ? ' selected' : ''}>Other place</option></select></div>
   ${own ? `<div class="row"><span>Latitude</span><span class="in">${box('sunLat', 'Latitude in degrees, minus for south', u.lat, 'step="0.01" style="width:76px"')}<span class="sub">°</span></span></div><div class="row"><span>Longitude</span><span class="in">${box('sunLon', 'Longitude in degrees, minus for west', u.lon, 'step="0.01" style="width:76px"')}<span class="sub">°</span></span></div><div class="row"><span>Hours from UTC</span>${box('sunOff', 'Hours from UTC', u.off, 'step="0.25" style="width:76px"')}</div>` : ''}
-  <div class="row"><span>North<span class="sub" style="display:block;font-size:12px">Clockwise from straight up</span></span><span class="in">${box('northIn', 'North, degrees clockwise from the top of the sheet', P.north || 0, 'step="1" style="width:58px"')}<span class="sub">°</span></span></div>
+  <div class="row"><span>North<span class="sub" style="display:block;font-size:12px">The plan turns to keep it up</span></span><span class="in">${box('northIn', 'North, degrees clockwise from the top of the drawing', P.north || 0, 'step="1" style="width:58px"')}<span class="sub">°</span></span></div>
   <input type="range" id="northS" min="0" max="360" step="1" value="${P.north || 0}" aria-label="North, turned clockwise"></div>
   <div class="sbl${u.on ? '' : ' off'}"><div class="row"><span>Date</span><span class="in">${box('sunD', 'Day', u.d, 'step="1" data-int="1"')}<select id="sunMo" aria-label="Month">${MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select></span></div>
   <div class="seg">${[[3, '21 Mar'], [6, '21 Jun'], [9, '21 Sep'], [12, '21 Dec']].map(([m, t]) => `<button data-act="sunDay" data-v="${m}">${t}</button>`).join('')}</div></div>
@@ -3283,8 +3304,8 @@ function renderSunPop() {
   const on = (q, f, t = 'change') => { const e = $(q); if (e) e.addEventListener(t, () => f(parseFloat(e.value), e)); }, set = o => { if (sunPlay) stopSun(); setSun(o); sunLabels(); }, num = (q, lo, hi, f) => on(q, v => { if (isFinite(v) && (v < lo || v > hi)) toast('Between ' + lo + ' and ' + hi); if (isFinite(v)) f(clamp(v, lo, hi)); renderSunPop(); });
   on('#sunP', (v, e) => { const z = SUN_PLACES.find(q => q[0] === e.value); if (z) set({ place: z[0], lat: z[1], lon: z[2] }); else set({ off: zoneOff(SUN_PLACES.find(q => q[0] === u.place)[3], sunMoment(u, u.min)) / 60, place: 'Other' }); renderSunPop(); });
   num('#sunLat', -90, 90, v => set({ lat: v })); num('#sunLon', -180, 180, v => set({ lon: v })); num('#sunOff', -12, 14, v => set({ off: v }));
-  // North catches lightly on every 45 degrees. Dragged, it turns the shadows and the view cube as it goes.
-  const north = v => { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(true); showSun(); renderCam(true); };
+  // North catches lightly on every 45 degrees. In plan the drawing turns under it as it goes; in 3D the shadows and the view cube do.
+  const north = v => { P.north = ((Math.round(v) % 360) + 360) % 360; dirty(true); if (!v3d) { turnPlan(); viewChanged(); } else sheets3Update(); showSun(); renderCam(true); };
   on('#northIn', v => { if (isFinite(v)) north(v); renderSunPop(); });
   on('#northS', (v, e) => { const c = Math.round(v / 45) * 45; if (Math.abs(v - c) < 3) e.value = v = c; north(v); if (NP.inp !== $('#northIn')) $('#northIn').value = P.north; }, 'input');
   num('#sunD', 1, MDAYS[u.m - 1], v => set({ d: Math.round(v) })); on('#sunMo', v => set({ m: v }));
@@ -4841,13 +4862,13 @@ function dEff(c) { return c.d * Math.tan(fovOf(c.lens || 33) * Math.PI / 360) / 
 // Match the camera to the plan view: same centre, same scale, north up.
 function camFromPlan() {
   if (!T || dg) return; const c = T.cam;
-  c.elev = null; c.axo = false; c.th = 0; c.ph = 0.0005; c.ty = 0;
-  c.tx = (W / 2 - V.x) / V.z / PXM; c.tz = (Hh / 2 - V.y) / V.z / PXM;
+  c.elev = null; c.axo = false; c.th = V.r; c.ph = 0.0005; c.ty = 0;
+  [c.tx, c.tz] = toWorld(W / 2, Hh / 2).map(q => q / PXM);
   c.d = (Hh / 2) / V.z / PXM / Math.tan(fovOf(c.lens || 33) * Math.PI / 360);
 }
 function planFromCam() {
   const c = T.cam, half = c.d * Math.tan(fovOf(c.lens || 33) * Math.PI / 360);
-  V.z = clamp((Hh / 2) / (half * PXM), ZMIN, 8); V.x = W / 2 - c.tx * PXM * V.z; V.y = Hh / 2 - c.tz * PXM * V.z;
+  V.z = clamp((Hh / 2) / (half * PXM), ZMIN, 8); V.r = northUp(); lookAt([c.tx * PXM, c.tz * PXM]);
 }
 // Plan to 3D: the view tilts up out of the plan. 3D to plan: it settles back down, north up, then the plan takes over.
 // The scene under the plan: loaded with the project, so blocks show in plan and the cube is always there.
@@ -4859,7 +4880,7 @@ function enterUnified(anim, quick) {
   v3d = true; document.body.classList.add('v3d'); if (!quick) resize3D(); renderTop(); if (blocks().some(hasOps)) ensureManifold();
   if (quick && T.built) { sheets3Update(); render3D(); } else build3D();
   renderAreas();
-  if (anim) glide({ ph: 0.95, th: -0.55 }, () => { renderTop(); });
+  if (anim) glide({ ph: 0.95, th: V.r - 0.55 }, () => { renderTop(); });
 }
 let goingPlan = false, planSketchKey = '', planBuild = 0, builtKey = '';
 // The lines on every sheet, as one key: it changes whenever any of them does.
@@ -4868,7 +4889,7 @@ function backToPlan() {
   if (!T || !v3d || goingPlan) return;
   if (faceEd) commitFace();
   const c = T.cam; if (c.elev) c.elev = null; c.axo = false; goingPlan = true;
-  glide({ th: 0, ph: 0.0005, ty: 0 }, () => { goingPlan = false; planFromCam(); exit3D(); camFromPlan(); render3D(); });
+  glide({ th: northUp(), ph: 0.0005, ty: 0 }, () => { goingPlan = false; planFromCam(); exit3D(); camFromPlan(); render3D(); });
 }
 /* Sheet planes. */
 let S3 = null;
@@ -4951,18 +4972,18 @@ function sheets3Update(force, prep) {
     // The active plane fades its lines as it draws them, so the grid keeps its strength; the others fade whole.
     const ink = sh.act ? sh.op : 1; e.near.m.renderOrder = 2 + sh.order; e.far.m.renderOrder = 1 + sh.order; e.near.m.material.opacity = e.far.m.material.opacity = sh.act ? 1 : sh.op;
     const y = sh.y, nr = nearRegion(y); if (!nr) { e.near.m.visible = e.far.m.visible = false; continue; }
-    const act = sh.act, box = sheetBox(sh);
+    const act = sh.act, box = sheetBox(sh), up = sh.strokes.some(isNote) ? P.north || 0 : '';   // north points and figures turn with north
     let reg = nr.r; if (!act && box) reg = [Math.max(reg[0], box[0]), Math.max(reg[1], box[1]), Math.min(reg[2], box[2]), Math.min(reg[3], box[3])];
     let k = nr.k * dpr; const mt = MAXTEX(), rw = reg[2] - reg[0], rh = reg[3] - reg[1];
     if (rw <= 0 || rh <= 0) { e.near.m.visible = false; } else {
       k = Math.min(k, mt / rw, mt / rh, Math.sqrt(14e6 / (rw * rh)));
-      const key = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100), top].join('|');
+      const key = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, up, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100), top].join('|');
       if (force || key !== e.key) { e.key = key; paintSheet(e.near.cv, reg, k, dpr, sh, { grid: act, op: ink }); placeTex(e.near, reg, y + 0.012); }
     }
     // The rest of the sheet, outside the sharp area, at a lower resolution.
     if (box && (box[0] < reg[0] || box[1] < reg[1] || box[2] > reg[2] || box[3] > reg[3])) {
       const fw = box[2] - box[0], fh = box[3] - box[1], fk = Math.min(2048 / fw, 2048 / fh, k);
-      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000), top].join('|');
+      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, up, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000), top].join('|');
       if (force || fkey !== e.fkey) { e.fkey = fkey; paintSheet(e.far.cv, box, fk, 1, sh, { hole: reg, op: ink }); placeTex(e.far, box, y + 0.008); }
     } else e.far.m.visible = false;
   }
@@ -5052,7 +5073,7 @@ function sheetDown(e) {
   if (!pen) { if (e.pointerType !== 'touch' || !sel || tf || T.pointers.size) return false; const b = selBox(); if (!b) return false; const m = 14 / (scaleAt(h[0], h[1], y) || 1); const u = unmapPt(selMat(), h); if (u[0] < b[0] - m || u[0] > b[2] + m || u[1] < b[1] - m || u[1] > b[3] + m) return false; }
   const k = scaleAt(h[0], h[1], y) || 1;
   sh3 = { id: e.pointerId, y, pen, on: step ? null : y, step, v0: Object.assign({}, V) };
-  Object.assign(V, { z: k, x: e.clientX - h[0] * k, y: e.clientY - h[1] * k });
+  Object.assign(V, { z: k, x: e.clientX - h[0] * k, y: e.clientY - h[1] * k, r: 0 });
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   if (pen) { startPen(v3Synth(e), false); }
   else { touches.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); startGesture(e); }
@@ -5152,13 +5173,13 @@ function drawFootprints(ctx, v, dpr) {
   if (!P.blocks || !P.blocks.length) return;
   for (const b of P.blocks) {
     const sh = sheetOf(b); if (sh && !sh.visible) continue;
-    ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y);
+    onSheet(ctx, v, dpr);
     const ring = planRing(b); ctx.beginPath(); ring.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
     ctx.globalAlpha = 1; ctx.fillStyle = dark ? 'rgba(236,234,229,.07)' : 'rgba(29,29,31,.06)'; if (!T) ctx.fill();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cx = ring.reduce((a, q) => a + q[0], 0) / ring.length * v.z + v.x, cy = ring.reduce((a, q) => a + q[1], 0) / ring.length * v.z + v.y;
+    const [cx, cy] = scr([0, 1].map(i => ring.reduce((a, q) => a + q[i], 0) / ring.length), v);
     ctx.font = '600 11px Inter, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.globalAlpha = opOf(sh);
-    ctx.fillStyle = dark ? 'rgba(236,234,229,.6)' : 'rgba(29,29,31,.55)';
+    ctx.fillStyle = dark && !(T && v === V) ? 'rgba(236,234,229,.6)' : 'rgba(29,29,31,.55)';   // over the scene the roof is white, also in dark mode
     ctx.fillText(floorsOf(b) + 'F · ' + b.h.toFixed(1) + ' m', cx, cy + 4); ctx.textAlign = 'start'; ctx.globalAlpha = 1;
   }
 }
@@ -5283,7 +5304,7 @@ function selGroundPts() {
   return pts;
 }
 const gizOn = () => !!(P && sel && sel.xf && !tf && (sel.ids.size || (sel.blocks && sel.blocks.size)));
-function gizScreen(p) { if (!v3d) return [p[0] * PXM * V.z + V.x, p[1] * PXM * V.z + V.y, 0]; return project3(toV(T.THREE, p[0] * PXM, p[1] * PXM, p[2])); }
+function gizScreen(p) { if (!v3d) return [...scr([p[0] * PXM, p[1] * PXM]), 0]; return project3(toV(T.THREE, p[0] * PXM, p[1] * PXM, p[2])); }
 // The line of sight through a screen point, in metres.
 function gizRay(x, y) {
   if (!v3d) { const w = toWorld(x, y); return { o: [w[0] / PXM, w[1] / PXM, 0], d: [0, 0, -1] }; }
@@ -5721,8 +5742,8 @@ function geoSnaps(g) {
 }
 // The points of other shapes, on any layer in view, that a point is level with (across, then up and down): the nearest of each.
 function inLine(w, from, skip) {
-  const tol = 7 / V.z, out = [null, null], a = toWorld(0, 0), b = toWorld(W, Hh);
-  const put = q => { if (q[0] < a[0] || q[0] > b[0] || q[1] < a[1] || q[1] > b[1]) return;
+  const tol = 7 / V.z, out = [null, null];
+  const put = q => { const p = scr(q); if (p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > Hh) return;
     for (const i of [0, 1]) { const d = Math.abs(q[i] - w[i]), far = Math.abs(q[1 - i] - w[1 - i]), o = out[i]; if (d < tol && !(from && Math.abs(q[i] - from[i]) < 1e-6) && !(skip && Math.abs(q[i] - skip[i]) < 1e-6) && (!o || d < o.d - 0.01 || (d < o.d + 0.01 && far < o.far))) out[i] = { v: q[i], q: [q[0], q[1]], d, far }; } };
   for (const s of P.sheets) if (s.visible) for (const k of s.strokes) { if (k.g) geoSnaps(k.g).forEach(([q, n]) => { if (n === 'end' || n === 'centre') put(q); }); else if (k.k === 'line' && k.p.length > 1 && !isNote(k)) { put(k.p[0]); put(k.p[k.p.length - 1]); } }
   if (draft && draft.pts) draft.pts.forEach(put);
@@ -5783,7 +5804,7 @@ function mapStroke(s, m) {
   const det = m.a * m.d - m.b * m.c;
   // Mirrored text still reads left to right: it starts from whichever end of the turned-over box is now on the left.
   if (det < 0) { const [a, b, c, d, t] = n.p; n.p = (s.t === 'symbol' || b[0] <= a[0] ? [b, a, d, c] : [d, c, b, a]).concat(t ? [t] : []); }
-  n.w = s.w * Math.sqrt(Math.abs(det)); return s.t === 'symbol' ? symFit(n) : fitText(n);
+  n.w = s.w * Math.sqrt(Math.abs(det)); if (s.sym === 'north' && Math.abs(m.b) > 1e-9) n.aim = true; return s.t === 'symbol' ? symFit(n) : fitText(n);
 }
 function preciseStroke(g, id) {
   const p = pen('shape');
@@ -5842,7 +5863,7 @@ function commitShape(g) {
 }
 // The drawing in progress, its snap mark and its size, on the live layer.
 function drawShapeLive(lx, DPR, V) {
-  const ink = dark ? '#ECEAE5' : '#1D1D1F', OR = '#F26B1D', sc = q => [q[0] * V.z + V.x, q[1] * V.z + V.y];
+  const ink = dark ? '#ECEAE5' : '#1D1D1F', OR = '#F26B1D', sc = q => scr(q, V);
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
   const path = (q, col, dash) => { if (q.length < 2) return; lx.strokeStyle = col; lx.lineWidth = 1.6; lx.setLineDash(dash || []); lx.beginPath(); q.forEach((p, i) => { const s = sc(p); i ? lx.lineTo(s[0], s[1]) : lx.moveTo(s[0], s[1]); }); lx.stroke(); lx.setLineDash([]); };
   if (draft && draft.type === 'poly' && (!live || live.kind !== 'shape')) { path(draft.pts, OR); draft.pts.forEach(q => { const s = sc(q); lx.fillStyle = OR; lx.fillRect(s[0] - 3, s[1] - 3, 6, 6); }); }
@@ -5862,7 +5883,7 @@ function placeShapeChip() {
   const show = precise() && !v3d && !dg && s && s.g && !(live && live.kind === 'shape') && !draft && ['line', 'rect', 'circle', 'polygon'].includes(s.g.type);
   if (!el) { if (!show) return; el = document.createElement('button'); el.id = 'shapeChip'; el.className = 'shapeChip'; el.addEventListener('click', e => { e.stopPropagation(); typeShape(e.target.dataset && e.target.dataset.k); }); document.body.appendChild(el); }
   if (!show) { el.style.display = 'none'; return; }
-  const q = geoPoints(s.g), xs = q.map(p => p[0] * V.z + V.x), ys = q.map(p => p[1] * V.z + V.y);
+  const q = geoPoints(s.g).map(p => scr(p)), xs = q.map(p => p[0]), ys = q.map(p => p[1]);
   { const t = shapeSize(s.g).split(' × '); el.innerHTML = t.length === 2 ? `<span data-k="w">${t[0]}</span> × <span data-k="h">${t[1]}</span>` : t[0]; } el.style.display = 'block';
   el.style.left = clamp((Math.min(...xs) + Math.max(...xs)) / 2 - el.offsetWidth / 2, 80, innerWidth - el.offsetWidth - 80) + 'px';
   el.style.top = clamp(Math.max(...ys) + 12, 80, innerHeight - 120) + 'px';
@@ -6055,7 +6076,7 @@ function filletHandles() {
   if (shEd.act) { const a = shEd.act; out.forEach(h => { if (D(h.q[0] - a.q[0], h.q[1] - a.q[1]) < 1e-6) h.dup = true; }); out.push({ q: a.q, g: a.g, i: a.i, act: true }); }
   return out.filter(h => !h.dup);
 }
-function handleAt(sp) { let best = null, bd = 28; for (const h of filletHandles()) { const p = [h.q[0] * V.z + V.x, h.q[1] * V.z + V.y], d = D(p[0] - sp[0], p[1] - sp[1]); if (d < bd) { bd = d; best = h; } } return best; }
+function handleAt(sp) { let best = null, bd = 28; for (const h of filletHandles()) { const p = scr(h.q), d = D(p[0] - sp[0], p[1] - sp[1]); if (d < bd) { bd = d; best = h; } } return best; }
 // The radius a drag gives: the Pencil sets where the curve leaves the corner along either side.
 function dragRadius(h, w) {
   const n = h.g.pts.length, c = h.g.pts[h.i], a = h.g.pts[(h.i - 1 + n) % n], b = h.g.pts[(h.i + 1) % n], nm = v => { const l = D(...v) || 1; return [v[0] / l, v[1] / l]; };
@@ -6140,7 +6161,7 @@ function shapeEditUp() {
   if (shEd) { shEd.drag = false; shEd.at = null; need('live'); }
 }
 function drawShapeEditLive(lx, DPR, V) {
-  const OR = '#F26B1D', sc = q => [q[0] * V.z + V.x, q[1] * V.z + V.y];
+  const OR = '#F26B1D', sc = q => scr(q, V);
   lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1;
   const path = (q, col, wdt) => { if (q.length < 2) return; lx.strokeStyle = col; lx.lineWidth = wdt; lx.beginPath(); q.forEach((p, i) => { const s = sc(p); i ? lx.lineTo(s[0], s[1]) : lx.moveTo(s[0], s[1]); }); lx.stroke(); };
   // While a corner is dragged the shape as it is fades back behind the shape it will be.
@@ -6226,9 +6247,9 @@ function symBox(s, c, up) { const l = D(up[0], up[1]) || 1, w = s.w * (stands(s)
 const symFit = s => symBox(s, [(s.p[0][0] + s.p[2][0]) / 2, (s.p[0][1] + s.p[2][1]) / 2], [s.p[0][0] - s.p[3][0], s.p[0][1] - s.p[3][1]]);
 function symStroke(at, to, turn) {
   if (tool !== 'symbol') return lifeStroke(at, to, turn);
-  const k = pen('symbol').k, s = Object.assign(makeStroke('symbol', [[at[0], at[1], 0.5]]), { sym: k }), n = (P.north || 0) * Math.PI / 180;
+  const k = pen('symbol').k, s = Object.assign(makeStroke('symbol', [[at[0], at[1], 0.5]]), { sym: k }); if (k === 'north' && (to || dg)) s.aim = true;   // pointed by hand, or on the paper of a diagram: it stays as it is
   if (to && SYMS[k].aim) { const d = [to[0] - at[0], to[1] - at[1]], l = D(d[0], d[1]) || 1; return symBox(s, k === 'cone' ? [at[0] + d[0] / l * s.w * 0.39, at[1] + d[1] / l * s.w * 0.39] : at, d); }   // the cone's eye stays under the start
-  return symBox(s, at, k === 'north' ? (dg ? diaNorth() : [Math.sin(n), -Math.cos(n)]) : k === 'wind' ? [1, 0] : [0, -1]);
+  const up = upNow(); return symBox(s, at, k === 'north' && dg ? diaNorth() : k === 'wind' ? [-up[1], up[0]] : up);
 }
 const arrowHead = s => Math.max(s.w * 4.5, 8);
 function noteGeom(s) {
@@ -6236,13 +6257,16 @@ function noteGeom(s) {
   return { bbox: [Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad], path: centre(s.p, s.crisp || s.t !== 'arrow') };
 }
 const dimText = s => (D(s.p[2][0] - s.p[1][0], s.p[2][1] - s.p[1][1]) / PXM).toFixed(2) + ' m';
+let onPaper = false;   // while a diagram's strokes are drawn over a view
 function drawNote(ctx, s, alpha) {
   if (unseen(s) || (upright && stands(s))) return;
-  const col = inkOf(s.c), p = s.p, T0 = ctx.getTransform(); ctx.save();
+  const col = inkOf(s.c), p = s.sym === 'north' && !s.aim && !dg && !onPaper ? symBox(s, midOf(s), upNow()).p : s.p, T0 = ctx.getTransform(), tilt0 = onPaper ? 0 : northUp(); ctx.save();   // a north point put down with a tap turns with north
   ctx.globalAlpha = s.o * alpha; ctx.fillStyle = ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const line = (...q) => { ctx.beginPath(); q.forEach((r, i) => i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1])); ctx.stroke(); };
   if (s.t === 'text') {
-    ctx.translate(p[0][0], p[0][1]); ctx.rotate(Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0])); ctx.font = NOTE_FONT(s.w);
+    const a = Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]);
+    if (Math.cos(a + tilt0) < -1e-6) { ctx.translate(p[2][0], p[2][1]); ctx.rotate(a + Math.PI); } else { ctx.translate(p[0][0], p[0][1]); ctx.rotate(a); }   // never upside down: read from the other end of its box
+    ctx.font = NOTE_FONT(s.w);
     s.txt.split('\n').forEach((t, i) => ctx.fillText(t, 0, (i * LINE_H + 0.96) * s.w)); const l = leaderOf(s); if (l) { ctx.setTransform(T0); drawLeader(ctx, l[0], l[1], s.w); }
   } else if (s.t === 'symbol') {
     const [a, b, , d] = p; ctx.transform((b[0] - a[0]) / 200, (b[1] - a[1]) / 200, (d[0] - a[0]) / 200, (d[1] - a[1]) / 200, (b[0] + d[0]) / 2, (b[1] + d[1]) / 2);
@@ -6254,7 +6278,7 @@ function drawNote(ctx, s, alpha) {
     for (const [q, r] of [[a, a2], [b, b2]]) { const l = D(r[0] - q[0], r[1] - q[1]); if (l < w * 0.3) continue; const e = [(r[0] - q[0]) / l, (r[1] - q[1]) / l], g = Math.min(w * 0.4, l / 3); line([q[0] + e[0] * g, q[1] + e[1] * g], [r[0] + e[0] * w * 0.4, r[1] + e[1] * w * 0.4]); }
     ctx.lineWidth *= 2; for (const r of [a2, b2]) { const t = w * 0.32; line([r[0] - (u[0] + u[1]) * t, r[1] - (u[1] - u[0]) * t], [r[0] + (u[0] + u[1]) * t, r[1] + (u[1] - u[0]) * t]); }
     // The figure sits above the line and reads from below or from the right.
-    let an = Math.atan2(u[1], u[0]); if (an > Math.PI / 2 - 1e-6) an -= Math.PI; else if (an <= -Math.PI / 2 - 1e-6) an += Math.PI;
+    let an = Math.atan2(u[1], u[0]) + tilt0; while (an > Math.PI / 2 - 1e-6) an -= Math.PI; while (an <= -Math.PI / 2 - 1e-6) an += Math.PI; an -= tilt0;
     ctx.translate((a2[0] + b2[0]) / 2, (a2[1] + b2[1]) / 2); ctx.rotate(an); ctx.font = NOTE_FONT(w); ctx.textAlign = 'center'; ctx.fillText(dimText(s), 0, -w * 0.38);
   } else {
     const h = arrowHead(s), n = p.length; ctx.lineWidth = s.w; if (s.dash) ctx.setLineDash([s.w * 3 + 3, s.w * 2 + 3]); ctx.stroke(geom(s).path); ctx.setLineDash([]);
@@ -6271,6 +6295,7 @@ function drawNote(ctx, s, alpha) {
    One that is put down is a symbol whose w is its height in plan px: { t: 'symbol', sym, w, p: its square on the ground }.
    In a diagram it is drawn from the side instead (up: true), on the paper. */
 const lifeIcon = k => `<svg width="${LIFE[k].cat === 'tree' ? 34 : 52}" height="${LIFE[k].cat === 'tree' ? 36 : 54}" viewBox="-104 -104 208 208" aria-hidden="true"><path d="${LIFE[k].d}" fill="currentColor" fill-rule="evenodd"/></svg>`;
+const upNow = () => { const r = northUp(); return [-Math.sin(r), -Math.cos(r)]; };   // the way that is up in plan, on the sheet: north
 function takeShelf(t, k) {
   if (tool === 'shape') leavePrecise(); if (tool === 'cutter') clearSel(); tool = t; const p = pen(t);
   // Each kind keeps the height it was last given.
@@ -6282,14 +6307,14 @@ function lifeStroke(at, to, turn) {
   const p = pen(), e = LIFE[p.k], s = { id: uid(), t: 'symbol', sym: p.k, c: p.c, w: p.s * PXM, o: p.o, pr: false, k: 'line', crisp: false };
   if (dg) { s.up = true; s.w = to ? D(to[0] - at[0], to[1] - at[1]) : tallHere(at, p.s); return symBox(s, [at[0], at[1] - s.w / 2], [0, -1]); }
   if (e.cat === 'tree') { if (to) s.w = clamp(2 * D(to[0] - at[0], to[1] - at[1]) / e.foot, PENS.tree.range[0] * PXM, PENS.tree.range[1] * PXM); return symBox(s, at, [Math.sin(turn || 0), -Math.cos(turn || 0)]); }
-  return symBox(s, at, to ? [to[0] - at[0], to[1] - at[1]] : [0, -1]);
+  return symBox(s, at, to ? [to[0] - at[0], to[1] - at[1]] : upNow());
 }
 // On its spot: within the circle a person or tree covers (people get a little extra, they are small), within the box of anything else.
 function onBox(w, s) { if (!stands(s)) return inPoly(w, boxOf(s)); const c = midOf(s); return D(w[0] - c[0], w[1] - c[1]) < s.w * LIFE[s.sym].foot / 2 + (LIFE[s.sym].cat === 'person' ? 5 / V.z : 0); }
 const midOf = s => [(s.p[0][0] + s.p[2][0]) / 2, (s.p[0][1] + s.p[2][1]) / 2];
 // How tall h metres is on the paper of a diagram, for something standing where the view shows this point: on a roof or the ground.
 function tallHere(at, h) {
-  const x = at[0] * V.z + V.x, y = at[1] * V.z + V.y, hit = pickBlock(x, y); let q = hit && hit.point;
+  const [x, y] = scr(at), hit = pickBlock(x, y); let q = hit && hit.point;
   if (!q) { const g = planeHit(x, y, 0); if (g) q = new T.THREE.Vector3(g[0] / PXM, 0, g[1] / PXM); }
   const a = q && project3(q), b = q && project3(q.clone().setY(q.y + h)), d = a ? D(a[0] - b[0], a[1] - b[1]) : 0;
   return (d > 3 && d < Hh * 3 ? d : Hh * 0.05 * h / 1.7) / V.z;   // against the sky, or straight from above: a fair size
@@ -6393,7 +6418,7 @@ function faceLife(cam) {
 }
 // The person or tree under a point of the plan's plane, where it stands in the view, if no block is in front of it.
 function lifeAt(w) {
-  if (!v3d || !T || !T.gLife.children.length) return null; const { THREE, raycaster } = T, x = w[0] * V.z + V.x, y = w[1] * V.z + V.y, l = T.gLife.children.filter(o => !o.userData.line && !o.userData.shade && o.visible), wall = pickBlock(x, y); T.gLife.updateMatrixWorld(true);
+  if (!v3d || !T || !T.gLife.children.length) return null; const { THREE, raycaster } = T, [x, y] = scr(w), l = T.gLife.children.filter(o => !o.userData.line && !o.userData.shade && o.visible), wall = pickBlock(x, y); T.gLife.updateMatrixWorld(true);
   for (const [i, j] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) { raycaster.setFromCamera(new THREE.Vector2((x + i) / innerWidth * 2 - 1, -((y + j) / innerHeight) * 2 + 1), camNow()); const h = raycaster.intersectObjects(l, false)[0]; if (h && (!wall || h.distance < wall.distance + 0.05)) return { id: h.object.userData.life, sheet: h.object.userData.sheet }; }
   return null;
 }
@@ -6422,7 +6447,9 @@ function noteAsk(title, value) {
 // leader line back to that point, and runs away from it.
 async function textAt(w, tip) {
   const sh = activeSheet(), old = sh.strokes.slice().reverse().find(s => s.t === 'text' && inPoly(w, boxOf(s))); if (old && !tip) { editText(sh, old); return; }
-  const y = w[1] - pen('text').s * 2.835 * 0.6, x = tip && tip[0] > w[0] ? w[0] - 1 : w[0], s = makeStroke('text', [[x, y, 0.5], [x + 1, y, 0.5]].concat(tip ? [[x + 1, y, 0.5], [x, y, 0.5], [tip[0], tip[1], 0.5]] : [])), txt = await noteAsk('Text', '');
+  // It runs level across the screen, however far the sheet is turned.
+  const up = upNow(), on = [-up[1], up[0]], rise = pen('text').s * 2.835 * 0.6, back = tip && (tip[0] - w[0]) * on[0] + (tip[1] - w[1]) * on[1] > 0 ? 1 : 0, at = (i, j) => [w[0] + on[0] * i + up[0] * j, w[1] + on[1] * i + up[1] * j, 0.5];
+  const [a, b] = [at(-back, rise), at(1 - back, rise)], s = makeStroke('text', [a, b].concat(tip ? [b, a, [tip[0], tip[1], 0.5]] : [])), txt = await noteAsk('Text', '');
   if (!txt || !P.sheets.includes(sh)) return; const before = sh.strokes.slice(); sh.strokes = sh.strokes.concat([fitText(Object.assign(s, { txt }))]); record(sh, before); need();
 }
 async function editText(sh, s) {
@@ -6470,9 +6497,9 @@ function straightAt(sh, w) {
   return best;
 }
 function drawDimLive(lx, DPR, V) {
-  const s = dimLive(), OR = '#F26B1D'; lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y); if (s) drawNote(lx, Object.assign(s, { c: OR }), 1);
+  const s = dimLive(), OR = '#F26B1D'; onSheet(lx, V, DPR); if (s) drawNote(lx, Object.assign(s, { c: OR }), 1);
   const sn = live && live.snap; if (!sn || !sn.k || /°$/.test(sn.k) || sn.k === 'square') return;
-  lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1; lx.strokeStyle = OR; lx.lineWidth = 2; lx.strokeRect(sn.p[0] * V.z + V.x - 6, sn.p[1] * V.z + V.y - 6, 12, 12);
+  lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1; lx.strokeStyle = OR; lx.lineWidth = 2; { const q = scr(sn.p, V); lx.strokeRect(q[0] - 6, q[1] - 6, 12, 12); }
 }
 
 /* ---------- Scale and Repeat ----------
@@ -6524,7 +6551,7 @@ function commitRepeat() {
 function drawRepeatLive(lx, DPR, V) {
   const src = selStrokes(), bs = selBlocks(), ms = tfMats(), plain = src.length * ms.length > 1500, b = tf.b;   // a very long list of copies shows as boxes while it is set out
   for (const m of ms) {
-    lx.setTransform(DPR * V.z, 0, 0, DPR * V.z, DPR * V.x, DPR * V.y); lx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
+    onSheet(lx, V, DPR); lx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
     if (!plain) for (const s of src) drawStroke(lx, s, 0.5);
     lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over'; lx.strokeStyle = '#F26B1D'; lx.lineWidth = 1.2 / V.z; lx.fillStyle = 'rgba(242,107,29,.12)';
     for (const l of plain ? [[[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]] : bs.map(planRing)) { lx.beginPath(); l.forEach((q, i) => i ? lx.lineTo(q[0], q[1]) : lx.moveTo(q[0], q[1])); lx.closePath(); lx.fill(); lx.stroke(); }
@@ -6542,7 +6569,7 @@ function placeTfDots() {
   const ds = tfDots(), els = [...document.querySelectorAll('.tfDot')]; els.slice(ds.length).forEach(e => e.remove());
   ds.forEach((d, i) => {
     let el = els[i]; if (!el) { el = document.createElement('div'); el.className = 'tfDot'; el.addEventListener('pointerdown', tfDown); document.body.appendChild(el); }
-    const s = tf.face ? project3(toThree(T.THREE, faceAt(d.q[0] / PXM, d.q[1] / PXM, faceEd.d || 0))) : v3d ? project3(toV(T.THREE, d.q[0], d.q[1], xfBase())) : [d.q[0] * V.z + V.x, d.q[1] * V.z + V.y, 0];
+    const s = tf.face ? project3(toThree(T.THREE, faceAt(d.q[0] / PXM, d.q[1] / PXM, faceEd.d || 0))) : v3d ? project3(toV(T.THREE, d.q[0], d.q[1], xfBase())) : [...scr(d.q), 0];
     el.dataset.k = d.k; el.setAttribute('aria-label', d.name); el.style.display = s[2] < 1 ? 'block' : 'none'; el.style.left = s[0] + 'px'; el.style.top = s[1] + 'px';
   });
 }
@@ -6665,7 +6692,7 @@ function applyTrim(hit) {
 }
 function drawTrimLive(lx, DPR, V) {
   const q = live.hit.show; if (q.length < 2) return; lx.setTransform(DPR, 0, 0, DPR, 0, 0); lx.globalAlpha = 1; lx.strokeStyle = '#F26B1D'; lx.lineWidth = Math.max(4, live.hit.s.w * V.z + 3); lx.lineCap = 'butt';
-  if (live.hit.add) lx.setLineDash([6, 4]); lx.beginPath(); q.forEach((p, i) => i ? lx.lineTo(p[0] * V.z + V.x, p[1] * V.z + V.y) : lx.moveTo(p[0] * V.z + V.x, p[1] * V.z + V.y)); lx.stroke(); lx.setLineDash([]);
+  if (live.hit.add) lx.setLineDash([6, 4]); lx.beginPath(); q.forEach((p, i) => i ? lx.lineTo(...scr(p, V)) : lx.moveTo(...scr(p, V))); lx.stroke(); lx.setLineDash([]);
 }
 
 /* ---------- Clean up ----------
@@ -6996,7 +7023,7 @@ const DIM_HELD = 'Pushes and pulls hold this block\'s outline, so its sides can\
 function placeDims() {
   const box = $('#dims'), list = dimList(), svg = box.firstElementChild, btns = [...box.querySelectorAll('button')]; let out = '', used = 0;
   if (list.length) {
-    const at = (q, z, b) => { if (b) { const p = toStand(b, [q[0] / PXM, q[1] / PXM, z]); q = [p[0] * PXM, p[1] * PXM]; z = p[2]; } return v3d ? project3(toV(T.THREE, q[0], q[1], z)) : [q[0] * V.z + V.x, q[1] * V.z + V.y, 0]; }, X0 = 10, X1 = innerWidth - 10, Y0 = 66, Y1 = innerHeight - 10, H2 = 13;
+    const at = (q, z, b) => { if (b) { const p = toStand(b, [q[0] / PXM, q[1] / PXM, z]); q = [p[0] * PXM, p[1] * PXM]; z = p[2]; } return v3d ? project3(toV(T.THREE, q[0], q[1], z)) : [...scr(q), 0]; }, X0 = 10, X1 = innerWidth - 10, Y0 = 66, Y1 = innerHeight - 10, H2 = 13;
     const giz = gizBoxes(), taken = uiRects().concat(giz), f = v => v.toFixed(1), ln = (a, b, c) => `<path class="${c || ''}" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`;
     // In 3D a side is marked on the ground when it faces you, and along the top of its block when the block would hide it.
     // Of two equal sides the one facing you is marked.
@@ -7089,7 +7116,7 @@ function dataBlob(u) { const i = u.indexOf(','), s = atob(u.slice(i + 1)), a = n
 function drawSite(ctx, v, dpr) {
   for (const s of P.site || []) {
     const c = s.on && picCanvas(s.pic); if (!c) continue;
-    ctx.save(); ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y); ctx.translate(s.x, s.y); ctx.rotate(siteTurn(s) * Math.PI / 180); ctx.globalAlpha = s.op; ctx.imageSmoothingQuality = 'high';
+    ctx.save(); onSheet(ctx, v, dpr); ctx.translate(s.x, s.y); ctx.rotate(siteTurn(s) * Math.PI / 180); ctx.globalAlpha = s.op; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(c, -s.w / 2, -s.w * s.ar / 2, s.w, s.w * s.ar); ctx.restore();
   }
 }
@@ -7160,8 +7187,8 @@ async function bringSite(f) {
   } catch (e) { busy(''); toast(e && e.name === 'PasswordException' ? 'That PDF needs a password' : "That file couldn't be opened"); return; }
   try {
     const id = await putPic(await packPic(c, /jpe?g|heic|heif/i.test(f.type))); pics.get(id).cv = c; if (P !== own) return; busy(''); await planFirst(); if (P !== own) return;
-    // To begin with it fills most of the view; its true size comes with the scale.
-    const ar = c.height / c.width, w = Math.min(W * 0.62, Hh * 0.62 / ar) / V.z, s = { id: uid(), name: f.name.replace(/\.[a-z0-9]+$/i, '') || 'Site plan', pic: id, x: (W / 2 - V.x) / V.z, y: (Hh / 2 - V.y) / V.z, w, ar, a: 0, op: 0.7, on: true }; if (paper) s.paper = paper;
+    // To begin with it fills most of the view, upright on the screen; its true size comes with the scale.
+    const mid = toWorld(W / 2, Hh / 2), ar = c.height / c.width, w = Math.min(W * 0.62, Hh * 0.62 / ar) / V.z, s = { id: uid(), name: f.name.replace(/\.[a-z0-9]+$/i, '') || 'Site plan', pic: id, x: mid[0], y: mid[1], w, ar, a: near180(P.north || 0), op: 0.7, on: true }; if (paper) s.paper = paper;
     siteEdit(l => l.push(s)); startSiteTool(s.id, 'scale');
   } catch (e) { busy(''); toast("The picture couldn't be kept: " + (e && e.message || 'no room')); }
 }
@@ -7173,7 +7200,6 @@ async function planFirst() { if (!v3d) return; backToPlan(); for (let i = 0; i <
 let st = null;
 const sitePt = (s, q) => { const a = siteTurn(s) * Math.PI / 180, x = (q[0] - 0.5) * s.w, y = (q[1] - 0.5) * s.w * s.ar; return [s.x + x * Math.cos(a) - y * Math.sin(a), s.y + x * Math.sin(a) + y * Math.cos(a)]; };
 const siteUV = (s, w) => { const a = siteTurn(s) * Math.PI / 180, x = w[0] - s.x, y = w[1] - s.y; return [(x * Math.cos(a) + y * Math.sin(a)) / s.w + 0.5, (-x * Math.sin(a) + y * Math.cos(a)) / (s.w * s.ar) + 0.5]; };
-const onScr = w => [w[0] * V.z + V.x, w[1] * V.z + V.y];
 async function startSiteTool(id, mode) {
   if (st) endSiteTool(); closePops(); await planFirst(); const s = siteOf(id); if (!s) return; if (guide) setGuide(null); if (sel) clearSel(); if (draft) { draft = null; }
   if (!s.on) { s.on = true; siteChanged(); }
@@ -7186,7 +7212,7 @@ const siteLen = () => { const s = siteOf(st.id), a = sitePt(s, st.a), b = sitePt
 // A new size keeps the first end where it is on the paper, and the picture where it is on the screen: the grid and the drawing change beside it.
 function siteResize(f) {
   const s = siteOf(st.id); if (!(f > 0) || !isFinite(f)) return; const w = s.w * f; if (w < 0.5 * PXM || w > 20000 * PXM) { toast('That would make it ' + len(w / PXM) + ' wide. Check the length'); renderSiteBar(); return; }
-  const c = sitePt(s, st.a), at = onScr(c); s.x = c[0] + (s.x - c[0]) * f; s.y = c[1] + (s.y - c[1]) * f; s.w = w; s.set = true; V.z = clamp(V.z / f, ZMIN, 8); V.x = at[0] - c[0] * V.z; V.y = at[1] - c[1] * V.z;
+  const c = sitePt(s, st.a), at = scr(c); s.x = c[0] + (s.x - c[0]) * f; s.y = c[1] + (s.y - c[1]) * f; s.w = w; s.set = true; V.z = clamp(V.z / f, ZMIN, 8); { const q = turnBy(c, V.r); V.x = at[0] - q[0] * V.z; V.y = at[1] - q[1] * V.z; }
   siteChanged(); viewChanged(); renderSiteBar();
 }
 function renderSiteBar() {
@@ -7204,24 +7230,24 @@ const near180 = v => { v = ((v + 180) % 360 + 360) % 360 - 180; return v === -18
 // The two ends, the line between them and, while one is dragged, a magnifier above the finger.
 function placeSiteTool() {
   const ov = $('#siteOv'); if (!ov) return; const s = st && siteOf(st.id); if (st && !s) { st = null; document.body.classList.remove('placing'); } if (!st) return;
-  const svg = ov.firstElementChild; if (st.mode === 'move') { const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(u => onScr(sitePt(s, u)).map(v => v.toFixed(1)).join()); svg.innerHTML = `<polygon points="${q.join(' ')}" class="ed"/>`; $('#loupe').style.display = 'none'; return; }
-  const A = onScr(sitePt(s, st.a)), B = onScr(sitePt(s, st.b)), ring = (p, k) => `<g data-end="${k}"><circle cx="${p[0]}" cy="${p[1]}" r="17" class="rg2"/><circle cx="${p[0]}" cy="${p[1]}" r="17" class="rg"/><path d="M${p[0] - 24} ${p[1]}h16M${p[0] + 8} ${p[1]}h16M${p[0]} ${p[1] - 24}v16M${p[0]} ${p[1] + 8}v16" class="rg"/><circle cx="${p[0]}" cy="${p[1]}" r="1.6" class="dt2"/></g>`;
+  const svg = ov.firstElementChild; if (st.mode === 'move') { const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(u => scr(sitePt(s, u)).map(v => v.toFixed(1)).join()); svg.innerHTML = `<polygon points="${q.join(' ')}" class="ed"/>`; $('#loupe').style.display = 'none'; return; }
+  const A = scr(sitePt(s, st.a)), B = scr(sitePt(s, st.b)), ring = (p, k) => `<g data-end="${k}"><circle cx="${p[0]}" cy="${p[1]}" r="17" class="rg2"/><circle cx="${p[0]}" cy="${p[1]}" r="17" class="rg"/><path d="M${p[0] - 24} ${p[1]}h16M${p[0] + 8} ${p[1]}h16M${p[0]} ${p[1] - 24}v16M${p[0]} ${p[1] + 8}v16" class="rg"/><circle cx="${p[0]}" cy="${p[1]}" r="1.6" class="dt2"/></g>`;
   svg.innerHTML = `<path d="M${A}L${B}" class="ln2"/><path d="M${A}L${B}" class="ln"/>${ring(A, 'a')}${ring(B, 'b')}`;
   const l = $('#loupe'), g = st.drag, cv = picCanvas(s.pic); if (!g || !cv) { l.style.display = 'none'; return; }
   const u = st[g.end], p = g.end === 'a' ? A : B, R = 60, k = Math.max(0.6, 3 * V.z * s.w / cv.width), x = l.getContext('2d'), d = DPR; if (l.width !== 2 * R * d) l.width = l.height = 2 * R * d;
-  x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = dark ? '#17171A' : '#F6F4EF'; x.fillRect(0, 0, 2 * R, 2 * R); x.save(); x.translate(R, R); x.rotate(siteTurn(s) * Math.PI / 180); x.scale(k, k); x.drawImage(cv, -u[0] * cv.width, -u[1] * cv.height); x.restore();
+  x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = dark ? '#17171A' : '#F6F4EF'; x.fillRect(0, 0, 2 * R, 2 * R); x.save(); x.translate(R, R); x.rotate(siteTurn(s) * Math.PI / 180 + V.r); x.scale(k, k); x.drawImage(cv, -u[0] * cv.width, -u[1] * cv.height); x.restore();
   x.strokeStyle = '#F26B1D'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(R, 0); x.lineTo(R, R - 5); x.moveTo(R, R + 5); x.lineTo(R, 2 * R); x.moveTo(0, R); x.lineTo(R - 5, R); x.moveTo(R + 5, R); x.lineTo(2 * R, R); x.stroke();
   l.style.display = 'block'; l.style.left = clamp(p[0] - R, 8, W - 2 * R - 8) + 'px'; l.style.top = (p[1] - 2 * R - 44 > 84 ? p[1] - 2 * R - 44 : p[1] + 50) + 'px';
 }
 {
   const ov = document.createElement('div'); ov.id = 'siteOv'; ov.innerHTML = '<svg></svg>'; document.body.insertBefore(ov, $('#tl')); const lp = document.createElement('canvas'); lp.id = 'loupe'; lp.setAttribute('aria-hidden', 'true'); document.body.appendChild(lp);
   // One finger moves an end, the picture or the view, two pinch the view; the Pencil or a mouse can also draw the length afresh.
-  const two = () => { const [p, q] = [...st.ptr.values()]; return { d: Math.max(1, D(p[0] - q[0], p[1] - q[1])), m: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] }; }, W2 = p => [(p[0] - V.x) / V.z, (p[1] - V.y) / V.z];
+  const two = () => { const [p, q] = [...st.ptr.values()]; return { d: Math.max(1, D(p[0] - q[0], p[1] - q[1])), m: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] }; }, W2 = p => toWorld(...p);
   const begin = () => { st.drag = null; st.hold = st.ptr.size === 2 ? Object.assign(two(), { v: Object.assign({}, V) }) : null; };
   ov.addEventListener('pointerdown', e => {
     if (!st || e.button > 0) return; e.preventDefault(); npClose(); try { ov.setPointerCapture(e.pointerId); } catch (_) {} const p = [e.clientX, e.clientY], s = siteOf(st.id); if (st.ptr.size >= 2) return; st.ptr.set(e.pointerId, p); begin(); if (st.ptr.size === 2) { placeSiteTool(); return; }
     if (st.mode === 'move') { const u = siteUV(s, W2(p)); st.drag = u[0] > 0 && u[0] < 1 && u[1] > 0 && u[1] < 1 ? { s0: [s.x, s.y], p } : { v: Object.assign({}, V), p }; return; }
-    const d = ['a', 'b'].map(k => { const q = onScr(sitePt(s, st[k])); return [D(q[0] - p[0], q[1] - p[1]), k, q]; }).sort((x, y) => x[0] - y[0])[0];
+    const d = ['a', 'b'].map(k => { const q = scr(sitePt(s, st[k])); return [D(q[0] - p[0], q[1] - p[1]), k, q]; }).sort((x, y) => x[0] - y[0])[0];
     if (d[0] < 34) st.drag = { end: d[1], off: [d[2][0] - p[0], d[2][1] - p[1]] }; else if (e.pointerType !== 'touch') { st.a = siteUV(s, W2(p)); st.b = st.a.slice(); st.drag = { end: 'b', off: [0, 0], fresh: true }; } else st.drag = { v: Object.assign({}, V), p };
     placeSiteTool();
   });
@@ -7229,7 +7255,7 @@ function placeSiteTool() {
     if (!st || !st.ptr.has(e.pointerId)) return; const p = [e.clientX, e.clientY], s = siteOf(st.id); st.ptr.set(e.pointerId, p); const g = st.drag, h = st.hold;
     if (h) { const n = two(), z = clamp(h.v.z * n.d / h.d, ZMIN, 8), k = z / h.v.z; V.z = z; V.x = n.m[0] - (h.m[0] - h.v.x) * k; V.y = n.m[1] - (h.m[1] - h.v.y) * k; viewChanged(); }
     else if (!g) return; else if (g.end) { st[g.end] = siteUV(s, W2([p[0] + g.off[0], p[1] + g.off[1]])); placeSiteTool(); }
-    else if (g.v) { V.x = g.v.x + p[0] - g.p[0]; V.y = g.v.y + p[1] - g.p[1]; viewChanged(); } else { s.x = g.s0[0] + (p[0] - g.p[0]) / V.z; s.y = g.s0[1] + (p[1] - g.p[1]) / V.z; siteChanged(); }
+    else if (g.v) { V.x = g.v.x + p[0] - g.p[0]; V.y = g.v.y + p[1] - g.p[1]; viewChanged(); } else { [s.x, s.y] = byScreen(p[0] - g.p[0], p[1] - g.p[1]).map((d, i) => g.s0[i] + d); siteChanged(); }
   });
   const up = e => { if (!st || !st.ptr.delete(e.pointerId)) return; const g = st.drag, s = siteOf(st.id); if (g && g.fresh && siteLen() * PXM * V.z < 20) { st.a = [0.25, 0.5]; st.b = [0.75, 0.5]; } begin(); placeSiteTool(); if (g && g.end && s.set) renderSiteBar(); };
   ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
@@ -7251,7 +7277,7 @@ function underDia(fn) {
   const d = dg, p = P, s = sel; dg = null; P = d.real; sel = null; v3d = true; try { fn(); } finally { dg = d; P = p; sel = s; v3d = false; }
   render3D();
 }
-function diaFit() { V.z = Hh / dg.h; V.x = W / 2; V.y = Hh / 2; }
+function diaFit() { V.r = 0; V.z = Hh / dg.h; V.x = W / 2; V.y = Hh / 2; }
 // Where north runs on the screen, over the locked view; up when it runs straight into or out of it.
 function diaNorth() {
   const c = T.cam, n = (P.north || 0) * Math.PI / 180, L = c.d * 0.1, q = [0, L].map(l => project3(new T.THREE.Vector3(c.tx + Math.sin(n) * l, c.ty, c.tz - Math.cos(n) * l))), d = [q[1][0] - q[0][0], q[1][1] - q[0][1]];
@@ -7274,7 +7300,7 @@ function viewNear(list) {
   let best = null, off = Infinity; for (const x of list.slice().sort((a, b) => (b.id === diaLast) - (a.id === diaLast))) { const d = viewOff(x); if (d < off - 1e-6) { off = d; best = x; } }
   return best && { x: best, off };
 }
-function drawDia(ctx, d, w, h, k) { const z = h / d.h * k; for (const s of d.strokes) { ctx.setTransform(z, 0, 0, z, w * k / 2, h * k / 2); drawStroke(ctx, s, 1); } ctx.globalAlpha = 1; }
+function drawDia(ctx, d, w, h, k) { const z = h / d.h * k; onPaper = true; for (const s of d.strokes) { ctx.setTransform(z, 0, 0, z, w * k / 2, h * k / 2); drawStroke(ctx, s, 1); } onPaper = false; ctx.globalAlpha = 1; }
 // The diagram of the view the camera is at, over the 3D picture.
 function placeDia() {
   const el = $('#diaCv'), list = v3d && P ? (P.views || []).filter(x => x.dg) : [], at = list.length ? viewNear(list) : null, a = at ? clamp(1 - (at.off - 0.006) / 0.07, 0, 1) : 0;

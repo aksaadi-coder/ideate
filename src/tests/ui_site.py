@@ -34,7 +34,7 @@ async def main():
                 await pg.evaluate("""([a, c, kind, n]) => { const go = (t, x, y) => { const el = document.querySelector('#siteOv'); el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 31, pointerType: kind, isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: 1, clientX: x, clientY: y })); };
                   go('pointerdown', a[0], a[1]); for (let i = 1; i <= n; i++) go('pointermove', a[0] + (c[0] - a[0]) * i / n, a[1] + (c[1] - a[1]) * i / n); if (window.__stay) return; go('pointerup', c[0], c[1]); }""", [a, c, kind, n]); await settle(150)
             async def typed(q, v): await pg.evaluate("([q, v]) => { const i = document.querySelector(q); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }", [q, str(v)]); await settle(250)
-            scr = lambda u, i=0: ev(f'onScr(sitePt(P.site[{i}], {u}))')
+            scr = lambda u, i=0: ev(f'scr(sitePt(P.site[{i}], {u}))')
             async def pixel(x, y): im = Image.open(io.BytesIO(await pg.screenshot())).convert('RGB'); return im.getpixel((int(x), int(y)))
             menu = lambda: pg.click('#top [data-k=site]')
             await start(); check('the scene under the plan is as sharp as the screen', await ev('T.c.width') >= 1204, await ev('T.c.width'))
