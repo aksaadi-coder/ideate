@@ -132,6 +132,9 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 #rail .tool.q{height:46px}
 #rail .rb{width:56px;padding:4px 0;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--sub);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
 #rail .rb.on,#rail .gb.on{background:var(--soft)}
+#rail .rb:disabled{opacity:.28;cursor:default}
+#rail .opts{position:relative;height:178px;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly}
+#rail .who{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font-size:10px;line-height:12px;font-weight:600;color:var(--ink)}
 #rail .sw{width:28px;height:28px;border-radius:14px;box-shadow:0 0 0 2px var(--panel),0 0 0 3.5px var(--hair)}
 #rail .ring{width:32px;height:32px;border-radius:16px;border:1.5px solid var(--hair);display:flex;align-items:center;justify-content:center}
 #rail .gb{width:56px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center}
@@ -2214,23 +2217,22 @@ function selCommit() {
 }
 function renderRail() {
   const editing = selEditing(), p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
-  const unit = UNIT(editing ? selKind(seenStrokes()) : tool), sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : p.s / def.range[1] * 18, 3, 20);
+  // Colour, size, strength and guides keep their places under the pen whatever the tool is, so nothing jumps. They act on the
+  // tool in hand or on what is picked: the eraser has its two ways and a size, and with nothing picked the lasso shows the pen's, faint.
+  const idle = tool === 'cutter' && !editing, mine = S.mode === 'precise' ? 'shape' : lastPen, ink = def.colour ? p : pen(mine), size = idle ? ink : p, unit = UNIT(editing ? selKind(seenStrokes()) : idle ? mine : tool);
+  const sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : size.s / PENS[idle ? mine : tool].range[1] * 18, 3, 20);
   $('#rail').innerHTML = `
   <div class="mode" role="group" aria-label="Way of drawing"><button data-act="drawMode" data-v="sketch" class="${S.mode !== 'precise' ? 'on' : ''}" aria-pressed="${S.mode !== 'precise'}" aria-label="Sketch: freehand pens">${shapeIcon('sketch', 30, 18)}</button><button data-act="drawMode" data-v="precise" class="${S.mode === 'precise' ? 'on' : ''}" aria-pressed="${S.mode === 'precise'}" aria-label="Precise: exact lines and shapes">${shapeIcon('precise', 30, 18)}</button></div>
   ${S.mode === 'precise' ? `<button class="tool${tool === 'shape' ? ' on' : ''}" data-act="shapeBtn" aria-label="${SHAPES.find(x => x[0] === S.shape)[1]}${tool === 'shape' ? ', tap for all shapes' : ''}" style="color:var(--ink)">${shapeIcon(S.shape, 40, 27)}<span class="more"></span></button>` : `<button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>`}
+  <div class="opts">${editing ? '<span class="who">Selection</span>' : ''}${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}" aria-label="Rub out part of a stroke" data-tip>${WORD_IC.part}</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}" aria-label="Rub out whole strokes" data-tip>${WORD_IC.whole}</button></div>` : `<button class="rb${panel === 'colour' ? ' on' : ''}" data-act="panel" data-v="colour" aria-label="Colour"${idle ? ' disabled' : ''} style="height:48px;justify-content:center"><span class="sw" style="background:${ink.mixed ? 'conic-gradient(#C8372D,#E3A23B,#5E8F5B,#5F8FCB,#7C6BB0,#C8372D)' : inkOf(ink.c)}"></span></button>`}
+  <button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="${unit.name === 'm' ? 'Height' : 'Line size'} ${size.s} ${unit.long}"${idle ? ' disabled' : ''}><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(size.s)}${unit.name === 'm' ? ' m' : ''}</span></button>
+  ${tool === 'eraser' ? '' : `<button class="rb${panel === 'opacity' ? ' on' : ''}" data-act="panel" data-v="opacity" aria-label="Opacity ${Math.round(ink.o * 100)} percent"${idle ? ' disabled' : ''}><span style="width:32px;height:32px;border-radius:16px;background:var(--sub);opacity:${Math.max(0.12, ink.o)}"></span><span>${Math.round(ink.o * 100)}%</span></button>`}</div>
+  <button class="gb${panel === 'guides' || guide ? ' on' : ''}" data-act="panel" data-v="guides" aria-label="Ruler, protractor and set square">${glyph('guides', 46, 23)}</button>
+  <div class="div"></div>
   <button class="tool q${NOTE_TOOLS.includes(tool) ? ' on' : ''}" data-act="noteBtn" aria-label="${PENS[lastNote].title}${NOTE_TOOLS.includes(tool) ? ', tap for text, arrows and more' : ''}">${glyph(lastNote, 50, 25)}<span class="more"></span></button>
   <button class="tool q${LIB_TOOLS.includes(tool) ? ' on' : ''}" data-act="shelfBtn" aria-label="Library: people, trees and symbols" aria-expanded="${panel === 'shelf'}">${glyph('library', 50, 25)}<span class="more"></span></button>
   <button class="tool q${tool === 'eraser' ? ' on' : ''}" data-act="quick" data-v="eraser" aria-label="Eraser" aria-pressed="${tool === 'eraser'}">${glyph('eraser', 50, 25)}</button>
-  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Lasso" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
-  ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
-  ${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}" aria-label="Rub out part of a stroke" data-tip>${WORD_IC.part}</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}" aria-label="Rub out whole strokes" data-tip>${WORD_IC.whole}</button></div>` : ''}
-  <div class="div"></div>
-  ${def.colour ? `<button class="rb${panel === 'colour' ? ' on' : ''}" data-act="panel" data-v="colour" aria-label="Colour" style="height:48px;justify-content:center"><span class="sw" style="background:${p.mixed ? 'conic-gradient(#C8372D,#E3A23B,#5E8F5B,#5F8FCB,#7C6BB0,#C8372D)' : inkOf(p.c)}"></span></button>` : ''}
-  ${tool === 'cutter' && !editing ? '' : `<button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="${unit.name === 'm' ? 'Height' : 'Line size'} ${p.s} ${unit.long}"><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(p.s)}${unit.name === 'm' ? ' m' : ''}</span></button>`}
-  ${def.colour ? `<button class="rb${panel === 'opacity' ? ' on' : ''}" data-act="panel" data-v="opacity" aria-label="Opacity ${Math.round(p.o * 100)} percent"><span style="width:32px;height:32px;border-radius:16px;background:var(--sub);opacity:${Math.max(0.12, p.o)}"></span><span>${Math.round(p.o * 100)}%</span></button>` : ''}
-  <div class="div"></div>
-  
-  <button class="gb${panel === 'guides' || guide ? ' on' : ''}" data-act="panel" data-v="guides" aria-label="Ruler, protractor and set square">${glyph('guides', 46, 23)}</button>`;
+  <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Lasso" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>`;
 }
 const fmtSize = s => String(Math.round(s * 100) / 100);
 // A panel's figure, typed on the number pad.
@@ -2513,7 +2515,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.49 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.50 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
