@@ -61,7 +61,8 @@ GUIDE_IC = {
 mark = MARK.replace('width="26" height="26"', 'width="26" height="26"')
 icons = ('const GLYPH = ' + json.dumps(glyph) + ';\nconst FLAT = ' + json.dumps(flat) + ';\nconst LINE = ' + json.dumps(LINE) +
          ';\nconst GUIDE_IC = ' + json.dumps(GUIDE_IC) + ';\nconst MARK = ' + json.dumps(mark) + ';')
-src = open('app.html').read().replace('/*ICONS*/', icons)
+library = 'const LIFE = ' + open('gen/library.json').read() + ';'   # people and trees, drawn by gen/library.py
+src = open('app.html').read().replace('/*ICONS*/', icons).replace('/*LIBRARY*/', library)
 
 ati = 'data:image/png;base64,' + base64.b64encode(open('apple-touch-icon.png','rb').read()).decode()
 single = src.replace('%TOUCHICON%', ati).replace('%MANIFEST%\n', '')

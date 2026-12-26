@@ -31,7 +31,7 @@ async def main():
             strokes = lambda: ev('dg.sh.strokes.length'); alpha = lambda: ev('diaNow ? diaNow.a : 0')
             open_ = lambda: pg.click('#vcube [data-act=dia]'); done = lambda: pg.click('[data-act=diaDone]')
             async def cam(s): await ev(f'({s}, render3D(), 1)'); await settle(300)
-            await start(); await ev("(takeNote('symbol'), renderRail(), 1)"); await pg.click('[data-act=noteBtn]'); await settle(); await shot('0-plan-notes'); await ev('closePops()'); await ev("(tool = 'fineliner', renderRail(), 1)"); await ev(MODEL); check('in plan the button is not there', not await pg.is_visible('[data-act=dia]')); await pg.click('[data-act=plan]'); await pg.wait_for_timeout(1300); await cam('T.cam.d = 110')
+            await start(); await pg.click('[data-act=shelfBtn]'); await settle(); await shot('0-plan-library'); await ev('closePops()'); await ev("(tool = 'fineliner', renderRail(), 1)"); await ev(MODEL); check('in plan the button is not there', not await pg.is_visible('[data-act=dia]')); await pg.click('[data-act=plan]'); await pg.wait_for_timeout(1300); await cam('T.cam.d = 110')
             # 1. The view locks
             c0 = await ev(CAM); model = await ev('JSON.stringify([P.blocks, P.sheets])'); await ev("(H.push({ mark: 1 }), renderTL(), 1)"); await pg.click('#vcube [data-act=dia]'); await settle(500)
             check('the bar shows, and the rest makes way', await pg.is_visible('#diaBar') and await pg.is_visible('#rail') and not any([await pg.is_visible(q) for q in ('#top', '#tr', '#vcube', '#sheets', '#areas')])); await shot('0-open')
@@ -40,14 +40,14 @@ async def main():
             # 2. Drawing on it
             await ev("(tool = 'fineliner', setPen('fineliner', { c: '#C8372D', s: 2, pr: false }), 1)"); await draw([250, 620], [450, 620]); check('a pen line', await strokes() == 1 and red(await pix(350, 620)), await pix(350, 620))
             await ev("(tool = 'marker', setPen('marker', { c: '#5F8FCB' }), 1)"); await draw([250, 680], [450, 680]); await ev("(tool = 'tone', 1)"); await draw([500, 700], [700, 700]); check('marker and watercolour', await strokes() == 3)
-            check('notes hold no dimension here', await ev("noteTools().join()") == 'text,arrow,symbol' and await ev('lastNote') != 'dimension')
+            check('notes hold no dimension here', await ev("noteTools().join()") == 'text,arrow' and await ev('lastNote') != 'dimension')
             await ev("takeNote('text')"); await draw([600, 300], [760, 200]); await words('Podium'); s = await ev('dg.sh.strokes[3]'); f = await ev('leaderOf(dg.sh.strokes[3])')
             check('a note with its leader line, to the right', s['txt'] == 'Podium' and len(s['p']) == 5 and near(s['p'][4][0], 600 - 553, 1) and near(s['p'][0][0], 760 - 553, 1) and f[0][0] < s['p'][0][0], (s, f))
             await draw([500, 300], [380, 180]); await words('Tower,\nset back'); s = await ev('dg.sh.strokes[4]'); check('and to the left: it ends at the line', near(s['p'][1][0], 380 - 553, 1) and s['p'][0][0] < s['p'][1][0] - 30 and (await ev('leaderOf(dg.sh.strokes[4])'))[0][0] > s['p'][1][0], s)
             await draw([370, 181]); await pg.wait_for_selector('#noteIn'); check('a tap on it changes the words', await pg.input_value('#noteIn') == 'Tower,\nset back'); await words('A much longer label'); s2 = await ev('dg.sh.strokes[4]'); check('still ending at its line', near(s2['p'][1][0], s['p'][1][0], 0.5) and s2['p'][4] == s['p'][4], s2)
             await draw([200, 260]); await words('Plain'); check('a tap: text alone', len((await ev('dg.sh.strokes[5]'))['p']) == 4)
-            await ev("(takeNote('symbol'), 1)"); await pg.click('[data-act=noteBtn]'); await settle(); check('five symbols to pick from', await pg.locator('#rp .syms button').count() == 5); await shot('1-symbols')
-            await pg.click('#rp [data-v=north]'); await draw([820, 160]); th = await ev('T.cam.th'); s = await ev('dg.sh.strokes[6]'); up = [s['p'][0][0] - s['p'][3][0], s['p'][0][1] - s['p'][3][1]]
+            await pg.click('[data-act=shelfBtn]'); await settle(); check('five symbols to pick from', await pg.locator('#rp [data-v^="symbol:"]').count() == 5); await shot('1-symbols')
+            await pg.click('#rp [data-v="symbol:north"]'); await draw([820, 160]); th = await ev('T.cam.th'); s = await ev('dg.sh.strokes[6]'); up = [s['p'][0][0] - s['p'][3][0], s['p'][0][1] - s['p'][3][1]]
             q = await ev("[0, 5].map(l => project3(new T.THREE.Vector3(T.cam.tx, T.cam.ty, T.cam.tz - l)))"); d = [q[1][0] - q[0][0], q[1][1] - q[0][1]]; L = lambda v: (v[0] ** 2 + v[1] ** 2) ** .5
             check('the north point turns to north as the view shows it', s['sym'] == 'north' and (up[0] * d[0] + up[1] * d[1]) / L(up) / L(d) > 0.9999, (up, d, th))
             for k, a, t in (('sun', [900, 120], None), ('wind', [180, 420], [250, 420]), ('entrance', [640, 640], [640, 560]), ('cone', [300, 760], [400, 760])):
@@ -97,7 +97,7 @@ async def main():
             await start(); await ev(f"getOne('projects', '{v}').then(p => (load(p), 1))"); await settle(900); await (pg.click('[data-act=plan]') if not await ev('v3d') else settle()); await settle(1300); await pg.click('#vcube [data-v=views]'); await settle(); await pg.locator('[data-act=viewGo]').first.click(); await settle(600); check('all there after a reload', await alpha() == 1 and await ev('diaNow.d.strokes.length') == n + 1); await ev('closePops()'); await shot('7-again')
             await pg.click('[data-act=plan]'); await settle(1300); check('in plan it is out of the way', not await pg.is_visible('#diaCv') and await ev('!v3d')); 
             # 11. Notes with leader lines and symbols on the plan
-            await ev("(P.north = 90, takeNote('symbol'), setPen('symbol', { k: 'north' }), 1)"); await draw([300, 650]); s = await ev('activeSheet().strokes.slice(-1)[0]'); check('on the plan a north point follows north', s['sym'] == 'north' and s['p'][0][0] - s['p'][3][0] > 50 and near(s['p'][0][1], s['p'][3][1], 0.01), s)
+            await ev("(P.north = 90, takeShelf('symbol', 'north'), setPen('symbol', { k: 'north' }), 1)"); await draw([300, 650]); s = await ev('activeSheet().strokes.slice(-1)[0]'); check('on the plan a north point follows north', s['sym'] == 'north' and s['p'][0][0] - s['p'][3][0] > 50 and near(s['p'][0][1], s['p'][3][1], 0.01), s)
             await ev("takeNote('text')"); await draw([500, 650], [600, 600]); await words('Gate'); check('and a note its line', len((await ev('activeSheet().strokes.slice(-1)[0]'))['p']) == 5); check('dimensions are there on the plan', await ev("noteTools().includes('dimension')")); await shot('8-plan')
             check('no errors on the page', not errs, errs[:3]); await b.close()
     finally: srv.kill(); os.remove(os.path.join(SITE, page))

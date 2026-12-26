@@ -211,7 +211,7 @@ body.dia #top,body.dia #tr,body.dia #sheets,body.dia #vcube,body.dia #areas,body
 /* The model stays pale in dark mode, and so is the ink: a dark edge keeps the two apart. */
 :root.dark #diaCv,:root.dark body.dia #ink{filter:drop-shadow(0 0 1px #17171A) drop-shadow(0 0 1px #17171A) drop-shadow(0 0 2px #17171A)}
 .tgrid.notes .tcell{padding-left:0;padding-right:0;min-width:0}
-.syms{display:flex;gap:6px}.syms button{flex:1;height:48px;border-radius:12px;background:var(--hair);display:flex;align-items:center;justify-content:center}.syms button.on{background:var(--ink);color:var(--onInk)}
+.syms{display:flex;gap:6px}.syms.four,.syms.six{display:grid;grid-template-columns:repeat(4,1fr)}.syms.six{grid-template-columns:repeat(6,1fr)}.syms.four button{height:64px}.shelf{display:flex;flex-direction:column;gap:6px}.shelf .syms{margin-bottom:6px}.syms button{flex:1;height:48px;border-radius:12px;background:var(--hair);display:flex;align-items:center;justify-content:center}.syms button.on{background:var(--ink);color:var(--onInk)}
 .pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;max-height:56vh;overflow:auto;touch-action:pan-y}.pages button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;touch-action:pan-y}
 .pages span{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;border-radius:10px;background:var(--hair);overflow:hidden}.pages canvas{max-width:100%;max-height:100%}
 #sunPop select{height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--field);color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:0 6px;max-width:170px}
@@ -453,6 +453,7 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 {
 'use strict';
 /*ICONS*/
+/*LIBRARY*/
 
 const PXM = 24; // 24 points on screen = 1 metre at 100%
 const ZMIN = 0.01; // the furthest out the plan goes: a site a few kilometres across fits on the screen
@@ -474,7 +475,9 @@ const PENS = {
   text: { title: 'Text', sub: 'Notes, labels', range: [2, 30], colour: true, sizeLabel: 'Text size', def: { c: '#1D1D1F', s: 5, o: 1, pr: false, presets: [3.5, 5, 10] } },
   dimension: { title: 'Dimension', sub: 'Measured line', range: [2, 12], colour: true, sizeLabel: 'Text size', def: { c: '#5B5A57', s: 3.5, o: 1, pr: false, presets: [2.5, 3.5, 5] } },
   arrow: { title: 'Arrow', sub: 'Straight, curved', range: [0.35, 2], colour: true, def: { c: '#1D1D1F', s: 0.7, o: 1, pr: false, dash: false, two: false, presets: [0.35, 0.7, 1.4] } },
-  symbol: { title: 'Symbol', sub: 'North, wind…', range: [5, 60], colour: true, sizeLabel: 'Symbol size', def: { c: '#1D1D1F', s: 20, o: 1, pr: false, k: 'north', presets: [12, 20, 35] } }
+  symbol: { title: 'Symbol', sub: 'North, wind…', range: [5, 60], colour: true, sizeLabel: 'Symbol size', def: { c: '#1D1D1F', s: 20, o: 1, pr: false, k: 'north', presets: [12, 20, 35] } },
+  person: { title: 'People', sub: 'At their real size', range: [0.5, 3], unit: 'm', colour: true, sizeLabel: 'Height', def: { c: '#5B5A57', s: 1.8, o: 1, pr: false, k: 'man', presets: [] } },
+  tree: { title: 'Trees', sub: 'At their real size', range: [0.3, 40], unit: 'm', colour: true, sizeLabel: 'Height', def: { c: '#8FA682', s: 8, o: 1, pr: false, k: 'shade', presets: [] } }
 };
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
 // The top bar, in groups with a hairline between them: what is drawn, drawing aids, building and its measures, 3D, sending out.
@@ -491,14 +494,14 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('ideate.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('ideate.' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Watercolour', 'Soft washes', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows, symbols', '', '']];
-const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow' };
+const KINDS = [['lines', 'Lines', 'Fineliner ink', ''], ['pencil', 'Pencil', 'Graphite', ''], ['marker', 'Marker', 'Felt tip', ''], ['tone', 'Watercolour', 'Soft washes', ''], ['shapes', 'Shapes', 'Snapped lines, arcs, circles, rectangles', ''], ['dims', 'Dimensions', '', ''], ['text', 'Text', '', ''], ['arrows', 'Arrows, symbols', '', ''], ['people', 'People, trees', '', '']];
+const GLYPH_OF = { lines: 'fineliner', pencil: 'pencil', marker: 'marker', tone: 'tone', shapes: 'fineliner', dims: 'dimension', text: 'text', arrows: 'arrow', people: 'library' };
 const S = Object.assign({ theme: 'auto', pencilOnly: true, hold: 0.45, gridSnap: true, smart: true, dims: true }, store.get('settings', {})); delete S.straight;
 delete cutKinds;
 // What the lasso's loop keeps. Every new loop starts with everything; the selection bar narrows it.
-const ALL_KINDS = ['lines', 'pencil', 'marker', 'tone', 'shapes', 'dims', 'text', 'arrows'];
+const ALL_KINDS = ['lines', 'pencil', 'marker', 'tone', 'shapes', 'dims', 'text', 'arrows', 'people'];
 let cutKinds = ALL_KINDS.slice();
-const kindOf = s => isNote(s) ? { text: 'text', dimension: 'dims', arrow: 'arrows', symbol: 'arrows' }[s.t] : (s.fit || s.crisp) ? 'shapes' : s.t === 'fineliner' ? 'lines' : s.t;
+const kindOf = s => isNote(s) ? { text: 'text', dimension: 'dims', arrow: 'arrows', symbol: isLife(s) ? 'people' : 'arrows' }[s.t] : (s.fit || s.crisp) ? 'shapes' : s.t === 'fineliner' ? 'lines' : s.t;
 function toggleKind(k) {
   const it = KINDS.find(x => x[0] === k); if (it[3]) { toast(it[1] + ' ' + it[2].toLowerCase()); return; }
   if (cutKinds.length === ALL_KINDS.length) cutKinds = [k];
@@ -511,7 +514,9 @@ const saveSettings = () => store.set('settings', S);
 const INK_TOOLS = ['fineliner', 'pencil', 'marker', 'tone'];
 // Text, dimensions, arrows and symbols are kept with the strokes, so they move, copy, change sheet and undo like them, but they
 // never count as lines of the drawing: they close no shapes, cut nothing and are not snapped to.
-const NOTE_TOOLS = ['text', 'dimension', 'arrow', 'symbol'], noteTools = () => dg ? NOTE_TOOLS.filter(k => k !== 'dimension') : NOTE_TOOLS, isNote = s => NOTE_TOOLS.includes(s.t);
+const NOTE_TOOLS = ['text', 'dimension', 'arrow'], noteTools = () => dg ? NOTE_TOOLS.filter(k => k !== 'dimension') : NOTE_TOOLS, isNote = s => s.t === 'symbol' || NOTE_TOOLS.includes(s.t);
+// What the Library puts down. People and trees are symbols too (LIFE holds their drawings), but at a real size, and in 3D they stand up.
+const LIB_TOOLS = ['symbol', 'person', 'tree'], isLife = s => s.t === 'symbol' && !!LIFE[s.sym], stands = s => isLife(s) && !s.up;
 // Dimensions placed on the drawing show only while the Dimensions switch is on. Hidden, they can't be tapped, rubbed out or
 // restyled, but a lasso round their shape still takes them, so they move, copy and delete with it.
 const unseen = s => s.t === 'dimension' && !S.dims;
@@ -975,7 +980,7 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
     }
   }
   if ((live && live.kind === 'dim') || noteDraft) drawDimLive(lx, DPR, V);
-  if (live && live.kind === 'symbol') drawNote(lx, live.s = Object.assign(symStroke(live.at, live.to), { id: 'live' }), 1);
+  if (live && live.kind === 'symbol') drawNote(lx, live.s = Object.assign(symStroke(live.at, live.to, live.turn), { id: 'live' }), 1);
   if (live && live.kind === 'text' && live.to) { const w = pen('text').s * 2.835; lx.globalAlpha = 1; lx.strokeStyle = lx.fillStyle = inkOf(pen('text').c); drawLeader(lx, live.to, live.at, w); }
   if (live && live.kind === 'trim' && live.hit) drawTrimLive(lx, DPR, V);
   if (sel && tf && tf.kind === 'repeat') drawRepeatLive(lx, DPR, V);
@@ -1420,7 +1425,7 @@ function startPen(e, touchDraw) {
   }
   if (shEd) { shapeEditDown(e); return; }
   if (tool === 'text') { if (sel) clearSel(); live = { kind: 'text', at: w }; return; }
-  if (tool === 'symbol') { if (sel) clearSel(); live = { kind: 'symbol', at: w }; need('live'); return; }
+  if (LIB_TOOLS.includes(tool)) { if (sel) clearSel(); const q = sh3 && sh3.step; live = { kind: 'symbol', at: q ? [w[0] + q[0], w[1] + q[1]] : w, turn: Math.random() * 6.283, y: sh3 ? sh3.on : null }; need('live'); return; }
   if (tool === 'dimension') { if (sel) clearSel(); dimDown(w); return; }
   if (tool === 'shape') { if (sel) clearSel(); shapeDown(e, w); return; }
   if (tool === 'cutter') {
@@ -1520,7 +1525,7 @@ function endPen() {
   if (live.kind === 'cut') { const pts = live.pts; live = null; finishCut(pts); need(); return; }
   if (live.kind === 'shape') { shapeUp(); need('live'); return; }
   if (live.kind === 'text') { const { at, to } = live; live = null; need('live'); textAt(to || at, to && at); return; }
-  if (live.kind === 'symbol') { const l = live, before = sh.strokes.slice(); live = null; sh.strokes = before.concat([symStroke(l.at, l.to)]); record(sh, before); need(); return; }
+  if (live.kind === 'symbol') { const l = live, before = sh.strokes.slice(); live = null; sh.strokes = before.concat([seatNew(symStroke(l.at, l.to, l.turn), sh, l.y)]); record(sh, before); need(); return; }
   if (live.kind === 'dim') { dimUp(); return; }
   if (live.kind === 'trim') { const hit = live.hit; live = null; applyTrim(hit); need('live'); return; }
   if (!pd.snapped && guide === 'protractor' && !pd.lock && pd.screen.length > 3) {
@@ -1546,14 +1551,15 @@ function endPen() {
 /* Erasing */
 function segDist(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy; let t = l2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2 : 0; t = clamp(t, 0, 1); return D(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); }
 function eraseAt(w) {
-  const sh = activeSheet(), r = live.r, partial = pen('eraser').pr; let changed = false; const out = [];
+  const sh = activeSheet(), r = live.r, partial = pen('eraser').pr, up = lifeAt(w); let changed = false; const out = [];
   for (const s of sh.strokes) {
     if (unseen(s)) { out.push(s); continue; }
+    if (up && s.id === up.id) { changed = true; continue; }   // a person or tree under the eraser, where it stands in 3D
     const b = geom(s).bbox;
     if (w[0] < b[0] - r || w[0] > b[2] + r || w[1] < b[1] - r || w[1] > b[3] + r) { out.push(s); continue; }
     const reach = r + (isNote(s) ? 0 : s.w / 2), p = s.p;
     if (!partial || isNote(s)) {   // text, dimensions and arrows go whole
-      let hit = boxed(s) ? inPoly(w, boxOf(s)) : p.length === 1 ? D(p[0][0] - w[0], p[0][1] - w[1]) < reach : false;
+      let hit = boxed(s) ? onBox(w, s) : p.length === 1 ? D(p[0][0] - w[0], p[0][1] - w[1]) < reach : false;
       const ln = leaderOf(s) || p; for (let i = 1; i < ln.length && !hit; i++) if (segDist(w, ln[i - 1], ln[i]) < reach) hit = true;
       if (hit) { changed = true; continue; }
       out.push(s); continue;
@@ -1602,15 +1608,19 @@ function finishCut(pts) {
 /* A tap with the selection tool inside a closed shape picks that shape: the lines that draw it, and any block standing on
    it, ready to move or turn. The active layer is looked at first, then the other visible layers from the top down. */
 function tapSelect(w, quiet) {
+  const only = (sh, id) => {
+    if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
+    clearSel(); faceSel = null; blkSel = null; lastSelTap = null;
+    sel = { sheet: sh.id, ids: new Set([id]), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre();
+    if (T) build3D(); selToast(); renderSelbar(); renderRail(); renderPanel(); need(); return true;
+  };
+  { const up = lifeAt(w); if (up) return only(up.sheet, up.id); }
   const order = [activeSheet()].concat(P.sheets.filter(o => o.id !== P.active).reverse()).filter(o => o.visible);
   for (const sh of order) {
     // A tap right on a line picks that line alone (one side of a ring, say, to offset it).
     { const reach = 5 / V.z; let best = null, bd = reach;
-      for (const st of sh.strokes) { if (unseen(st)) continue; const p = leaderOf(st) || st.p; if (boxed(st) && inPoly(w, boxOf(st))) { bd = 0; best = st; break; } for (let i = 1; i < p.length; i++) { const d = segDist(w, p[i - 1], p[i]); if (d < bd) { bd = d; best = st; } } }
-      if (best) { if (sh.id !== P.active) { P.active = sh.id; renderSheets(); }
-        clearSel(); faceSel = null; blkSel = null; lastSelTap = null;
-        sel = { sheet: sh.id, ids: new Set([best.id]), blocks: new Set(), dx: 0, dy: 0, rot: 0, loop: null, mode: 'touch', xf: true, lines: false }; sel.pv = selCentre();
-        if (T) build3D(); selToast(); renderSelbar(); renderRail(); renderPanel(); need(); return true; } }
+      for (const st of sh.strokes) { if (unseen(st)) continue; const p = leaderOf(st) || st.p; if (boxed(st) && onBox(w, st)) { if (bd > 0 || !boxed(best) || st.w <= best.w) best = st; bd = 0; continue; } for (let i = 1; i < p.length; i++) { const d = segDist(w, p[i - 1], p[i]); if (d < bd) { bd = d; best = st; } } }
+      if (best) return only(sh, best.id); }
     // The region under the tap (a ring between two circles is its own region); a second tap on it picks the whole shape.
     let hit = tapRegions(sh).filter(c => !c.part && inPoly(w, c.pts) && !(c.holes || []).some(h => inPoly(w, h))).sort((a, b) => regionArea(a) - regionArea(b))[0];
     if (!hit) continue;
@@ -1642,6 +1652,7 @@ function pickInLoop(sh, loop, mode) {
   const xs = loop.map(q => q[0]), ys = loop.map(q => q[1]), lb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   for (const s of sh.strokes) {
     if (!kinds.has(kindOf(s))) continue;
+    if (v3d && loopEye && stands(s)) { const q = seenOn(s, sh); if (q && (mode === 'inside' ? q.every(p => inPoly(p, loop)) : q.some(p => inPoly(p, loop)))) ids.add(s.id); continue; }   // as it stands in the view, not its spot on the ground
     const b = geom(s).bbox;
     if (b[2] < lb[0] || b[0] > lb[2] || b[3] < lb[1] || b[1] > lb[3]) continue;
     if (mode === 'inside') { const inside = s.p.filter(q => inPoly(q, loop)).length / s.p.length; if (inside > 0.92 || (s.k === 'line' && inside >= 0.6)) ids.add(s.id); continue; }   // straight lines drawn past a corner still count
@@ -1660,7 +1671,9 @@ function touchesLoop(s, loop) {
   if (p.length === 1) return loop.some((q, j) => segDist(p[0], q, loop[(j + 1) % loop.length]) < reach + 1);
   return false;
 }
-function selToast() { const n = selCount(), nb = sel.blocks ? sel.blocks.size : 0, how = sel.mode === 'touch' ? ' · touching' : ' · inside', bl = nb ? (n ? ' and ' : '') + (nb === 1 ? '1 block' : nb + ' blocks') : ''; toast(n || nb ? (n ? (n === 1 ? '1 stroke' : n + ' strokes') : '') + bl + ' selected' + how : (cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop')); }
+// How many are picked, by name when they are all of a kind: 3 trees, 1 person, 2 lines.
+function countOf(word) { const l = seenStrokes(), n = l.length, all = k => l.every(s => isLife(s) && LIFE[s.sym].cat === k), many = all('person') ? ['person', 'people'] : all('tree') ? ['tree', 'trees'] : l.every(s => s.t === 'symbol' && !isLife(s)) ? ['symbol', 'symbols'] : [word, word + 's']; return n + ' ' + many[n === 1 ? 0 : 1]; }
+function selToast() { const n = selCount(), nb = sel.blocks ? sel.blocks.size : 0, how = sel.mode === 'touch' ? ' · touching' : ' · inside', bl = nb ? (n ? ' and ' : '') + (nb === 1 ? '1 block' : nb + ' blocks') : ''; toast(n || nb ? (n ? countOf('stroke') : '') + bl + ' selected' + how : (cutKinds.length < ALL_KINDS.length ? 'Nothing of those kinds inside the loop' : 'Nothing inside the loop')); }
 function reselect() {
   if (!sel || !sel.loop) return;
   if (sel.dx || sel.dy) commitMove();
@@ -1747,7 +1760,7 @@ function renderSelbar() {
   const fromBlock = !sel.loop;
   const words = !nb && n === 1 && seenStrokes()[0].t === 'text';
   $('#selbar').classList.toggle('pair', nb === 2);
-  $('#selbar').innerHTML = `${fromBlock ? `<span class="selArea">${[n ? n + (n === 1 ? ' line' : ' lines') : '', bl].filter(Boolean).join(' · ')}</span>` : `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>`}
+  $('#selbar').innerHTML = `${fromBlock ? `<span class="selArea">${[n ? countOf('line') : '', bl].filter(Boolean).join(' · ')}</span>` : `<button id="selFilter" data-act="selPopFilter" aria-haspopup="true" aria-label="Picked up: ${label}"><span class="gl">${icon}</span>${label}${SEL_IC.down}</button>`}
   <span class="sdiv"></span>
   ${toolBtn(LINE.copy, 'Copy: moves leave the original', 'data-act="selCopy"', !!sel.copy)}
   ${fromBlock && nb === 1 ? toolBtn(TOOL_IC.lines, 'With its lines', 'data-act="selLines"', !!sel.lines) : ''}${words ? toolBtn(LINE.pencil, 'Change the text', 'data-act="selText"') : ''}
@@ -1862,7 +1875,7 @@ function commitMove() {
   if (!selMoving()) return; if (sel.tl) { commitTilt(); return; }
   const nb = sel.blocks ? sel.blocks.size : 0;
   if (!sel.ids.size && !nb) { sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; return; }
-  const m = selMat(), dz = sel.dz || 0, lift = o => dz ? atZ(o, zOf(o) + dz) : o, sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
+  const m = selMat(), dz = sel.dz || 0, lift = o => dz ? Object.assign(atZ(o, zOf(o) + dz), o.t && stands(o) ? { own: true } : {}) : o, life = selStrokes().some(stands), sh = P.sheets.find(s => s.id === sel.sheet), before = sh.strokes.slice(), bBefore = blocks().slice(), ids = new Set(), copy = !!sel.copy;
   // Lines: moved, or copied with the originals left where they were.
   sh.strokes = sh.strokes.flatMap(s => { if (!sel.ids.has(s.id)) return [s]; const n = lift(mapStroke(s, m)); ids.add(n.id); return copy ? [s, n] : [n]; });
   // Blocks: moved or copied with every push and pull. Moved with their lines, they stay tied to them; on their own, they are let go.
@@ -1881,7 +1894,7 @@ function commitMove() {
   if (sel.pv) sel.pv = mapPt(m, sel.pv);
   sel.ids = ids; sel.dx = sel.dy = 0; sel.dz = 0; sel.rot = 0; sel.sc = null;
   H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: nb ? { before: bBefore, after: P.blocks.slice() } : undefined }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL();
-  need(); if (nb) { renderAreas(); if (v3d || T) build3D(); }
+  need(); if (nb) renderAreas(); if ((nb || life) && T) build3D();
 }
 function clearSel() { smoothSess = null; smartEnd(); if (tf) endTf(); if (!sel) return; commitMove(); const hadB = !!((sel.blocks && sel.blocks.size) || sel.xf); sel = null; selBefore = null; need(); renderRail(); if (hadB && T) build3D(); if (['colour', 'size', 'opacity'].includes(panel) && tool === 'cutter') { panel = null; renderPanel(); } }
 
@@ -2151,13 +2164,15 @@ function selProps() {
   const all = seenStrokes(); if (!all.length) return pen(); const list = all.filter(sizedWith(all));
   const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
   const cs = new Set(all.map(x => x.c));
-  return { c: all[0].c, mixed: cs.size > 1, s: Math.round(med(list.map(x => x.w / 2.835)) * 100) / 100, o: med(list.map(x => x.o)), pr: false, presets: [] };
+  return { c: all[0].c, mixed: cs.size > 1, s: Math.round(med(list.map(x => x.w / UNIT(selKind(all)).px)) * 100) / 100, o: med(list.map(x => x.o)), pr: false, presets: [] };
 }
 // Line size and text size are different things: with lines in the selection the size panel sets those, and with only text
 // and dimensions it sets their lettering.
 // With only symbols it sets how big they are.
-const sizeKind = x => x.t === 'symbol' ? 'symbol' : x.t === 'text' || x.t === 'dimension' ? 'text' : 'line', selKind = all => ['line', 'text', 'symbol'].find(k => all.some(x => sizeKind(x) === k)) || 'line', sizedWith = all => { const k = selKind(all); return x => sizeKind(x) === k; };
-const SIZE_OF = { line: 'Line size', text: 'Text size', symbol: 'Symbol size' };
+const sizeKind = x => stands(x) ? LIFE[x.sym].cat : x.t === 'symbol' ? 'symbol' : x.t === 'text' || x.t === 'dimension' ? 'text' : 'line', selKind = all => ['line', 'text', 'symbol', 'person', 'tree'].find(k => all.some(x => sizeKind(x) === k)) || 'line', sizedWith = all => { const k = selKind(all); return x => sizeKind(x) === k; };
+const SIZE_OF = { line: 'Line size', text: 'Text size', symbol: 'Symbol size', person: 'Height', tree: 'Height' };
+// Lines and lettering are sized in millimetres on paper; people and trees by their real height in metres.
+const UNIT = k => k === 'person' || k === 'tree' ? { px: PXM, name: 'm', long: 'metres' } : { px: 2.835, name: 'mm', long: 'millimetres' };
 let selBefore = null;
 function selLive(fn) {
   const sh = P.sheets.find(x => x.id === sel.sheet); if (!sh) return;
@@ -2165,7 +2180,7 @@ function selLive(fn) {
   sh.strokes = sh.strokes.map(x => { if (!sel.ids.has(x.id) || unseen(x)) return x; const n = Object.assign({}, x, fn(x)); return n.w === x.w || !boxed(n) ? n : n.t === 'text' ? fitText(n) : symFit(n); });
   need();
 }
-function selSize(r) { const on = sizedWith(selStrokes()); selLive(x => on(x) ? { w: r * 2.835 } : {}); }
+function selSize(r) { const all = selStrokes(), on = sizedWith(all), w = r * UNIT(selKind(all)).px; selLive(x => on(x) ? { w } : {}); }
 function selCommit() {
   if (!selBefore) return;
   const sh = P.sheets.find(x => x.id === sel.sheet); if (sh) record(sh, selBefore);
@@ -2173,18 +2188,19 @@ function selCommit() {
 }
 function renderRail() {
   const editing = selEditing(), p = editing ? selProps() : pen(), def = editing ? SEL_DEF : PENS[tool];
-  const sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : p.s / def.range[1] * 18, 3, 20);
+  const unit = UNIT(editing ? selKind(seenStrokes()) : tool), sizeDot = clamp(editing ? Math.sqrt(p.s / 2) * 12 : p.s / def.range[1] * 18, 3, 20);
   $('#rail').innerHTML = `
   <div class="mode" role="group" aria-label="Way of drawing"><button data-act="drawMode" data-v="sketch" class="${S.mode !== 'precise' ? 'on' : ''}" aria-pressed="${S.mode !== 'precise'}" aria-label="Sketch: freehand pens">${shapeIcon('sketch', 30, 18)}</button><button data-act="drawMode" data-v="precise" class="${S.mode === 'precise' ? 'on' : ''}" aria-pressed="${S.mode === 'precise'}" aria-label="Precise: exact lines and shapes">${shapeIcon('precise', 30, 18)}</button></div>
   ${S.mode === 'precise' ? `<button class="tool${tool === 'shape' ? ' on' : ''}" data-act="shapeBtn" aria-label="${SHAPES.find(x => x[0] === S.shape)[1]}${tool === 'shape' ? ', tap for all shapes' : ''}" style="color:var(--ink)">${shapeIcon(S.shape, 40, 27)}<span class="more"></span></button>` : `<button class="tool${INK_TOOLS.includes(tool) ? ' on' : ''}" data-act="penBtn" aria-label="${PENS[lastPen].title}${INK_TOOLS.includes(tool) ? ', tap for all pens' : ''}">${glyph(lastPen, 52, 26)}<span class="more"></span></button>`}
   <button class="tool q${NOTE_TOOLS.includes(tool) ? ' on' : ''}" data-act="noteBtn" aria-label="${PENS[lastNote].title}${NOTE_TOOLS.includes(tool) ? ', tap for text, arrows and more' : ''}">${glyph(lastNote, 50, 25)}<span class="more"></span></button>
+  <button class="tool q${LIB_TOOLS.includes(tool) ? ' on' : ''}" data-act="shelfBtn" aria-label="Library: people, trees and symbols" aria-expanded="${panel === 'shelf'}">${glyph('library', 50, 25)}<span class="more"></span></button>
   <button class="tool q${tool === 'eraser' ? ' on' : ''}" data-act="quick" data-v="eraser" aria-label="Eraser" aria-pressed="${tool === 'eraser'}">${glyph('eraser', 50, 25)}</button>
   <button class="tool q${tool === 'cutter' ? ' on' : ''}" data-act="quick" data-v="cutter" aria-label="Lasso" aria-pressed="${tool === 'cutter'}">${glyph('cutter', 50, 25)}</button>
   ${editing ? `<span class="sub" style="font-size:11px;font-weight:600;color:var(--ink)">Selection</span>` : ''}
   ${tool === 'eraser' ? `<div class="mode" role="group" aria-label="Eraser mode"><button data-act="eraseMode" data-v="part" class="${p.pr ? 'on' : ''}" aria-pressed="${p.pr}" aria-label="Rub out part of a stroke" data-tip>${WORD_IC.part}</button><button data-act="eraseMode" data-v="whole" class="${p.pr ? '' : 'on'}" aria-pressed="${!p.pr}" aria-label="Rub out whole strokes" data-tip>${WORD_IC.whole}</button></div>` : ''}
   <div class="div"></div>
   ${def.colour ? `<button class="rb${panel === 'colour' ? ' on' : ''}" data-act="panel" data-v="colour" aria-label="Colour" style="height:48px;justify-content:center"><span class="sw" style="background:${p.mixed ? 'conic-gradient(#C8372D,#E3A23B,#5E8F5B,#5F8FCB,#7C6BB0,#C8372D)' : inkOf(p.c)}"></span></button>` : ''}
-  ${tool === 'cutter' && !editing ? '' : `<button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="Line size ${p.s} millimetres"><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(p.s)}</span></button>`}
+  ${tool === 'cutter' && !editing ? '' : `<button class="rb${panel === 'size' ? ' on' : ''}" data-act="panel" data-v="size" aria-label="${unit.name === 'm' ? 'Height' : 'Line size'} ${p.s} ${unit.long}"><span class="ring"><span style="width:${sizeDot}px;height:${sizeDot}px;border-radius:50%;background:var(--ink)"></span></span><span>${fmtSize(p.s)}${unit.name === 'm' ? ' m' : ''}</span></button>`}
   ${def.colour ? `<button class="rb${panel === 'opacity' ? ' on' : ''}" data-act="panel" data-v="opacity" aria-label="Opacity ${Math.round(p.o * 100)} percent"><span style="width:32px;height:32px;border-radius:16px;background:var(--sub);opacity:${Math.max(0.12, p.o)}"></span><span>${Math.round(p.o * 100)}%</span></button>` : ''}
   <div class="div"></div>
   
@@ -2209,7 +2225,7 @@ function sizeInto(r) {
 // The row of presets: number boxes like the size above them. A tap uses that size and opens the pad to type over it;
 // a typed number is kept in that place and used straight away.
 const isSize = (a, b) => Math.abs(a - b) < 1e-6;
-const presetRow = (list, on) => `<div class="preset">${list.map((v, i) => `<input class="${i === on ? 'on' : ''}" type="number" inputmode="decimal" step="0.01" value="${fmtSize(v)}" aria-label="Preset ${i + 1} in millimetres" data-title="Preset ${i + 1}" data-beside="rp">`).join('')}</div>`;
+const presetRow = (list, on, unit = 'millimetres') => `<div class="preset">${list.map((v, i) => `<input class="${i === on ? 'on' : ''}" type="number" inputmode="decimal" step="0.01" value="${fmtSize(v)}" aria-label="Preset ${i + 1} in ${unit}" data-title="Preset ${i + 1}" data-beside="rp">`).join('')}</div>`;
 function bindPresets(list, [a, b], use, keep) {
   const all = [...$('#rp').querySelectorAll('.preset input')];
   all.forEach((inp, i) => {
@@ -2219,10 +2235,10 @@ function bindPresets(list, [a, b], use, keep) {
       $('#szN').value = fmtSize(v); $('#sz').value = Math.round(Math.log(clamp(v, a, b) / a) / Math.log(b / a) * 1000);
       const line = $('#szLine'); if (line) line.setAttribute('stroke-width', clamp(v * 2.835, 0.6, 30));
     });
-    inp.addEventListener('change', () => { const r = typedIn(inp.value, a, b, ' mm'); if (r !== null) keep(list.map((x, k) => k === i ? r : x), r, i); renderPanel(); });
+    inp.addEventListener('change', () => { const r = typedIn(inp.value, a, b, /metres$/.test(inp.getAttribute('aria-label')) && !/milli/.test(inp.getAttribute('aria-label')) ? ' m' : ' mm'); if (r !== null) keep(list.map((x, k) => k === i ? r : x), r, i); renderPanel(); });
   });
 }
-const SEL_SIZES = { line: [0.18, 0.35, 0.7, 1.4, 3], text: [2.5, 3.5, 5, 7, 10], symbol: [8, 12, 20, 35, 50] };
+const SEL_SIZES = { line: [0.18, 0.35, 0.7, 1.4, 3], text: [2.5, 3.5, 5, 7, 10], symbol: [8, 12, 20, 35, 50], person: [1.1, 1.65, 1.8], tree: [3, 6, 9, 12, 18] };
 function renderPanel() {
   const rp = $('#rp');
   rp.classList.toggle('open', !!panel);
@@ -2245,8 +2261,13 @@ function renderPanel() {
     const tog = (k, t) => `<div class="row"><span style="font-size:14px">${t}</span><button class="tog${a[k] ? ' on' : ''}" data-act="arrowOpt" data-v="${k}" aria-label="${t}" aria-pressed="${!!a[k]}"></button></div>`;
     rp.innerHTML = `<span class="lbl">Notes</span><div class="tgrid notes" style="grid-template-columns:repeat(${kinds.length},1fr)">${kinds.map(k => `<button class="tcell${k === tool ? ' on' : ''}" data-act="note" data-v="${k}">${glyph(k, 64, 32)}<b>${PENS[k].title}</b></button>`).join('')}</div>
     ${tool === 'arrow' ? tog('dash', 'Dashed') + tog('two', 'A head at both ends') : ''}
-    ${tool === 'symbol' ? `<div class="syms">${Object.keys(SYMS).map(k => `<button class="${pen('symbol').k === k ? 'on' : ''}" data-act="symKind" data-v="${k}" aria-pressed="${pen('symbol').k === k}" aria-label="${SYMS[k].name}" title="${SYMS[k].name}">${symIcon(k)}</button>`).join('')}</div>` : ''}
-    <div class="sub">${{ text: 'Tap where the text goes, or draw a line from what it is about to where it goes. Tap text you have written to change it.', dimension: 'Draw from one point to the other, or tap a straight line, then tap where the dimension goes.', arrow: 'Draw towards what it points at. A nearly straight stroke becomes straight; a curved one is smoothed.', symbol: SYMS[pen('symbol').k].tip }[NOTE_TOOLS.includes(tool) ? tool : lastNote]}</div>`;
+    <div class="sub">${{ text: 'Tap where the text goes, or draw a line from what it is about to where it goes. Tap text you have written to change it.', dimension: 'Draw from one point to the other, or tap a straight line, then tap where the dimension goes.', arrow: 'Draw towards what it points at. A nearly straight stroke becomes straight; a curved one is smoothed.' }[NOTE_TOOLS.includes(tool) ? tool : lastNote]}</div>`;
+  }
+  if (panel === 'shelf') {
+    rp.style.width = '320px'; const cell = (t, k, n, ic) => `<button class="${tool === t && pen(t).k === k ? 'on' : ''}" data-act="shelf" data-v="${t}:${k}" aria-pressed="${tool === t && pen(t).k === k}" aria-label="${n}" title="${n}">${ic}</button>`, life = t => Object.keys(LIFE).filter(k => LIFE[k].cat === t).map(k => cell(t, k, LIFE[k].name, lifeIcon(k))).join('');
+    rp.innerHTML = `<span class="lbl">Library</span>
+    <div class="shelf"><span class="sub">People</span><div class="syms four">${life('person')}</div><span class="sub">Trees</span><div class="syms six">${life('tree')}</div><span class="sub">Symbols</span><div class="syms">${Object.keys(SYMS).map(k => cell('symbol', k, SYMS[k].name, symIcon(k))).join('')}</div></div>
+    <div class="sub">${dg ? 'People and trees come out at the right size for where you tap. Draw a line up to make one taller.' : 'People and trees are at their real size: seen from above on the plan, standing up in 3D. A tap on a roof puts them on it.'}</div>`;
   }
   if (panel === 'colour') {
     rp.style.width = '320px';
@@ -2263,30 +2284,30 @@ function renderPanel() {
   }
   if (panel === 'size' && editing) {
     rp.style.width = '300px';
-    const [a, b] = def.range, kind = selKind(selStrokes()), sizes = store.get('selSizes', {})[kind] || SEL_SIZES[kind];
-    rp.innerHTML = `<div class="row"><span class="lbl">${SIZE_OF[kind]}</span>${valField('szN', fmtSize(p.s), 'Size of the selection in millimetres', 'mm', 0.01)}</div>
-    ${presetRow(sizes, sizes.findIndex(v => isSize(v, p.s)))}
+    const kind = selKind(selStrokes()), [a, b] = (PENS[kind] && PENS[kind].unit ? PENS[kind] : def).range, sizes = store.get('selSizes', {})[kind] || SEL_SIZES[kind];
+    rp.innerHTML = `<div class="row"><span class="lbl">${SIZE_OF[kind]}</span>${valField('szN', fmtSize(p.s), (UNIT(kind).name === 'm' ? 'Height' : 'Size') + ' of the selection in ' + UNIT(kind).long, UNIT(kind).name, 0.01)}</div>
+    ${presetRow(sizes, sizes.findIndex(v => isSize(v, p.s)), UNIT(kind).long)}
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(clamp(p.s, a, b) / a) / Math.log(b / a) * 1000)}" aria-label="Line size of the selection">
-    <div class="sub">${kind === 'symbol' ? 'Sets how big the selected symbols are.' : kind === 'text' ? 'Sets the lettering of every selected text and dimension.' : 'Sets every selected line to this size. Pressure strokes keep their light and heavy parts; text keeps its own size.'}</div>`;
+    <div class="sub">${kind === 'symbol' ? 'Sets how big the selected symbols are.' : kind === 'person' ? 'Sets how tall every selected person is.' : kind === 'tree' ? 'Sets how tall every selected tree is. The crown grows with it.' : kind === 'text' ? 'Sets the lettering of every selected text and dimension.' : 'Sets every selected line to this size. Pressure strokes keep their light and heavy parts; text keeps its own size.'}</div>`;
     $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000), r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; selSize(r); $('#szN').value = fmtSize(r); });
     $('#sz').addEventListener('change', () => { selCommit(); renderPanel(); });
-    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r !== null && selEditing()) { selSize(r); selCommit(); } renderPanel(); });
+    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' ' + UNIT(kind).name); if (r !== null && selEditing()) { selSize(r); selCommit(); } renderPanel(); });
     const put = v => { if (selEditing()) { selSize(v); selCommit(); } };
-    bindPresets(sizes, def.range, put, (l, v) => { store.set('selSizes', Object.assign({}, store.get('selSizes', {}), { [kind]: l })); put(v); });
+    bindPresets(sizes, [a, b], put, (l, v) => { store.set('selSizes', Object.assign({}, store.get('selSizes', {}), { [kind]: l })); put(v); });
   } else if (panel === 'size') {
     rp.style.width = '300px';
     const [a, b] = def.range;
     const prev = def.sizeLabel ? '' : `<svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true"><path id="szLine" d="M10 30C60 6 110 40 160 18S240 14 250 22" fill="none" stroke="${tool === 'eraser' ? 'var(--sub)' : inkOf(p.c)}" stroke-opacity="${tool === 'eraser' ? 0.5 : p.o}" stroke-width="${clamp(p.s * 2.835, 0.6, 30)}" stroke-linecap="${tool === 'marker' ? 'butt' : 'round'}"/></svg>`;
-    rp.innerHTML = `<div class="row"><span class="lbl">${def.sizeLabel || 'Line size'}</span>${valField('szN', fmtSize(p.s), (def.sizeLabel || 'Line size') + ' in millimetres', 'mm', 0.01)}</div>${prev}
-    ${presetRow(p.presets, presetOn(p))}
-    <div class="sub">Tap a size to use it. Type a new number, or move the slider, to change it.</div>
+    rp.innerHTML = `<div class="row"><span class="lbl">${def.sizeLabel || 'Line size'}</span>${valField('szN', fmtSize(p.s), (def.sizeLabel || 'Line size') + ' in ' + UNIT(tool).long, UNIT(tool).name, 0.01)}</div>${prev}
+    ${def.unit ? `<div class="sub">${LIFE[p.k].name}. ${tool === 'tree' ? 'The crown grows with it.' : 'As tall as they really are.'}</div>` : `${presetRow(p.presets, presetOn(p))}
+    <div class="sub">Tap a size to use it. Type a new number, or move the slider, to change it.</div>`}
     <input type="range" id="sz" min="0" max="1000" value="${Math.round(Math.log(p.s / a) / Math.log(b / a) * 1000)}" aria-label="Line size">
     ${def.prLabel ? `<div class="row"><span style="font-size:14px">${def.prLabel}</span><button class="tog${p.pr ? ' on' : ''}" data-act="pr" aria-label="${def.prLabel}" aria-pressed="${p.pr}"></button></div>` : ''}
     ${p.sm !== undefined ? `<div class="hair"></div><div style="display:flex;flex-direction:column;gap:4px"><span class="row"><span class="lbl" style="font-weight:500">Smoothing</span>${valField('smN', Math.round(p.sm * 100), 'Smoothing in percent', '%', 1)}</span><input type="range" id="smIn" min="0" max="100" step="5" value="${Math.round(p.sm * 100)}" aria-label="Smoothing"><span class="sub">Steadies the line as you draw. Higher is smoother, with the ink trailing a little behind the tip.</span></div>` : ''}`;
     $('#sz').addEventListener('input', e => { const v = a * Math.pow(b / a, e.target.value / 1000); const r = v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; const to = sizeInto(r); P.pens[tool] = Object.assign(pen(), to); dirty(true); renderRail(); $('#szN').value = fmtSize(r);
       rp.querySelectorAll('.preset input').forEach((x, i) => { x.classList.toggle('on', i === to.slot); if (i === to.slot) x.value = fmtSize(r); }); const line = $('#szLine'); if (line) line.setAttribute('stroke-width', clamp(r * 2.835, 0.6, 30)); });
     $('#sz').addEventListener('change', () => renderPanel());
-    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' mm'); if (r === null) renderPanel(); else setPen(tool, sizeInto(r)); });
+    $('#szN').addEventListener('change', e => { const r = typedIn(e.target.value, a, b, ' ' + UNIT(tool).name); if (r === null) renderPanel(); else setPen(tool, sizeInto(r)); });
     const smIn = $('#smIn'); if (smIn) smIn.addEventListener('input', e => { P.pens[tool] = Object.assign(pen(), { sm: e.target.value / 100 }); $('#smN').value = e.target.value; dirty(true); });
     if (smIn) $('#smN').addEventListener('change', e => { const r = typedIn(e.target.value, 0, 100, '%'); if (r === null) renderPanel(); else setPen(tool, { sm: Math.round(r) / 100 }); });
     const keep = v => { P.pens[tool] = Object.assign(pen(), v); dirty(); renderRail(); };
@@ -2466,7 +2487,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.47 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.48 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2604,7 +2625,8 @@ document.addEventListener('click', async e => {
     case 'tool': if (INK_TOOLS.includes(v)) { lastPen = v; store.set('lastPen', v); } if (v === 'eraser' && tool === 'eraser') { setPen('eraser', { pr: !pen('eraser').pr }); toast(pen('eraser').pr ? 'Eraser rubs out part of a stroke' : 'Eraser removes whole strokes'); break; } if (tool === 'cutter' && v !== 'cutter') clearSel(); tool = v; panel = null; renderRail(); renderPanel(); break;
     case 'noteBtn': if (NOTE_TOOLS.includes(tool)) { const n = panel === 'notes' ? null : 'notes'; closePops('panel'); panel = n; } else { panel = null; takeNote(lastNote); } renderRail(); renderPanel(); break;
     case 'note': takeNote(v); renderRail(); renderPanel(); break;
-    case 'symKind': setPen('symbol', { k: v }); renderPanel(); break;
+    case 'shelfBtn': { const n = panel === 'shelf' ? null : 'shelf'; closePops('panel'); panel = n; renderRail(); renderPanel(); break; }
+    case 'shelf': { const [t, k] = v.split(':'); takeShelf(t, k); break; }
     case 'dia': startDia(); break;
     case 'diaDone': endDia(); break;
     case 'diaClear': diaClear(); break;
@@ -3020,8 +3042,8 @@ function init3D() {
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.material.depthWrite = false; ground.renderOrder = -1; scene.add(ground);  // the shadow catcher never hides lines drawn on the ground
   const gBlocks = new THREE.Group(), gSketch = new THREE.Group(), gCand = new THREE.Group();
   const gGizmo = new THREE.Group(), gCopy = new THREE.Group(); gGizmo.visible = false;
-  scene.add(gBlocks, gSketch, gCand, gGizmo, gCopy);
-  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gCopy, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
+  const gLife = new THREE.Group(); scene.add(gBlocks, gSketch, gCand, gGizmo, gCopy, gLife);
+  T = { THREE, r, c, scene, persp, ortho, sun, hemi, ground, gBlocks, gSketch, gCand, gGizmo, gCopy, gLife, cam: { tx: 0, ty: 0, tz: 0, th: -0.75, ph: 0.95, d: 80, axo: false, elev: null, two: false, lens: 33 }, pointers: new Map(), raycaster: new THREE.Raycaster() };
   c.addEventListener('pointerdown', d3Down, { passive: false });
   c.addEventListener('wheel', e => { e.preventDefault(); T.cam.d = clamp(T.cam.d * Math.exp(e.deltaY * 0.0015), 2, 4000); render3D(); }, { passive: false });
   frameAll(); document.body.classList.add('under');
@@ -3040,6 +3062,7 @@ function clearGroup(g) { while (g.children.length) { const o = g.children.pop();
 // Blocks on a faded layer turn to glass: see-through, casting no shadow. Works on what is drawn, so the slider is instant.
 function fadeBlocks() {
   const op = new Map(blocks().map(b => [b.id, opOf(sheetOf(b))]));
+  for (const o of T.gLife.children) { const k = opOf(o.userData.sheet) * o.userData.s.o; if (o.userData.shade) o.castShadow = k >= 1; else for (const m of [].concat(o.material)) { const was = m.transparent; m.opacity = k; m.transparent = k < 1; m.depthWrite = k >= 1; if (was !== m.transparent) m.needsUpdate = true; if (o.userData.s && LIFE[o.userData.s.sym].cat === 'tree') o.castShadow = k >= 1 && !T.lineStyle; } }
   for (const o of T.gBlocks.children) {
     const k = op.get(o.userData.bid), m = o.material; if (k === undefined || !m) continue; const u = m.userData;
     if (!u.full) { if (k >= 1) continue; u.full = { o: m.opacity, t: m.transparent, d: m.depthWrite, c: o.castShadow }; }
@@ -3111,7 +3134,7 @@ function build3D() {
       }
     }
   }
-  tag(); tagId = null;
+  tag(); tagId = null; seatAll();
   fadeBlocks();
   { const n = gBlocks.children.length; drawFaceOverlay(THREE, gBlocks, dark); const fb = faceBlock(); if (fb && fb.tilt) for (const o of gBlocks.children.slice(n)) seatBlock(o, fb); } buildGizmo(THREE);
   // Lines lie at their own height; closed shapes get a faint fill you can tap.
@@ -3133,7 +3156,7 @@ function build3D() {
       gCand.add(m);
     }
   }
-  siteScene(); placeSun(); T.built = true; builtKey = sketchKey();
+  buildLife(); siteScene(); placeSun(); T.built = true; builtKey = sketchKey();
   if (v3d) sheets3Update();
   render3D();
 }
@@ -3145,7 +3168,7 @@ function resize3D() { if (T) { T.r.setSize(innerWidth, innerHeight, false); if (
 // Until the sun is switched on, light comes from the south-west and high over the model. Shadows are worked out again only when the model or the sun changes.
 function placeSun() {
   const { sun, r } = T, b = contentBox(), cx = b ? (b[0] + b[2]) / 2 / PXM : 0, cz = b ? (b[1] + b[3]) / 2 / PXM : 0;
-  const hmax = Math.max(0, ...blocks().map(topOf));
+  const hmax = Math.max(0, ...blocks().map(topOf), ...T.gLife.children.map(o => o.position.y + o.scale.y));
   const box = Math.max(30, b ? Math.max(b[2] - b[0], b[3] - b[1]) / PXM * 0.75 + hmax : 30);
   const at = P.sun && P.sun.on ? sunNow() : null, up = at ? at.alt > 0 : true, w = at && up ? sunDir(at) : null, far = box * 2 + hmax * 2;
   if (w) sun.position.set(cx + w[0] * far, w[1] * far, cz + w[2] * far); else sun.position.set(cx - box * 0.6, box * 1.3 + hmax, cz + box * 0.9);
@@ -3154,15 +3177,17 @@ function placeSun() {
   { const n = at ? Math.min(4096, r.capabilities.maxTextureSize) : 2048; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
   const sc = sun.shadow.camera; sc.left = -box * 1.4; sc.right = box * 1.4; sc.top = box * 1.4; sc.bottom = -box * 1.4; sc.near = 0.5; sc.far = box * 6;
   // Fit the shadow map tightly around the blocks as the sun sees them: every corner, top and bottom, and so every shadow they throw. Sharper shadows from the same map.
-  const THREE = T.THREE, list = blocks().filter(k => { const sh = sheetOf(k); return !sh || sh.visible; });
+  const THREE = T.THREE, box8 = o => { const { s, y } = o.userData, c = midOf(s), h = s.w / PXM, w = Math.max(0.2, LIFE[s.sym].foot / 2) * h * 1.1; return [y, y + h].flatMap(z => [[-w, -w], [w, -w], [w, w], [-w, w]].map(([i, j]) => [c[0] / PXM + i, c[1] / PXM + j, z])); };
+  const list = blocks().filter(k => { const sh = sheetOf(k); return !sh || sh.visible; }).map(standPts).concat(T.gLife.children.filter(o => o.castShadow).map(box8));
+  for (const o of T.gLife.children) if (o.userData.shade) o.rotation.y = Math.atan2(sun.position.x - cx, sun.position.z - cz);
   if (list.length) {
     const m = new THREE.Matrix4().lookAt(sun.position, sun.target.position, new THREE.Vector3(0, 1, 0)); m.setPosition(sun.position); const inv = m.clone().invert();
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity; const v = new THREE.Vector3();
-    for (const k of list) { for (const q of standPts(k)) { v.set(q[0], q[2], q[1]).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+    for (const k of list) { for (const q of k) { v.set(q[0], q[2], q[1]).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
     // Shadows fall on the ground plane; take in where the lowest rays meet it as well.
     const dir = new THREE.Vector3().subVectors(sun.target.position, sun.position).normalize();
     let gr = 0;   // how far out shadows reach on the ground
-    for (const k of list) { for (const q of standPts(k)) { const t = q[2] / Math.max(0.05, -dir.y); gr = Math.max(gr, Math.abs(q[0] + dir.x * t - cx), Math.abs(q[1] + dir.z * t - cz), Math.abs(q[0] - cx), Math.abs(q[1] - cz)); v.set(q[0] + dir.x * t, 0, q[1] + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
+    for (const k of list) { for (const q of k) { const t = q[2] / Math.max(0.05, -dir.y); gr = Math.max(gr, Math.abs(q[0] + dir.x * t - cx), Math.abs(q[1] + dir.z * t - cz), Math.abs(q[0] - cx), Math.abs(q[1] - cz)); v.set(q[0] + dir.x * t, 0, q[1] + dir.z * t).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); z0 = Math.min(z0, v.z); } }
     // The plane that catches them is no larger than it must be: on a vast one, rounding moves a shadow away from the foot of its wall.
     T.ground.scale.set(gr + 5, gr + 5, 1); T.ground.position.set(cx, 0, cz);
     const pad = 1.5; sc.left = x0 - pad; sc.right = x1 + pad; sc.bottom = y0 - pad; sc.top = y1 + pad; sc.near = Math.max(0.1, -z1 - 5); sc.far = -z0 + 5;
@@ -3170,7 +3195,7 @@ function placeSun() {
   sc.updateProjectionMatrix();
   // The allowances that keep a wall from shading itself, held to the same few millimetres however far the shadows run.
   sun.shadow.bias = w ? -0.005 / Math.max(1, sc.far - sc.near) : -0.0003; sun.shadow.normalBias = w ? 0.004 : 0.015;
-  T.ground.visible = blocks().length > 0 && !T.lineStyle && up;
+  T.ground.visible = list.length > 0 && !T.lineStyle && up;
   if (!grip) r.shadowMap.needsUpdate = true;
 }
 /* ---------- The sun ----------
@@ -3303,7 +3328,7 @@ function placeCamera() {
   const half = cam.d * Math.tan(20 * Math.PI / 180);
   ortho.left = -half * w / h; ortho.right = half * w / h; ortho.top = half; ortho.bottom = -half;
   ortho.position.copy(tgt).addScaledVector(dir, cam.d * 4); ortho.lookAt(tgt); ortho.near = -cam.d * 20; ortho.far = cam.d * 20; ortho.updateProjectionMatrix();
-  return cam.axo || cam.elev ? ortho : persp;
+  const now = cam.axo || cam.elev ? ortho : persp; faceLife(now); return now;
 }
 let r3 = 0;
 function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => {
@@ -3320,6 +3345,7 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
     for (const o of T.gBlocks.children) { if (o.userData.bid === undefined) continue;
       if (mv && sel.blocks.has(o.userData.bid)) { standBlock(o, sel.tl || { m, dz: sel.dz }); o.userData.xfm = 1; }
       else if (o.userData.xfm) { standBlock(o); o.userData.xfm = 0; } } }
+  { const mv = selMoving() && !sel.copy && !sel.tl && sel.ids.size, m = mv ? selMat() : null; for (const o of T.gLife.children) { if (mv && sel.ids.has(o.userData.life)) { placeLife(o, m, sel.dz); o.userData.xfm = 1; } else if (o.userData.xfm) { placeLife(o); o.userData.xfm = 0; } } }
   const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam(); if (v3d) { placeDims(); placeShapeChip(); } placeDia();
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
@@ -4891,7 +4917,7 @@ function paintSheet(cv, reg, k, dpr, sh, opt) {
   const skip = sel && sel.sheet === sh.id && !selCopying() ? sel.ids : null;
   const vx0 = reg[0], vy0 = reg[1], vx1 = reg[2], vy1 = reg[3];
   ctx.setTransform(k, 0, 0, k, v.x, v.y);
-  faded(ctx, opt.op, c => { for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(c, s, 1); } });
+  upright = !fromTop(); faded(ctx, opt.op, c => { for (const s of sh.strokes) { if (skip && skip.has(s.id)) continue; const b = geom(s).bbox; if (b[2] < vx0 || b[0] > vx1 || b[3] < vy0 || b[1] > vy1) continue; drawStroke(c, s, 1); } }); upright = false;
   if (opt.hole) ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
@@ -4914,7 +4940,8 @@ function sheets3Update(force, prep) {
   const THREE = T.THREE, dpr = PR3(), seen = new Set();
   const selKey = sel ? sel.sheet + ':' + [...sel.ids].join(',') + (selCopying() ? ':copy' : '') : '', dimsOn = S.dims;
   // One plane for each height a layer has lines at, and always the active layer's own, which carries the grid.
-  const planes = P.sheets.flatMap((l, i) => { if (!l.visible) return []; const on = l.id === P.active, zs = zsOf(l.strokes); if (on && !zs.includes(0)) zs.push(0);
+  const top = fromTop();   // from straight above, people and trees are drawn as on the plan
+  const planes = P.sheets.flatMap((l, i) => { if (!l.visible) return []; const on = l.id === P.active, zs = zsOf(top ? l.strokes : l.strokes.filter(s => !stands(s))); if (!zs.length || on && !zs.includes(0)) zs.push(0);
     return zs.map(z => ({ id: l.id, i, y: l.height + z, act: on && !z, op: opOf(l), strokes: zs.length > 1 ? l.strokes.filter(s => zOf(s) === z) : l.strokes, key: l.id + '@' + z })); });
   planes.slice().sort((a, b) => a.y - b.y || a.i - b.i).forEach((p, n) => { p.order = n / 1000; });   // lower ones first, then by layer
   for (const sh of planes) {
@@ -4929,13 +4956,13 @@ function sheets3Update(force, prep) {
     let k = nr.k * dpr; const mt = MAXTEX(), rw = reg[2] - reg[0], rh = reg[3] - reg[1];
     if (rw <= 0 || rh <= 0) { e.near.m.visible = false; } else {
       k = Math.min(k, mt / rw, mt / rh, Math.sqrt(14e6 / (rw * rh)));
-      const key = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100)].join('|');
+      const key = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, P.grid.style, P.grid.spacing, P.grid.opacity, reg.map(v => Math.round(v)).join(','), Math.round(k * 100), top].join('|');
       if (force || key !== e.key) { e.key = key; paintSheet(e.near.cv, reg, k, dpr, sh, { grid: act, op: ink }); placeTex(e.near, reg, y + 0.012); }
     }
     // The rest of the sheet, outside the sharp area, at a lower resolution.
     if (box && (box[0] < reg[0] || box[1] < reg[1] || box[2] > reg[2] || box[3] > reg[3])) {
       const fw = box[2] - box[0], fh = box[3] - box[1], fk = Math.min(2048 / fw, 2048 / fh, k);
-      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000)].join('|');
+      const fkey = [strokesKey(sh.strokes), act, ink, y, dark, dimsOn, selKey, reg.map(v => Math.round(v)).join(','), Math.round(fk * 1000), top].join('|');
       if (force || fkey !== e.fkey) { e.fkey = fkey; paintSheet(e.far.cv, box, fk, 1, sh, { hole: reg, op: ink }); placeTex(e.far, box, y + 0.008); }
     } else e.far.m.visible = false;
   }
@@ -4960,6 +4987,7 @@ function prepSheets() { clearTimeout(prepT); if (dg) return; prepT = setTimeout(
 function liveBox() {
   let b = null; const add = (x0, y0, x1, y1) => { b = b ? [Math.min(b[0], x0), Math.min(b[1], y0), Math.max(b[2], x1), Math.max(b[3], y1)] : [x0, y0, x1, y1]; };
   if (live && live.kind === 'ink' && live.stroke.p.length) { const w = live.stroke.w * 2; live.stroke.p.forEach(q => add(q[0] - w, q[1] - w, q[0] + w, q[1] + w)); }
+  if (live && live.kind === 'symbol') { const g = noteGeom(symStroke(live.at, live.to, live.turn)).bbox; add(...g); }
   if (live && live.kind === 'cut') live.pts.forEach(q => add(q[0], q[1], q[0], q[1]));
   if (live && live.kind === 'erase' && live.at) add(live.at[0] - live.r, live.at[1] - live.r, live.at[0] + live.r, live.at[1] + live.r);
   if (live && live.kind === 'dim' || noteDraft) { const w = 60 / V.z; dimLivePts().forEach(q => add(q[0] - w, q[1] - w, q[0] + w, q[1] + w)); }
@@ -4974,7 +5002,7 @@ function live3() {
   const L = S3.live, b = liveBox(), sh = activeSheet();
   for (const [z, p] of S3.lift || []) if (!sel || !zsOf(selStrokes()).includes(z)) p.m.visible = false;
   if (!b || !sh) { L.m.visible = false; drawLiveTo(L.cv.getContext('2d'), 1, { x: 0, y: 0, z: 1 }, 1, 1); render3D(); return; }
-  const y = live && sh3 ? sh3.y : sel && !live ? sh.height + selZ() : sh.height, cxw = (b[0] + b[2]) / 2, cyw = (b[1] + b[3]) / 2, k0 = scaleAt(cxw, cyw, y) || 1, dpr = PR3();
+  upright = !fromTop(); const y = live && sh3 ? sh3.y : sel && !live ? sh.height + selZ() : sh.height, cxw = (b[0] + b[2]) / 2, cyw = (b[1] + b[3]) / 2, k0 = scaleAt(cxw, cyw, y) || 1, dpr = PR3();
   const pad = 60 / k0, reg = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad], rw = reg[2] - reg[0], rh = reg[3] - reg[1];
   const k = Math.min(k0 * dpr, 2048 / rw, 2048 / rh);
   const w = Math.max(2, Math.ceil(rw * k)), h = Math.max(2, Math.ceil(rh * k)); if (L.cv.width !== w || L.cv.height !== h) { L.cv.width = w; L.cv.height = h; }
@@ -4989,7 +5017,7 @@ function live3() {
       let p = S3.lift.get(z); if (!p) { p = texPlane(THREE, 3); S3.g.add(p.m); S3.lift.set(z, p); }
       if (p.cv.width !== w || p.cv.height !== h) { p.cv.width = w; p.cv.height = h; } const c = p.cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(k, 0, 0, k, -reg[0] * k, -reg[1] * k);
       faded(c, opOf(sh), at(z)); placeTex(p, reg, sh.height + z + 0.02 + (sel.dz || 0)); } }
-  drawLiveTo(ctx, dpr, v, w / dpr, h / dpr, true);
+  upright = false; drawLiveTo(ctx, dpr, v, w / dpr, h / dpr, true);
   placeTex(L, reg, y + 0.02 + (sel && !live && sel.dz || 0)); render3D();
 }
 // The height the Pencil works at in 3D. New lines go on the layer's own height; the eraser, the selection tool and Trim
@@ -5014,12 +5042,16 @@ function v3Synth(e, y = sh3.y) {
   return out;
 }
 function sheetDown(e) {
-  const sh = activeSheet(); if (!sh) return false;
-  const pen = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.altKey), y = penPlane(e.clientX, e.clientY), h = planeHit(e.clientX, e.clientY, y); if (!h) return false;
+  const sh = activeSheet(); if (!sh) return false; let on = null;
+  const pen = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.altKey), stand = pen && (tool === 'person' || tool === 'tree') && !tf ? pickBlock(e.clientX, e.clientY) : null;
+  // People and trees go on the roof under the Pencil. Tapped on a wall, they go at its foot, a step in front of it.
+  let step = null; if (stand) { const n = stand.face.normal.clone().transformDirection(stand.object.matrixWorld); on = stand.point.y; if (n.y < 0.7) step = [n.x, n.z].map(q => q * 0.6 * PXM / (Math.hypot(n.x, n.z) || 1)); }
+  const y = on !== null ? on : penPlane(e.clientX, e.clientY), h = planeHit(e.clientX, e.clientY, y); if (!h) return false;
+  if (pen && tool === 'cutter') { const c = camNow(); loopEye = { y }; if (c === T.persp) loopEye.o = c.position.clone(); else loopEye.d = c.getWorldDirection(new T.THREE.Vector3()); }
   // A finger on a selection moves it; otherwise fingers turn the view.
   if (!pen) { if (e.pointerType !== 'touch' || !sel || tf || T.pointers.size) return false; const b = selBox(); if (!b) return false; const m = 14 / (scaleAt(h[0], h[1], y) || 1); const u = unmapPt(selMat(), h); if (u[0] < b[0] - m || u[0] > b[2] + m || u[1] < b[1] - m || u[1] > b[3] + m) return false; }
   const k = scaleAt(h[0], h[1], y) || 1;
-  sh3 = { id: e.pointerId, y, pen, v0: Object.assign({}, V) };
+  sh3 = { id: e.pointerId, y, pen, on: step ? null : y, step, v0: Object.assign({}, V) };
   Object.assign(V, { z: k, x: e.clientX - h[0] * k, y: e.clientY - h[1] * k });
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   if (pen) { startPen(v3Synth(e), false); }
@@ -6190,9 +6222,10 @@ const SYMS = {
 };
 const symIcon = k => `<svg width="32" height="32" viewBox="-100 -100 200 200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SYMS[k].d.map(([d, w, o]) => w ? `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w + 4}"/>` : `<path d="${d}" fill="currentColor" opacity="${o || 1}"/>`).join('')}</svg>`;
 // A symbol's box from its middle, the way it points, and its size (s.w).
-function symBox(s, c, up) { const l = D(up[0], up[1]) || 1, v = [up[0] / l * s.w / 2, up[1] / l * s.w / 2], u = [-v[1], v[0]]; return Object.assign({}, s, { p: [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, 0.5]) }); }
+function symBox(s, c, up) { const l = D(up[0], up[1]) || 1, w = s.w * (stands(s) ? LIFE[s.sym].foot : 1), v = [up[0] / l * w / 2, up[1] / l * w / 2], u = [-v[1], v[0]]; return Object.assign({}, s, { p: [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, 0.5]) }); }
 const symFit = s => symBox(s, [(s.p[0][0] + s.p[2][0]) / 2, (s.p[0][1] + s.p[2][1]) / 2], [s.p[0][0] - s.p[3][0], s.p[0][1] - s.p[3][1]]);
-function symStroke(at, to) {
+function symStroke(at, to, turn) {
+  if (tool !== 'symbol') return lifeStroke(at, to, turn);
   const k = pen('symbol').k, s = Object.assign(makeStroke('symbol', [[at[0], at[1], 0.5]]), { sym: k }), n = (P.north || 0) * Math.PI / 180;
   if (to && SYMS[k].aim) { const d = [to[0] - at[0], to[1] - at[1]], l = D(d[0], d[1]) || 1; return symBox(s, k === 'cone' ? [at[0] + d[0] / l * s.w * 0.39, at[1] + d[1] / l * s.w * 0.39] : at, d); }   // the cone's eye stays under the start
   return symBox(s, at, k === 'north' ? (dg ? diaNorth() : [Math.sin(n), -Math.cos(n)]) : k === 'wind' ? [1, 0] : [0, -1]);
@@ -6204,7 +6237,7 @@ function noteGeom(s) {
 }
 const dimText = s => (D(s.p[2][0] - s.p[1][0], s.p[2][1] - s.p[1][1]) / PXM).toFixed(2) + ' m';
 function drawNote(ctx, s, alpha) {
-  if (unseen(s)) return;
+  if (unseen(s) || (upright && stands(s))) return;
   const col = inkOf(s.c), p = s.p, T0 = ctx.getTransform(); ctx.save();
   ctx.globalAlpha = s.o * alpha; ctx.fillStyle = ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const line = (...q) => { ctx.beginPath(); q.forEach((r, i) => i ? ctx.lineTo(r[0], r[1]) : ctx.moveTo(r[0], r[1])); ctx.stroke(); };
@@ -6213,7 +6246,7 @@ function drawNote(ctx, s, alpha) {
     s.txt.split('\n').forEach((t, i) => ctx.fillText(t, 0, (i * LINE_H + 0.96) * s.w)); const l = leaderOf(s); if (l) { ctx.setTransform(T0); drawLeader(ctx, l[0], l[1], s.w); }
   } else if (s.t === 'symbol') {
     const [a, b, , d] = p; ctx.transform((b[0] - a[0]) / 200, (b[1] - a[1]) / 200, (d[0] - a[0]) / 200, (d[1] - a[1]) / 200, (b[0] + d[0]) / 2, (b[1] + d[1]) / 2);
-    for (const [q, w, o] of SYMS[s.sym].d) { const path = new Path2D(q); ctx.globalAlpha = s.o * alpha * (o || 1); if (w) { ctx.lineWidth = w; ctx.stroke(path); } else ctx.fill(path); }
+    const e = LIFE[s.sym]; for (const [q, w, o] of e ? (s.up ? [[e.d]] : e.top) : (SYMS[s.sym] || { d: [] }).d) { const path = new Path2D(q); ctx.globalAlpha = s.o * alpha * (o || 1); if (w) { ctx.lineWidth = w; ctx.stroke(path); } else ctx.fill(path, 'evenodd'); }
   } else if (s.t === 'dimension') {
     const [a, a2, b2, b] = p, L = D(b2[0] - a2[0], b2[1] - a2[1]) || 1, u = [(b2[0] - a2[0]) / L, (b2[1] - a2[1]) / L], w = s.w; ctx.lineWidth = Math.max(w * 0.08, 0.5);
     line(a2, b2);
@@ -6231,6 +6264,145 @@ function drawNote(ctx, s, alpha) {
     if (n > 1) { head(p[n - 1], from(n - 1, -1)); if (s.two) head(p[0], from(0, 1)); }
   }
   ctx.restore();
+}
+/* ---------- The Library: people and trees ----------
+   LIFE (from gen/library.json) holds for each: its outline from the side (d, in a box 200 high, feet at the bottom), how it
+   looks from above (top, in a box 200 wide), its usual height in metres (h) and how wide it is for its height (foot).
+   One that is put down is a symbol whose w is its height in plan px: { t: 'symbol', sym, w, p: its square on the ground }.
+   In a diagram it is drawn from the side instead (up: true), on the paper. */
+const lifeIcon = k => `<svg width="${LIFE[k].cat === 'tree' ? 34 : 52}" height="${LIFE[k].cat === 'tree' ? 36 : 54}" viewBox="-104 -104 208 208" aria-hidden="true"><path d="${LIFE[k].d}" fill="currentColor" fill-rule="evenodd"/></svg>`;
+function takeShelf(t, k) {
+  if (tool === 'shape') leavePrecise(); if (tool === 'cutter') clearSel(); tool = t; const p = pen(t);
+  // Each kind keeps the height it was last given.
+  if (t === 'symbol') setPen(t, { k }); else if (p.k !== k) { const hs = Object.assign({}, p.hs, { [p.k]: p.s }); setPen(t, { k, hs, s: hs[k] || LIFE[k].h }); }
+  panel = null; renderRail(); renderPanel();
+  toast(t === 'symbol' ? SYMS[k].tip : dg ? `Tap where ${t === 'tree' ? 'it grows' : 'the feet go'}. Draw a line up to set the height yourself.` : t === 'tree' ? 'Tap to plant it. Draw outwards to set the size of the crown.' : 'Tap to put one down');
+}
+function lifeStroke(at, to, turn) {
+  const p = pen(), e = LIFE[p.k], s = { id: uid(), t: 'symbol', sym: p.k, c: p.c, w: p.s * PXM, o: p.o, pr: false, k: 'line', crisp: false };
+  if (dg) { s.up = true; s.w = to ? D(to[0] - at[0], to[1] - at[1]) : tallHere(at, p.s); return symBox(s, [at[0], at[1] - s.w / 2], [0, -1]); }
+  if (e.cat === 'tree') { if (to) s.w = clamp(2 * D(to[0] - at[0], to[1] - at[1]) / e.foot, PENS.tree.range[0] * PXM, PENS.tree.range[1] * PXM); return symBox(s, at, [Math.sin(turn || 0), -Math.cos(turn || 0)]); }
+  return symBox(s, at, to ? [to[0] - at[0], to[1] - at[1]] : [0, -1]);
+}
+// On its spot: within the circle a person or tree covers (people get a little extra, they are small), within the box of anything else.
+function onBox(w, s) { if (!stands(s)) return inPoly(w, boxOf(s)); const c = midOf(s); return D(w[0] - c[0], w[1] - c[1]) < s.w * LIFE[s.sym].foot / 2 + (LIFE[s.sym].cat === 'person' ? 5 / V.z : 0); }
+const midOf = s => [(s.p[0][0] + s.p[2][0]) / 2, (s.p[0][1] + s.p[2][1]) / 2];
+// How tall h metres is on the paper of a diagram, for something standing where the view shows this point: on a roof or the ground.
+function tallHere(at, h) {
+  const x = at[0] * V.z + V.x, y = at[1] * V.z + V.y, hit = pickBlock(x, y); let q = hit && hit.point;
+  if (!q) { const g = planeHit(x, y, 0); if (g) q = new T.THREE.Vector3(g[0] / PXM, 0, g[1] / PXM); }
+  const a = q && project3(q), b = q && project3(q.clone().setY(q.y + h)), d = a ? D(a[0] - b[0], a[1] - b[1]) : 0;
+  return (d > 3 && d < Hh * 3 ? d : Hh * 0.05 * h / 1.7) / V.z;   // against the sky, or straight from above: a fair size
+}
+// The nearest block under a point of the screen.
+function pickBlock(x, y) {
+  const { THREE, raycaster } = T; raycaster.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camNow());
+  return raycaster.intersectObjects(T.gBlocks.children.filter(o => o.userData.kind === 'block'), false)[0] || null;
+}
+// The height of what one stands on at a point of the plan: the top of the highest block there, or 0 for the ground.
+function topAt(x, y) {
+  if (!T || !blocks().length) return 0; const { THREE } = T, rc = new THREE.Raycaster(new THREE.Vector3(x / PXM, 9000, y / PXM), new THREE.Vector3(0, -1, 0));
+  const h = rc.intersectObjects(T.gBlocks.children.filter(o => o.userData.kind === 'block'), false)[0]; return h ? Math.max(0, h.point.y) : 0;
+}
+/* People and trees stand on whatever is under them, and stay on it when it is pushed, pulled or moved, or when they are.
+   One put under a roof, or lifted by hand, keeps its own height (own: true) until it is back on top of something. */
+function seat(s, sh) {
+  if (!stands(s)) return s; const z = Math.round(Math.max(0, topAt(...midOf(s)) - sh.height) * 1000) / 1000, off = Math.abs(zOf(s) - z);
+  if (s.own ? off > 0.01 : off < 0.0005) return s; const n = atZ(s, z); delete n.own; return n;
+}
+function seatNew(s, sh, y) {
+  if (!stands(s)) return s; const n = seat(s, sh), z = y === null ? null : y - sh.height;
+  return z === null || Math.abs(z - zOf(n)) < 0.05 ? n : Object.assign(atZ(n, z), { own: true });
+}
+function seatAll() { if (T.gBlocks.children.length) T.gBlocks.updateMatrixWorld(true); for (const sh of P.sheets) { let ch = false; const l = sh.strokes.map(s => { const n = seat(s, sh); if (n !== s) ch = true; return n; }); if (ch) sh.strokes = l; } }
+
+/* In 3D. A person is a flat figure that turns to face you; its shadow comes from a second one that faces the sun, so it holds
+   still while you turn the model. A tree is solid. Both are built once, one metre high, and scaled. */
+const lifeGeo = new Map();
+function figureGeo(THREE, e) {
+  const rings = e.d.split('M').slice(1).map(r => r.replace('Z', '').split('L').map(q => q.split(' ').map(Number))), outer = [];
+  for (const r of rings) { const o = outer.find(k => inPoly(r[0], k[0])); if (o) o.push(r); else outer.push([r]); }
+  const at = q => new THREE.Vector2(q[0] / 200, (100 - q[1]) / 200);
+  return new THREE.ShapeGeometry(outer.map(([o, ...holes]) => { const s = new THREE.Shape(o.map(at)); s.holes = holes.map(h => new THREE.Path(h.map(at))); return s; }));
+}
+function treeGeo(THREE, e) {
+  const pos = [], nor = [], tri = (a, b, c) => pos.push(...a, ...b, ...c); const mid = e.clumps ? [0, e.clumps.reduce((t, q) => t + q[1], 0) / e.clumps.length, 0] : [0, 0.45, 0]; let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const tube = (a, b, r0, r1, n = 7) => {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A).normalize(), u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), v = d.clone().cross(u);
+    const q = (c, r, i) => { const t = i / n * 2 * Math.PI; return [c.x + (u.x * Math.cos(t) + v.x * Math.sin(t)) * r, c.y + (u.y * Math.cos(t) + v.y * Math.sin(t)) * r, c.z + (u.z * Math.cos(t) + v.z * Math.sin(t)) * r]; };
+    for (let i = 0; i < n; i++) { const p0 = q(A, r0, i), p1 = q(A, r0, i + 1), p2 = q(B, r1, i + 1), p3 = q(B, r1, i); tri(p0, p1, p2); tri(p0, p2, p3); }
+  };
+  for (const [x, y, z, r] of e.clumps || []) {
+    // A ball of leaves with an uneven skin: points that meet are moved together.
+    const b = new THREE.IcosahedronGeometry(r, 1).attributes.position, mv = new Map(); const out = [];
+    for (let i = 0; i < b.count; i++) { const k = [b.getX(i), b.getY(i), b.getZ(i)].map(q => Math.round(q * 1e4)).join(); if (!mv.has(k)) mv.set(k, 0.86 + rnd() * 0.26); const m = mv.get(k); out.push([x + b.getX(i) * m, Math.max(0, y + b.getY(i) * m), z + b.getZ(i) * m]); }
+    for (let i = 0; i < out.length; i += 3) tri(out[i], out[i + 1], out[i + 2]);
+    // Lit partly as one crown, partly as a clump of its own: soft, not faceted.
+    for (const q of out) { const a = new THREE.Vector3(q[0] - x, q[1] - y, q[2] - z).normalize(), b = new THREE.Vector3(q[0] - mid[0], q[1] - mid[1], q[2] - mid[2]).normalize(); a.multiplyScalar(0.6).add(b).normalize(); nor.push(a.x, a.y, a.z); }
+  }
+  if (e.spire) {
+    const prof = [[0.05, 0.03], [0.14, 0.075], [0.3, 0.095], [0.5, 0.09], [0.7, 0.068], [0.88, 0.036], [1, 0.002]], n = 16, rows = prof.map(([y, r]) => Array.from({ length: n }, (_, i) => { const t = i / n * 2 * Math.PI, m = r * (0.85 + rnd() * 0.3); return [Math.cos(t) * m, y, Math.sin(t) * m]; }));
+    rows.slice(1).forEach((up, j) => { const lo = rows[j]; for (let i = 0; i < n; i++) { const k = (i + 1) % n; tri(lo[i], up[k], lo[k]); tri(lo[i], up[i], up[k]); } });
+    for (let i = 0; i < pos.length; i += 3) { const a = new THREE.Vector3(pos[i], 0, pos[i + 2]).normalize(); nor.push(a.x * 0.97, 0.22, a.z * 0.97); }
+  }
+  for (const f of e.fronds || []) {
+    // A palm leaf: two strips that hang to either side of its spine, widest past the middle.
+    const n = f.length - 1, a = Math.atan2(f[n][2], f[n][0]), s = [-Math.sin(a), Math.cos(a)], w = i => 0.044 * Math.sin(Math.PI * Math.min(1, (i + 0.7) / (n + 0.7))), e2 = (i, d) => [f[i][0] + s[0] * w(i) * d, f[i][1] - w(i) * 0.75, f[i][2] + s[1] * w(i) * d];
+    for (let i = 0; i < n; i++) for (const d of [1, -1]) { const p0 = e2(i, d), p1 = e2(i + 1, d); tri(f[i], f[i + 1], p1); tri(f[i], p1, p0); }
+  }
+  const leaf = pos.length / 3; for (const [a, b, r0, r1] of e.limbs) tube(a, b, r0, r1);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.attributes.normal.array.set(nor);
+  g.addGroup(0, leaf, 0); g.addGroup(leaf, pos.length / 3 - leaf, 1); return g;
+}
+function buildLife() {
+  const { THREE, gLife } = T; while (gLife.children.length) { const o = gLife.children.pop(); [].concat(o.material).forEach(m => m.dispose()); }   // the shapes themselves are kept
+  const paper = dark ? 0x2A2A2C : 0xFFFFFF;
+  for (const sh of P.sheets) if (sh.visible) for (const s of sh.strokes) {
+    if (!stands(s)) continue; const e = LIFE[s.sym], tree = e.cat === 'tree', op = opOf(sh) * s.o, on = !!(sel && sel.ids && sel.ids.has(s.id)), col = new THREE.Color(on ? SEL_TINT : inkOf(s.c));
+    if (!lifeGeo.has(s.sym)) lifeGeo.set(s.sym, tree ? treeGeo(THREE, e) : figureGeo(THREE, e)); const geo = lifeGeo.get(s.sym);
+    const u = { life: s.id, sheet: sh, s, y: sh.height + zOf(s) }, see = { transparent: op < 1, opacity: op, depthWrite: op >= 1, side: THREE.DoubleSide }, add = (mat, more) => { const m = new THREE.Mesh(geo, mat); m.userData = Object.assign({}, u, more); gLife.add(m); placeLife(m); return m; };
+    if (!tree) { add(new THREE.MeshBasicMaterial(Object.assign({ color: col }, see)), { face: 1 }); if (op >= 1 && !T.lineStyle) add(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), { shade: 1 }).castShadow = true; continue; }
+    const wood = col.clone().lerp(new THREE.Color(on ? SEL_TINT : 0x6B5B4B), 0.65);
+    if (T.lineStyle) { add([paper, paper].map(c => new THREE.MeshBasicMaterial(Object.assign({ color: c }, see, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))));
+      const g = treeLines(THREE, s.sym), ink = { color: dark ? 0xECEAE5 : 0x1D1D1F, transparent: op < 1, opacity: op }, l = e.fronds ? new THREE.LineSegments(g, new THREE.LineBasicMaterial(ink)) : new THREE.Mesh(g, [0, 1].map(() => new THREE.MeshBasicMaterial(Object.assign(ink, { side: THREE.BackSide })))); l.userData = Object.assign({ line: 1 }, u); gLife.add(l); placeLife(l); continue; }
+    // Its shadow is thrown by the far side, so the leaves don't speckle themselves.
+    const leaf = col.clone().multiplyScalar(0.86), m = add([leaf, wood].map(c => new THREE.MeshLambertMaterial(Object.assign({ color: c }, see, e.fronds ? {} : { side: THREE.FrontSide, shadowSide: THREE.BackSide })))); m.castShadow = op >= 1; m.receiveShadow = true;
+  }
+}
+// In a line drawing a tree is white with its outline. Leaves: the same shape swollen by a hair, dark, its far side only, so it
+// shows as a line round every clump. A palm: its edges.
+function treeLines(THREE, k) {
+  const n = k + ':lines'; if (lifeGeo.has(n)) return lifeGeo.get(n); let g = lifeGeo.get(k);
+  if (LIFE[k].fronds) g = new THREE.EdgesGeometry(g, 40);
+  else { const leaf = g.groups[0].count; g = g.clone(); const p = g.attributes.position, q = g.attributes.normal; for (let i = 0; i < p.count; i++) { const w = i < leaf ? 0.006 : 0.003; p.setXYZ(i, p.getX(i) + q.getX(i) * w, p.getY(i) + q.getY(i) * w, p.getZ(i) + q.getZ(i) * w); } }
+  lifeGeo.set(n, g); return g;
+}
+// Where one stands, or, while a selection is being moved, where it has got to.
+function placeLife(o, m, dz) {
+  const { s, y } = o.userData, a = s.p[0], b = s.p[1]; let c = midOf(s), h = s.w / PXM, t = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+  if (m) { c = mapPt(m, c); h *= Math.hypot(m.a, m.b); t -= Math.atan2(m.b, m.a); }
+  o.position.set(c[0] / PXM, y + (dz || 0), c[1] / PXM); o.scale.setScalar(h); if (!o.userData.face && !o.userData.shade) o.rotation.y = t;
+}
+// Seen from straight above, a flat figure has nothing to show: there the mark of the plan is drawn instead.
+const fromTop = () => T.cam.elev === 'T' || T.cam.elev === 'B' || (!T.cam.elev && T.cam.ph < 0.2);
+let upright = false;   // while the layers are drawn for 3D, where people and trees stand up by themselves
+// Just before the scene is drawn: figures face the camera. Under the plan they are not seen, only their shadows.
+function faceLife(cam) {
+  const g = T.gLife; if (!g.children.length) return; const d = new T.THREE.Vector3(); cam.getWorldDirection(d); const seen = v3d || !!dg || !!tilt, top = fromTop();
+  for (const o of g.children) { const u = o.userData; if (u.shade) continue; if (u.face) { o.rotation.y = Math.atan2(-d.x, -d.z); o.visible = seen && !top; } else if (u.line) o.visible = seen; else for (const m of o.material) { m.colorWrite = seen; m.depthWrite = seen && m.opacity >= 1; } }
+}
+// The person or tree under a point of the plan's plane, where it stands in the view, if no block is in front of it.
+function lifeAt(w) {
+  if (!v3d || !T || !T.gLife.children.length) return null; const { THREE, raycaster } = T, x = w[0] * V.z + V.x, y = w[1] * V.z + V.y, l = T.gLife.children.filter(o => !o.userData.line && !o.userData.shade && o.visible), wall = pickBlock(x, y); T.gLife.updateMatrixWorld(true);
+  for (const [i, j] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) { raycaster.setFromCamera(new THREE.Vector2((x + i) / innerWidth * 2 - 1, -((y + j) / innerHeight) * 2 + 1), camNow()); const h = raycaster.intersectObjects(l, false)[0]; if (h && (!wall || h.distance < wall.distance + 0.05)) return { id: h.object.userData.life, sheet: h.object.userData.sheet }; }
+  return null;
+}
+// Where a loop drawn in 3D sees one: foot, middle and top, carried along the line of sight to the plane the loop was drawn on.
+let loopEye = null;   // { y, o: the eye, or d: the direction of an elevation or axonometric view }
+function seenOn(s, sh) {
+  const c = midOf(s), z = sh.height + zOf(s), h = s.w / PXM, { y, o, d } = loopEye;
+  const l = [0.02, 0.5, 0.9].map(k => { const q = [c[0] / PXM, z + h * k, c[1] / PXM], r = o ? [q[0] - o.x, q[1] - o.y, q[2] - o.z] : [d.x, d.y, d.z]; if (Math.abs(r[1]) < 1e-6) return null; const t = (y - q[1]) / r[1]; return o && t <= -1 ? null : [(q[0] + r[0] * t) * PXM, (q[2] + r[2] * t) * PXM]; });
+  return l.every(Boolean) ? l : null;
 }
 function takeNote(k) { if (tool === 'shape') leavePrecise(); if (tool === 'cutter') clearSel(); tool = lastNote = k; store.set('lastNote', k); }
 // A finished arrow: straight when drawn nearly straight, otherwise smoothed. False when it is too short to be one.
