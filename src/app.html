@@ -35,7 +35,8 @@ svg{display:block}
 #top .tgrp+.tgrp::before{content:'';width:1px;height:24px;margin:0 5px;background:var(--hair)}
 @media (max-width:1040px){#top .tgrp{gap:0}#top .ib{width:37px}#top .tgrp+.tgrp::before{margin:0 3px 0 1px}}
 @media (max-width:833px){#top .ib.off{display:none}}
-@media (max-width:720px){body #top{gap:0}#tl{margin-left:-10px}#tr{margin-right:-10px}}
+@media (max-width:760px){body #tl{gap:0}#tl .ib,#tr .ib{width:37px}}
+@media (max-width:720px){body #top{gap:0;left:calc(50% - 6px)}#tl{margin-left:-10px}#tr{margin-right:-10px}}
 .hair{height:1px;background:var(--hair)}
 .seg{display:flex;gap:2px;padding:3px;border-radius:13px;background:var(--hair)}
 .seg button{flex:1;border-radius:10px;padding:8px 6px;font-size:13px;font-weight:500;color:var(--sub);white-space:nowrap}
@@ -184,9 +185,25 @@ body.hide #hint{opacity:1;pointer-events:auto;transform:none}
 #sheetMenu .ht input{width:46px;height:28px;border-radius:8px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
 .srow .sb{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
 .addrow{display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;font-size:13px;font-weight:600;color:var(--sub)}
-#snapPop,#gridPop,#sunPop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
-#snapPop.open,#gridPop.open,#sunPop.open,#exportPop.open,#sheetMenu.open{display:flex}
-#sunPop{max-height:calc(100vh - 100px);overflow:auto}
+#snapPop,#gridPop,#sunPop,#sitePop,#exportPop,#sheetMenu{position:fixed;top:calc(78px + env(safe-area-inset-top));width:290px;border-radius:20px;padding:14px;display:none;flex-direction:column;gap:12px}
+#snapPop.open,#gridPop.open,#sunPop.open,#sitePop.open,#exportPop.open,#sheetMenu.open{display:flex}
+#sunPop,#sitePop{max-height:calc(100vh - 100px);overflow:auto}
+#sitePop .two{display:flex;gap:8px}#sitePop .two .pill{flex:1;justify-content:center;padding:0 8px;font-size:13px;white-space:nowrap}
+#sitePop .sit{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--hair);padding-top:12px}
+#sitePop .sit.off .nm,#sitePop .sit.off input{opacity:.45}
+#sitePop .nm{flex:1;display:flex;flex-direction:column}#sitePop .nm b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sitePop .sb{width:36px;height:36px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--sub)}
+#sitePop input[type=range]{margin:0}#sitePop .pc{width:38px;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+/* Setting out a site plan: its own layer over the canvas, and a bar in place of the top bar. */
+#siteOv{position:fixed;inset:0;display:none;touch-action:none;cursor:crosshair}#siteOv.move{cursor:move}#siteOv svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+body.placing #siteOv{display:block}body.placing #top,body.placing #rail,body.placing #sheets,body.placing #vcube,body.placing #areas,body.placing #gbar,body.placing #dims{display:none!important}
+#siteOv .rg,#siteOv .ln,#siteOv .ed{fill:none;stroke:#D9580F;stroke-width:2}#siteOv .rg2,#siteOv .ln2{fill:none;stroke:#fff;stroke-width:5;opacity:.85}#siteOv .dt2{fill:#D9580F}#siteOv .ed{stroke-dasharray:7 5}
+#loupe{position:fixed;display:none;width:120px;height:120px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 22px rgba(0,0,0,.35);pointer-events:none;z-index:8}
+#siteBar{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);display:none;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 10px;padding:6px 8px 6px 16px;border-radius:18px;width:max-content;max-width:calc(100vw - 360px)}
+body.placing #siteBar{display:flex}#siteBar .gp{display:flex;align-items:center;gap:8px;white-space:nowrap}#siteBar .tip{font-size:14px;font-weight:600}#siteBar .or{font-size:13px;color:var(--sub);margin-left:6px}#siteBar input[type=range]{width:150px}#siteBar .ib{width:40px;height:40px}
+@media (max-width:1040px){#siteBar{top:calc(84px + env(safe-area-inset-top));max-width:calc(100vw - 24px)}}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px;max-height:56vh;overflow:auto;touch-action:pan-y}.pages button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;touch-action:pan-y}
+.pages span{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:1;border-radius:10px;background:var(--hair);overflow:hidden}.pages canvas{max-width:100%;max-height:100%}
 #sunPop select{height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--field);color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:0 6px;max-width:170px}
 #sunPop input[type=range]{width:100%;margin:0}
 #sunPop .num{width:46px}
@@ -241,9 +258,11 @@ body.selon #toast.show{transform:translate(-50%,0)}
 <div id="snapPop" class="panel chrome"></div>
 <div id="gridPop" class="panel chrome"></div>
 <div id="sunPop" class="panel chrome"></div>
+<div id="sitePop" class="panel chrome"></div>
 <div id="exportPop" class="panel chrome"></div>
 <div id="sheetMenu" class="panel chrome"></div>
 <div id="gbar" class="panel chrome"></div>
+<div id="siteBar" class="panel" role="toolbar" aria-label="Site plan"></div>
 <div id="selbar" class="panel chrome" role="toolbar" aria-label="Selection"></div>
 <div id="selPop" class="panel chrome"></div>
 <div id="toast" class="panel" role="status" aria-live="polite"></div>
@@ -417,6 +436,7 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 <div id="settings" class="modal"><div class="sheet" id="setBody"></div></div>
 <div id="dialog" class="modal"><div class="dlg" id="dlgBody"></div></div>
 <input type="file" id="fileIn" accept=".ideate,.json,application/json" hidden>
+<input type="file" id="siteIn" accept="image/*,application/pdf,.pdf" hidden>
 
 <script>
 {
@@ -424,6 +444,7 @@ body.hide #vcube{opacity:0;pointer-events:none;transform:translateY(10px)}
 /*ICONS*/
 
 const PXM = 24; // 24 points on screen = 1 metre at 100%
+const ZMIN = 0.01; // the furthest out the plan goes: a site a few kilometres across fits on the screen
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -449,7 +470,7 @@ const TOPGROUPS = [
   ['Layers', [['layers', 'Layers', null], ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage']]],
   ['Drawing aids', [['snap', 'Snapping', null], ['grid', 'Canvas grid', null]]],
   ['Measures', [['floors', 'Floor lines', null], ['areas', 'Areas', null], ['dims', 'Dimensions', null]]],
-  ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', null], ['site', 'Site context', 'Site context arrives in a later stage']]],
+  ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', null], ['site', 'Site plan', null]]],
   ['Export', [['export', 'Export', null]]]
 ];
 const TOPBAR = TOPGROUPS.flatMap(g => g[1]);
@@ -865,6 +886,7 @@ function drawScene(ctx, w, h, dpr, v, opt) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   if (T && ctx === cx) ctx.clearRect(0, 0, w, h); else { ctx.fillStyle = dark ? '#17171A' : '#F6F4EF'; ctx.fillRect(0, 0, w, h); }
   if (!P) return;
+  if (!(T && ctx === cx)) drawSite(ctx, v, dpr);
   if (opt.grid) drawGrid(ctx, w, h, v, dpr);
   drawFootprints(ctx, v, dpr);
   const vx0 = -v.x / v.z, vy0 = -v.y / v.z, vx1 = (w - v.x) / v.z, vy1 = (h - v.y) / v.z;
@@ -964,7 +986,7 @@ function drawLiveTo(lx, DPR, V, W, Hh, keep) {
 const toWorld = (x, y) => [(x - V.x) / V.z, (y - V.y) / V.z];
 function centreView() { V.z = 1; V.x = W / 2; V.y = Hh / 2; }
 function zoomAt(sx, sy, f) {
-  const nz = clamp(V.z * f, 0.15, 8); const k = nz / V.z;
+  const nz = clamp(V.z * f, ZMIN, 8); const k = nz / V.z;
   V.x = sx - (sx - V.x) * k; V.y = sy - (sy - V.y) * k; V.z = nz;
 }
 
@@ -1306,7 +1328,7 @@ function moveGesture() {
   const v0 = gest.v0;
   let z = v0.z, ox = v0.x, oy = v0.y;
   if (cur.n > 1 && gest.base.d > 0) {
-    const nz = clamp(v0.z * cur.d / gest.base.d, 0.15, 8), k = nz / v0.z;
+    const nz = clamp(v0.z * cur.d / gest.base.d, ZMIN, 8), k = nz / v0.z;
     ox = gest.base.mx - (gest.base.mx - v0.x) * k; oy = gest.base.my - (gest.base.my - v0.y) * k; z = nz;
   }
   V.z = z; V.x = ox + dx; V.y = oy + dy;
@@ -1352,6 +1374,7 @@ function tapCanvas() {
 }
 let viewTimer = 0;
 function viewChanged() {
+  if (st) placeSiteTool();
   need(); if (T && !v3d) { camFromPlan(); render3D(); }
   if (guide === 'ruler' || guide === 'protractor') renderGuides();
   clearTimeout(viewTimer); viewTimer = setTimeout(() => { if (P) { P.view = { x: V.x - W / 2, y: V.y - Hh / 2, z: V.z }; dirty(true); } }, 600);
@@ -1849,6 +1872,7 @@ function record(sh, before) { H.push({ id: sh.id, before, after: sh.strokes.slic
 // Adding, copying, deleting or reordering layers is one step, with the blocks as they were.
 function recordLayers(before, active, bBefore) { H.push({ sheets: { before, after: P.sheets.slice() }, act: { before: active, after: P.active }, blocks: { before: bBefore, after: blocks().slice() } }); if (H.length > 300) H.shift(); F = []; dirty(); renderTL(); }
 function applyEntry(e, key) {
+  if (e.site) { P.site = serial(e.site[key]); siteChanged(); renderSitePop(); renderTop(); return; }
   const layers = () => { if (e.sheets) P.sheets = e.sheets[key].slice(); };
   if (key === 'after') layers();
   if (e.blk) {
@@ -1862,6 +1886,7 @@ function applyEntry(e, key) {
   if (T && (v3d || e.blocks)) build3D();
 }
 function undo() {
+  if (st) endSiteTool();
   // While editing a face: a shape or line drawn since the last push or pull comes off first.
   if (faceEd && !fgrip && !fdraw && !tf) {
     const st = faceEd.steps || [], top = st[st.length - 1];
@@ -1914,6 +1939,7 @@ async function addVersion(data) {
   await tx('versions', 'readwrite', os => os.add({ pid: data.id, time: Date.now(), data: copy }));
   const all = (await getAll('versions')).filter(v => v.pid === data.id).sort((a, b) => b.time - a.time);
   for (const v of all.slice(20)) await tx('versions', 'readwrite', os => os.delete(v.key));
+  sweepPics(await getAll('versions')).catch(() => {});
 }
 function blank(name) {
   const g = { id: uid(), name: 'Layer 1', height: 0, visible: true, strokes: [] };
@@ -1930,7 +1956,7 @@ function load(p) {
   for (const s of P.sheets) { s.strokes = s.strokes || []; if (!isFinite(s.height)) s.height = 0; }
   // Trace sheets from before layers keep their names and heights; the highest becomes the top layer.
   if (!P.layers) { P.sheets.sort((a, b) => a.height - b.height); P.layers = 1; }
-  stopSun(); H = []; F = []; if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
+  stopSun(); if (st) endSiteTool(); H = []; F = []; for (const [id, p] of pics) if (p.cv && !(P.site || []).some(s => s.pic === id)) pics.delete(id); if (tf) { sel = null; endTf(); } sel = null; noteDraft = null;
   if (P.view) { V.z = P.view.z; V.x = P.view.x + W / 2; V.y = P.view.y + Hh / 2; } else centreView();
   store.set('last', P.id);
   renderAll(); renderAreas(); need(); if (v3d) { frameAll(); build3D(); } else planScene();
@@ -1946,7 +1972,7 @@ function quickName() { const d = new Date(); return 'Sketch ' + d.toLocaleDateSt
 function extents(p) {
   let b = null;
   for (const sh of p.sheets) if (sh.visible) for (const s of sh.strokes) { if (unseen(s)) continue; const g = geom(s).bbox; b = b ? [Math.min(b[0], g[0]), Math.min(b[1], g[1]), Math.max(b[2], g[2]), Math.max(b[3], g[3])] : g.slice(); }
-  return b;
+  return b || (p === P ? siteBox() : null);   // with nothing drawn yet, the site plan alone
 }
 function renderPicture(w, h, scale, box, withGrid) {
   const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
@@ -1991,13 +2017,13 @@ function exportPNG(whole) {
   const c = renderPicture(w, h, whole ? 1 : 2, b, P.grid.style !== 'none' && !whole);
   c.toBlob(bl => bl && shareFile(bl, safe(P.name) + (whole ? ' drawing' : ' view') + '.png', whole ? 'Whole drawing' : 'This view'), 'image/png');
 }
-function exportFile() {
-  const data = serial(P); delete data.thumb;
+async function exportFile() {
+  const data = await withPics(serial(P)); delete data.thumb;
   shareFile(new Blob([JSON.stringify(data)], { type: 'application/json' }), safe(P.name) + '.ideate', 'Project file');
 }
 async function backupAll() {
   await saveNow();
-  const all = (await getAll('projects')).map(p => { const c = Object.assign({}, p); delete c.thumb; return c; });
+  const all = (await getAll('projects')).map(p => { const c = Object.assign({}, p); delete c.thumb; return c; }); for (const p of all) await withPics(p);
   const d = new Date();
   shareFile(new Blob([JSON.stringify({ format: 'ideate-backup', v: 1, projects: all })], { type: 'application/json' }), 'Ideate backup ' + d.toISOString().slice(0, 10) + '.ideate', 'Backup');
 }
@@ -2008,7 +2034,7 @@ $('#fileIn').addEventListener('change', async e => {
     const data = JSON.parse(await f.text());
     const list = data.format === 'ideate-backup' ? data.projects : [data];
     let last = null;
-    for (const p of list) { if (!p || !Array.isArray(p.sheets)) continue; const all = await getAll('projects'); if (all.some(x => x.id === p.id)) p.id = uid(); await tx('projects', 'readwrite', os => os.put(p)); last = p; }
+    for (const p of list) { if (!p || !Array.isArray(p.sheets)) continue; const all = await getAll('projects'); if (all.some(x => x.id === p.id)) p.id = uid(); await takePics(p); await tx('projects', 'readwrite', os => os.put(p)); last = p; }
     if (!last) throw new Error('not an Ideate file');
     toast(list.length > 1 ? 'Brought in ' + list.length + ' projects' : 'Opened ' + last.name);
     closeModals(); load(last);
@@ -2023,7 +2049,7 @@ function renderTL() {
 }
 function renderTop() {
   const btn = ([k, label, later]) => {
-    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'sun' && (sunLit() || $('#sunPop').classList.contains('open'))) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
+    const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'sun' && (sunLit() || $('#sunPop').classList.contains('open'))) || (k === 'site' && ((P && (P.site || []).some(s => s.on)) || $('#sitePop').classList.contains('open'))) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
     return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}${k === 'snap' && snapLit() ? ' lit' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-expanded="${$('#snapPop').classList.contains('open')}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   };
   $('#top').innerHTML = TOPGROUPS.map(([name, items]) => `<div class="tgrp" role="group" aria-label="${name}">${items.map(btn).join('')}</div>`).join('');
@@ -2035,10 +2061,10 @@ function renderTop() {
   const ev = $('#elevTag'); if (ev) { ev.classList.toggle('open', !!(v3d && T && T.cam.elev)); if (T && T.cam.elev) ev.innerHTML = `<span>${T.cam.elev === 'T' ? 'Plan, from above' : T.cam.elev === 'B' ? 'From below' : ELEV[T.cam.elev].name + ' elevation'}</span><button class="sb2" data-act="elevOff" aria-label="Leave the elevation">×</button>`; }
   $('#hint').innerHTML = MARK;
 }
-function popOpen() { return ['#snapPop', '#gridPop', '#sunPop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
+function popOpen() { return ['#snapPop', '#gridPop', '#sunPop', '#sitePop', '#exportPop', '#sheetMenu', '#viewsPop'].some(s => $(s).classList.contains('open')); }
 function closePops(keep) {
   let ch = false;
-  for (const s of ['#snapPop', '#gridPop', '#sunPop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
+  for (const s of ['#snapPop', '#gridPop', '#sunPop', '#sitePop', '#exportPop', '#sheetMenu', '#viewsPop']) if (s !== keep && $(s).classList.contains('open')) { $(s).classList.remove('open'); ch = true; }
   if (panel && keep !== 'panel') { panel = null; ch = true; renderPanel(); renderRail(); }
   if (ch) renderTop();
 }
@@ -2064,6 +2090,7 @@ function topAction(k) {
   if (k === 'views') { if (!v3d) { toast('Views work in 3D. Tap 3D first'); return; } openViews('views', $('#vcube [data-v=views]') || $('#vcube')); return; }
   if (k === 'grid') { const o = !$('#gridPop').classList.contains('open'); closePops('#gridPop'); $('#gridPop').classList.toggle('open', o); if (o) { renderGridPop(); anchorUnder($('#gridPop'), 'grid'); } renderTop(); return; }
   if (k === 'sun') { const o = !$('#sunPop').classList.contains('open'); closePops('#sunPop'); $('#sunPop').classList.toggle('open', o); if (o) { if (!P.sun) setSun({}); renderSunPop(); anchorUnder($('#sunPop'), 'sun'); } renderTop(); return; }
+  if (k === 'site') { const o = !$('#sitePop').classList.contains('open'); closePops('#sitePop'); $('#sitePop').classList.toggle('open', o); if (o) { renderSitePop(); anchorUnder($('#sitePop'), 'site'); } renderTop(); return; }
   if (k === 'export') { const o = !$('#exportPop').classList.contains('open'); closePops('#exportPop'); $('#exportPop').classList.toggle('open', o); if (o) { renderExportPop(); anchorUnder($('#exportPop'), 'export'); } renderTop(); }
 }
 // The magnet is lit while anything snaps.
@@ -2419,7 +2446,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.44 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.45 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2479,7 +2506,7 @@ document.addEventListener('click', async e => {
     case 'undo': undo(); break;
     case 'redo': redo(); break;
     case 'settings': openSettings(); break;
-    case 'plan': v3d ? backToPlan() : enter3D(); break;
+    case 'plan': if (st) endSiteTool(); v3d ? backToPlan() : enter3D(); break;
     case 'cam': if (T.cam.elev) leaveElev(true); T.cam.axo = v === 'axo'; renderTop(); renderViews(); render3D(); break;
     case 'elev': goElev(v); break;
     case 'elevOff': leaveElev(); break;
@@ -2490,6 +2517,12 @@ document.addEventListener('click', async e => {
     case 'lensSet': if (T.cam.elev) leaveElev(); T.cam.axo = false; setLens(+v); renderTop(); renderViews(); break;
     case 'viewSave': { const n = await ask('Name this view', 'View ' + ((P.views || []).length + 1)); if (!n || !n.trim()) break; P.views = (P.views || []).concat([{ id: uid(), name: n.trim(), cam: Object.assign({}, T.cam), line: !!T.lineStyle, sun: P.sun ? Object.assign({}, P.sun) : null, thumb: viewThumb() }]); dirty(); renderViews(); toast('Saved ' + n.trim()); break; }
     case 'viewGo': { const x = (P.views || []).find(q => q.id === v); if (!x) break; T.cam = Object.assign({ elev: null, two: false, lens: 33 }, x.cam); T.lineStyle = !!x.line; if (x.sun) { stopSun(); P.sun = Object.assign({}, x.sun); dirty(); renderSunPop(); } build3D(); renderTop(); renderViews(); render3D(); break; }
+    case 'siteFile': $('#siteIn').click(); break;
+    case 'siteEye': siteEdit(l => { const s = l.find(q => q.id === v); s.on = !s.on; }); break;
+    case 'siteDel': { const s = siteOf(v); siteEdit(l => l.splice(l.findIndex(q => q.id === v), 1)); toast(s.name + ' removed. Undo brings it back'); break; }
+    case 'siteScale': startSiteTool(v, 'scale'); break;
+    case 'siteMove': startSiteTool(v, 'move'); break;
+    case 'siteDone': endSiteTool(); break;
     case 'sunOn': setSun({ on: !P.sun.on }); renderSunPop(); renderTop(); break;
     case 'sunDay': setSun({ m: +v, d: 21 }); renderSunPop(); break;
     case 'sunPlay': if (sunPlay) stopSun(); else playSun(); break;
@@ -2952,7 +2985,7 @@ function init3D() {
   const c = document.createElement('canvas'); c.id = 'three'; c.setAttribute('aria-label', '3D view');
   document.body.insertBefore(c, $('#tl'));
   const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: false });
-  r.setPixelRatio(PR3());
+  r.setPixelRatio(PR3()); r.setSize(innerWidth, innerHeight, false);   // the plan shows it too, before 3D is ever opened
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const persp = new THREE.PerspectiveCamera(40, 1, 0.1, 20000), ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, -5000, 5000);
@@ -3075,7 +3108,7 @@ function build3D() {
       gCand.add(m);
     }
   }
-  placeSun(); T.built = true; builtKey = sketchKey();
+  siteScene(); placeSun(); T.built = true; builtKey = sketchKey();
   if (v3d) sheets3Update();
   render3D();
 }
@@ -4763,7 +4796,7 @@ function camFromPlan() {
 }
 function planFromCam() {
   const c = T.cam, half = c.d * Math.tan(fovOf(c.lens || 33) * Math.PI / 360);
-  V.z = clamp((Hh / 2) / (half * PXM), 0.15, 8); V.x = W / 2 - c.tx * PXM * V.z; V.y = Hh / 2 - c.tz * PXM * V.z;
+  V.z = clamp((Hh / 2) / (half * PXM), ZMIN, 8); V.x = W / 2 - c.tx * PXM * V.z; V.y = Hh / 2 - c.tz * PXM * V.z;
 }
 // Plan to 3D: the view tilts up out of the plan. 3D to plan: it settles back down, north up, then the plan takes over.
 // The scene under the plan: loaded with the project, so blocks show in plan and the cube is always there.
@@ -6784,6 +6817,197 @@ $('#dims').addEventListener('click', e => {
   askNum(b, d.kind === 'rad' ? 'Radius' : d.kind === 'h' ? 'Height' : 'Length', ', in metres', d.v / PXM, v => { if (Math.abs(v * PXM - d.v) < 1e-3 * PXM * 0.5) return; if (d.set(v * PXM) === false) toast(d.kind === 'rad' ? 'That radius doesn\'t fit here' : 'There is no room for that size here'); });
   dimOn = d.key; placeDims();
 });
+/* ---------- Site plan ----------
+   Pictures under the drawing, from an image or a PDF page. P.site lists them, lowest first:
+   { id, name, pic, x, y, w, ar, a, op, on, set, paper }. x, y: the middle, w: the width (plan units); ar: height over width;
+   a: turned clockwise, in degrees; set: its scale is known; paper: the width of a PDF page in metres.
+   The pictures themselves are kept apart from the project, in a database of their own, so saving a stroke stays quick. */
+const siteOf = id => (P.site || []).find(s => s.id === id), siteTurn = s => s.a || 0;
+const PIC_AREA = 16e6, PIC_SIDE = 5600;   // the largest canvas an iPad allows is 16.7 million pixels
+let picDB = null; const pics = new Map();   // id → { blob, cv, wait }
+function openPics() {
+  if (!picDB) picDB = new Promise(res => { try { const rq = indexedDB.open('ideate-pics', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('pics', { keyPath: 'id' }); rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); } catch (e) { res(null); } });
+  return picDB;
+}
+async function picStore(mode, fn) {
+  const d = await openPics(); if (!d) return null;
+  return new Promise((res, rej) => { try { const t = d.transaction('pics', mode), r = fn(t.objectStore('pics')); t.oncomplete = () => res(r ? r.result : null); t.onerror = t.onabort = () => rej(t.error); } catch (e) { rej(e); } });
+}
+async function putPic(blob, id = uid()) { pics.set(id, { blob }); const buf = await blob.arrayBuffer(); await picStore('readwrite', os => os.put({ id, type: blob.type, buf, time: Date.now() })); return id; }
+async function getPic(id) { const p = pics.get(id); if (p && p.blob) return p.blob; const r = await picStore('readonly', os => os.get(id)).catch(() => null); return r ? new Blob([r.buf], { type: r.type }) : null; }
+const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+const fitPic = (w, h) => Math.min(1, PIC_SIDE / Math.max(w, h), Math.sqrt(PIC_AREA / (w * h)));
+function loadImg(blob) { return new Promise((res, rej) => { const url = URL.createObjectURL(blob), im = new Image(); im.onload = () => { res(im); setTimeout(() => URL.revokeObjectURL(url), 5000); }; im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); }; im.src = url; }); }
+// The picture ready to draw. Asked for before it is there, it is fetched and everything is drawn again once it is.
+function picCanvas(id) {
+  let p = pics.get(id); if (p && p.cv) return p.cv; if (!p) pics.set(id, p = {}); if (p.wait || p.gone) return null;
+  p.wait = getPic(id).then(async b => { if (!b) throw 0; p.blob = b; const im = await loadImg(b), c = newCanvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0); p.cv = c; }).catch(() => { p.gone = true; }).then(() => { p.wait = null; siteChanged(true); renderSitePop(); });
+  return null;
+}
+// Pictures no project, saved version or undo step uses any more are let go.
+async function sweepPics(versions) {
+  const used = new Set(), add = l => (l || []).forEach(s => used.add(s.pic)); add(P && P.site); for (const e of H.concat(F)) if (e.site) { add(e.site.before); add(e.site.after); }
+  for (const v of versions) add(v.data && v.data.site); for (const p of await getAll('projects')) add(p.site);
+  const keys = await picStore('readonly', os => os.getAllKeys()) || []; for (const k of keys) if (!used.has(k) && !pics.has(k)) await picStore('readwrite', os => os.delete(k));
+}
+// A project file or backup carries its pictures with it.
+const blobURL = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+async function withPics(p) { if (!p.site || !p.site.length) return p; p.pics = {}; for (const s of p.site) { const b = await getPic(s.pic); if (b) p.pics[s.pic] = await blobURL(b); } return p; }
+async function takePics(p) { const l = p.pics; delete p.pics; for (const id in l || {}) if (/^data:image\//.test(l[id])) await putPic(dataBlob(l[id]), id); }
+function dataBlob(u) { const i = u.indexOf(','), s = atob(u.slice(i + 1)), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); return new Blob([a], { type: u.slice(5, u.indexOf(';')) }); }
+
+/* Drawing it: on the ground of the 3D scene, which also lies under the plan, or on the plan's own canvas for pictures sent out. */
+function drawSite(ctx, v, dpr) {
+  for (const s of P.site || []) {
+    const c = s.on && picCanvas(s.pic); if (!c) continue;
+    ctx.save(); ctx.setTransform(dpr * v.z, 0, 0, dpr * v.z, dpr * v.x, dpr * v.y); ctx.translate(s.x, s.y); ctx.rotate(siteTurn(s) * Math.PI / 180); ctx.globalAlpha = s.op; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(c, -s.w / 2, -s.w * s.ar / 2, s.w, s.w * s.ar); ctx.restore();
+  }
+}
+function siteScene() {
+  const THREE = T.THREE, list = (P.site || []).filter(s => s.on), g = T.gSite || (T.gSite = new THREE.Group()), keep = new Set(); if (!g.parent) T.scene.add(g);
+  list.forEach((s, i) => {
+    const c = picCanvas(s.pic); if (!c) return; let m = g.children.find(o => o.userData.id === s.id && o.userData.pic === s.pic);
+    if (!m) {
+      const max = T.r.capabilities.maxTextureSize, k = Math.min(1, max / Math.max(c.width, c.height)); let t = c; if (k < 1) { t = newCanvas(c.width * k, c.height * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); }
+      const tex = new THREE.CanvasTexture(t); tex.anisotropy = T.r.capabilities.getMaxAnisotropy(); if (!T.r.capabilities.isWebGL2) { tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; }
+      const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+      m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.userData = { id: s.id, pic: s.pic }; g.add(m);
+    }
+    keep.add(m); m.material.opacity = s.op; m.renderOrder = -20 + i; m.position.set(s.x / PXM, -0.02, s.y / PXM); m.rotation.y = -siteTurn(s) * Math.PI / 180; m.scale.set(s.w / PXM, 1, s.w * s.ar / PXM);
+  });
+  for (const m of g.children.slice()) if (!keep.has(m)) { g.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
+}
+function siteChanged(quiet) { if (!P) return; if (T) { siteScene(); render3D(); } need(); placeSiteTool(); if (!quiet) dirty(); }
+function recordSite(before) { H.push({ site: { before, after: serial(P.site || []) } }); if (H.length > 300) H.shift(); F = []; renderTL(); }
+// One change as one undo step.
+function siteEdit(fn) { const before = serial(P.site || []); P.site = serial(before); fn(P.site); recordSite(before); siteChanged(); renderSitePop(); renderTop(); }
+function siteBox() {
+  let b = null; for (const s of P.site || []) if (s.on) { const a = siteTurn(s) * Math.PI / 180, h = s.w * s.ar, X = (Math.abs(Math.cos(a)) * s.w + Math.abs(Math.sin(a)) * h) / 2, Y = (Math.abs(Math.sin(a)) * s.w + Math.abs(Math.cos(a)) * h) / 2, q = [s.x - X, s.y - Y, s.x + X, s.y + Y]; b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] : q; }
+  return b;
+}
+const len = m => (m >= 100 ? Math.round(m) : Math.round(m * 10) / 10) + ' m';
+
+/* The menu under the top bar's site plan button */
+function renderSitePop() {
+  const el = $('#sitePop'); if (!P || !el.classList.contains('open')) return; const l = P.site || [];
+  el.innerHTML = `<span class="lbl">Site plan</span>
+  <div class="two"><button class="pill" data-act="siteFile">${LINE.image}Add an image or PDF</button></div>
+  ${l.slice().reverse().map(s => { const gone = (pics.get(s.pic) || {}).gone; return `<div class="sit${s.on ? '' : ' off'}"><div class="row"><span class="nm"><b>${esc(s.name)}</b><span class="sub">${gone ? 'The picture is missing' : s.set ? len(s.w / PXM) + ' × ' + len(s.w * s.ar / PXM) : 'Scale not set yet'}</span></span>
+    <button class="sb" data-act="siteEye" data-v="${s.id}" aria-label="${s.on ? 'Hide' : 'Show'} ${esc(s.name)}">${s.on ? LINE.eye : LINE.eyeOff}</button><button class="sb" data-act="siteDel" data-v="${s.id}" aria-label="Remove ${esc(s.name)}">${LINE.trash}</button></div>
+    <div class="row"><input type="range" data-sop="${s.id}" min="5" max="100" step="5" value="${Math.round(s.op * 100)}" aria-label="Opacity of ${esc(s.name)}"><span class="sub pc">${Math.round(s.op * 100)}%</span></div>
+    <div class="two"><button class="pill${s.set ? '' : ' dark'}" data-act="siteScale" data-v="${s.id}">${SITE_IC.scale}Set scale</button><button class="pill" data-act="siteMove" data-v="${s.id}">${SITE_IC.move}Move</button></div></div>`; }).join('')}
+  ${l.length ? '' : '<div class="sub">Bring in a site plan and set its scale. It lies under the drawing, in plan and in 3D.</div>'}`;
+  el.querySelectorAll('[data-sop]').forEach(i => i.addEventListener('input', () => { const s = siteOf(i.dataset.sop); if (!s) return; s.op = i.value / 100; i.parentNode.querySelector('.pc').textContent = i.value + '%'; siteChanged(); }));
+}
+const SITE_IC = { scale: toolIc('<path d="M4 8v8M20 8v8M4 12h16M7 9.5L4 12l3 2.5M17 9.5l3 2.5-3 2.5"/>'), move: toolIc('<path d="M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/>') };
+
+/* Bringing in an image or a PDF page */
+const busy = t => { const el = $('#toast'); clearTimeout(toastT); el.textContent = t; el.classList.toggle('show', !!t); };
+let pdfLib = null;
+const loadPdf = () => pdfLib || (pdfLib = import('./pdf.min.js').then(m => { m.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js', document.baseURI).href; return m; }).catch(e => { pdfLib = null; throw e; }));
+async function pdfPage(doc, n, scale) {   // scale: a number, or none for as sharp as a kept picture may be
+  const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), k = scale || Math.min(PIC_SIDE / Math.max(v1.width, v1.height), Math.sqrt(PIC_AREA / (v1.width * v1.height)), 12), vp = pg.getViewport({ scale: k }), c = newCanvas(vp.width, vp.height);
+  await pg.render({ canvasContext: c.getContext('2d'), viewport: vp, background: '#ffffff' }).promise; return { cv: c, paper: v1.width * (pg.userUnit || 1) * 0.0254 / 72 };
+}
+function pickPage(doc) {
+  if (doc.numPages === 1) return Promise.resolve(1); const n = Math.min(doc.numPages, 60);
+  return new Promise(res => {
+    let open = true; dialog(`<h3>Which page?</h3><div class="pages">${Array.from({ length: n }, (_, i) => `<button data-dlg="${i + 1}" aria-label="Page ${i + 1}"><span></span>${i + 1}</button>`).join('')}</div><div class="btns"><button class="pill" data-dlg="cancel">Cancel</button></div>`, a => { open = false; res(+a || 0); });
+    (async () => { for (let i = 1; i <= n && open; i++) { try { const { cv } = await pdfPage(doc, i, 240 / (await doc.getPage(i)).getViewport({ scale: 1 }).width); const b = $('#dlgBody .pages') && $(`#dlgBody [data-dlg="${i}"] span`); if (open && b) b.appendChild(cv); } catch (e) {} } })();
+  });
+}
+const toBlob = (c, type, q) => new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('picture')), type, q));
+// Line drawings keep best as PNG; a photo, or a PNG that comes out large, as JPEG.
+async function packPic(c, photo) { if (!photo) { const b = await toBlob(c, 'image/png'); if (b.size < 6e6) return b; } return toBlob(c, 'image/jpeg', 0.9); }
+async function bringSite(f) {
+  const pdf = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name), own = P; let c, paper;
+  try {
+    busy('Opening ' + f.name);
+    if (pdf) {
+      const lib = await loadPdf(), task = lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }), doc = await task.promise;
+      try { busy(''); const n = await pickPage(doc); if (!n) return; busy('Drawing the page'); await new Promise(r => setTimeout(r, 30)); ({ cv: c, paper } = await pdfPage(doc, n)); } finally { task.destroy(); }
+    } else { const im = await loadImg(f), w = im.naturalWidth || 1600, h = im.naturalHeight || 1200, k = fitPic(w, h); c = newCanvas(w * k, h * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); }
+  } catch (e) { busy(''); toast(e && e.name === 'PasswordException' ? 'That PDF needs a password' : "That file couldn't be opened"); return; }
+  try {
+    const id = await putPic(await packPic(c, /jpe?g|heic|heif/i.test(f.type))); pics.get(id).cv = c; if (P !== own) return; busy(''); await planFirst(); if (P !== own) return;
+    // To begin with it fills most of the view; its true size comes with the scale.
+    const ar = c.height / c.width, w = Math.min(W * 0.62, Hh * 0.62 / ar) / V.z, s = { id: uid(), name: f.name.replace(/\.[a-z0-9]+$/i, '') || 'Site plan', pic: id, x: (W / 2 - V.x) / V.z, y: (Hh / 2 - V.y) / V.z, w, ar, a: 0, op: 0.7, on: true }; if (paper) s.paper = paper;
+    siteEdit(l => l.push(s)); startSiteTool(s.id, 'scale');
+  } catch (e) { busy(''); toast("The picture couldn't be kept: " + (e && e.message || 'no room')); }
+}
+// Setting out happens in plan; from 3D the view goes down to it first.
+async function planFirst() { if (!v3d) return; backToPlan(); for (let i = 0; i < 60 && v3d; i++) await new Promise(r => setTimeout(r, 50)); }
+
+/* Setting the scale, and moving. st: { id, mode, a, b, before, len }: a and b, the two ends, in parts of the picture's width and height,
+   so they stay on what they were put on whatever size it takes. */
+let st = null;
+const sitePt = (s, q) => { const a = siteTurn(s) * Math.PI / 180, x = (q[0] - 0.5) * s.w, y = (q[1] - 0.5) * s.w * s.ar; return [s.x + x * Math.cos(a) - y * Math.sin(a), s.y + x * Math.sin(a) + y * Math.cos(a)]; };
+const siteUV = (s, w) => { const a = siteTurn(s) * Math.PI / 180, x = w[0] - s.x, y = w[1] - s.y; return [(x * Math.cos(a) + y * Math.sin(a)) / s.w + 0.5, (-x * Math.sin(a) + y * Math.cos(a)) / (s.w * s.ar) + 0.5]; };
+const onScr = w => [w[0] * V.z + V.x, w[1] * V.z + V.y];
+async function startSiteTool(id, mode) {
+  if (st) endSiteTool(); closePops(); await planFirst(); const s = siteOf(id); if (!s) return; if (guide) setGuide(null); if (sel) clearSel(); if (draft) { draft = null; }
+  if (!s.on) { s.on = true; siteChanged(); }
+  st = { id, mode, a: [0.25, 0.5], b: [0.75, 0.5], before: serial(P.site), ptr: new Map() }; document.body.classList.add('placing'); $('#siteOv').classList.toggle('move', mode === 'move'); renderSiteBar(); placeSiteTool();
+}
+function endSiteTool() {
+  if (!st) return; const was = st.before; st = null; document.body.classList.remove('placing'); npClose(); if (JSON.stringify(was) !== JSON.stringify(P.site)) { recordSite(was); dirty(); } placeSiteTool(); renderTop(); renderSitePop();
+}
+const siteLen = () => { const s = siteOf(st.id), a = sitePt(s, st.a), b = sitePt(s, st.b); return D(a[0] - b[0], a[1] - b[1]) / PXM; };
+// A new size keeps the first end where it is on the paper, and the picture where it is on the screen: the grid and the drawing change beside it.
+function siteResize(f) {
+  const s = siteOf(st.id); if (!(f > 0) || !isFinite(f)) return; const w = s.w * f; if (w < 0.5 * PXM || w > 20000 * PXM) { toast('That would make it ' + len(w / PXM) + ' wide. Check the length'); renderSiteBar(); return; }
+  const c = sitePt(s, st.a), at = onScr(c); s.x = c[0] + (s.x - c[0]) * f; s.y = c[1] + (s.y - c[1]) * f; s.w = w; s.set = true; V.z = clamp(V.z / f, ZMIN, 8); V.x = at[0] - c[0] * V.z; V.y = at[1] - c[1] * V.z;
+  siteChanged(); viewChanged(); renderSiteBar();
+}
+function renderSiteBar() {
+  const el = $('#siteBar'); if (!st) return; const s = siteOf(st.id), num = (id, name, v, w, x = '') => `<input class="num" id="${id}" type="number" inputmode="decimal" value="${v}" aria-label="${name}" style="width:${w}px" ${x}>`;
+  el.innerHTML = st.mode === 'scale' ? `<span class="tip">Put the two ends on a known length</span><span class="gp">${num('stLen', 'Length between the two ends, in metres', s.set ? npFmt(Math.round(siteLen() * 100) / 100) : '', 84, 'placeholder="?" step="0.01"')}<span class="sub">m</span></span>
+    ${s.paper ? `<span class="gp"><span class="or">or its scale, 1 :</span>${num('stOne', 'Scale of the PDF, one to', s.set ? Math.round(s.w / PXM / s.paper) : '', 74, 'placeholder="?" step="1" data-int="1"')}</span>` : ''}`
+    : `<span class="tip">Drag it into place</span><span class="sub">Turn</span><input type="range" id="stTurnS" min="-180" max="180" step="0.5" value="${near180(s.a || 0)}" aria-label="Turn, clockwise">${num('stTurn', 'Turn clockwise, in degrees', near180(s.a || 0), 64, 'step="0.1"')}<span class="sub">°</span>`;
+  el.innerHTML += `<button class="ib go" data-act="siteDone" aria-label="Done" title="Done">${LINE.check}</button>`;
+  const on = (q, f, t = 'change') => { const e = $(q); if (e) e.addEventListener(t, () => { const v = parseFloat(e.value); if (isFinite(v)) f(v, e); }); };
+  on('#stLen', v => { const l = siteLen(); if (v > 0 && l > 0) siteResize(v / l); else { toast('Type a length above 0'); renderSiteBar(); } }); on('#stOne', v => { if (v > 0) siteResize(s.paper * v * PXM / s.w); else renderSiteBar(); });
+  const turn = v => { siteOf(st.id).a = Math.round(near180(v) * 100) / 100; siteChanged(); }; on('#stTurn', v => { turn(v); renderSiteBar(); });
+  on('#stTurnS', (v, e) => { const c = Math.round(v / 45) * 45; if (Math.abs(v - c) < 2) e.value = v = c; turn(v); $('#stTurn').value = near180(v); }, 'input');
+}
+const near180 = v => { v = ((v + 180) % 360 + 360) % 360 - 180; return v === -180 ? 180 : Math.round(v * 100) / 100; };
+// The two ends, the line between them and, while one is dragged, a magnifier above the finger.
+function placeSiteTool() {
+  const ov = $('#siteOv'); if (!ov) return; const s = st && siteOf(st.id); if (st && !s) { st = null; document.body.classList.remove('placing'); } if (!st) return;
+  const svg = ov.firstElementChild; if (st.mode === 'move') { const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(u => onScr(sitePt(s, u)).map(v => v.toFixed(1)).join()); svg.innerHTML = `<polygon points="${q.join(' ')}" class="ed"/>`; $('#loupe').style.display = 'none'; return; }
+  const A = onScr(sitePt(s, st.a)), B = onScr(sitePt(s, st.b)), ring = (p, k) => `<g data-end="${k}"><circle cx="${p[0]}" cy="${p[1]}" r="17" class="rg2"/><circle cx="${p[0]}" cy="${p[1]}" r="17" class="rg"/><path d="M${p[0] - 24} ${p[1]}h16M${p[0] + 8} ${p[1]}h16M${p[0]} ${p[1] - 24}v16M${p[0]} ${p[1] + 8}v16" class="rg"/><circle cx="${p[0]}" cy="${p[1]}" r="1.6" class="dt2"/></g>`;
+  svg.innerHTML = `<path d="M${A}L${B}" class="ln2"/><path d="M${A}L${B}" class="ln"/>${ring(A, 'a')}${ring(B, 'b')}`;
+  const l = $('#loupe'), g = st.drag, cv = picCanvas(s.pic); if (!g || !cv) { l.style.display = 'none'; return; }
+  const u = st[g.end], p = g.end === 'a' ? A : B, R = 60, k = Math.max(0.6, 3 * V.z * s.w / cv.width), x = l.getContext('2d'), d = DPR; if (l.width !== 2 * R * d) l.width = l.height = 2 * R * d;
+  x.setTransform(d, 0, 0, d, 0, 0); x.fillStyle = dark ? '#17171A' : '#F6F4EF'; x.fillRect(0, 0, 2 * R, 2 * R); x.save(); x.translate(R, R); x.rotate(siteTurn(s) * Math.PI / 180); x.scale(k, k); x.drawImage(cv, -u[0] * cv.width, -u[1] * cv.height); x.restore();
+  x.strokeStyle = '#F26B1D'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(R, 0); x.lineTo(R, R - 5); x.moveTo(R, R + 5); x.lineTo(R, 2 * R); x.moveTo(0, R); x.lineTo(R - 5, R); x.moveTo(R + 5, R); x.lineTo(2 * R, R); x.stroke();
+  l.style.display = 'block'; l.style.left = clamp(p[0] - R, 8, W - 2 * R - 8) + 'px'; l.style.top = (p[1] - 2 * R - 44 > 84 ? p[1] - 2 * R - 44 : p[1] + 50) + 'px';
+}
+{
+  const ov = document.createElement('div'); ov.id = 'siteOv'; ov.innerHTML = '<svg></svg>'; document.body.insertBefore(ov, $('#tl')); const lp = document.createElement('canvas'); lp.id = 'loupe'; lp.setAttribute('aria-hidden', 'true'); document.body.appendChild(lp);
+  // One finger moves an end, the picture or the view, two pinch the view; the Pencil or a mouse can also draw the length afresh.
+  const two = () => { const [p, q] = [...st.ptr.values()]; return { d: Math.max(1, D(p[0] - q[0], p[1] - q[1])), m: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] }; }, W2 = p => [(p[0] - V.x) / V.z, (p[1] - V.y) / V.z];
+  const begin = () => { st.drag = null; st.hold = st.ptr.size === 2 ? Object.assign(two(), { v: Object.assign({}, V) }) : null; };
+  ov.addEventListener('pointerdown', e => {
+    if (!st || e.button > 0) return; e.preventDefault(); npClose(); try { ov.setPointerCapture(e.pointerId); } catch (_) {} const p = [e.clientX, e.clientY], s = siteOf(st.id); if (st.ptr.size >= 2) return; st.ptr.set(e.pointerId, p); begin(); if (st.ptr.size === 2) { placeSiteTool(); return; }
+    if (st.mode === 'move') { const u = siteUV(s, W2(p)); st.drag = u[0] > 0 && u[0] < 1 && u[1] > 0 && u[1] < 1 ? { s0: [s.x, s.y], p } : { v: Object.assign({}, V), p }; return; }
+    const d = ['a', 'b'].map(k => { const q = onScr(sitePt(s, st[k])); return [D(q[0] - p[0], q[1] - p[1]), k, q]; }).sort((x, y) => x[0] - y[0])[0];
+    if (d[0] < 34) st.drag = { end: d[1], off: [d[2][0] - p[0], d[2][1] - p[1]] }; else if (e.pointerType !== 'touch') { st.a = siteUV(s, W2(p)); st.b = st.a.slice(); st.drag = { end: 'b', off: [0, 0], fresh: true }; } else st.drag = { v: Object.assign({}, V), p };
+    placeSiteTool();
+  });
+  ov.addEventListener('pointermove', e => {
+    if (!st || !st.ptr.has(e.pointerId)) return; const p = [e.clientX, e.clientY], s = siteOf(st.id); st.ptr.set(e.pointerId, p); const g = st.drag, h = st.hold;
+    if (h) { const n = two(), z = clamp(h.v.z * n.d / h.d, ZMIN, 8), k = z / h.v.z; V.z = z; V.x = n.m[0] - (h.m[0] - h.v.x) * k; V.y = n.m[1] - (h.m[1] - h.v.y) * k; viewChanged(); }
+    else if (!g) return; else if (g.end) { st[g.end] = siteUV(s, W2([p[0] + g.off[0], p[1] + g.off[1]])); placeSiteTool(); }
+    else if (g.v) { V.x = g.v.x + p[0] - g.p[0]; V.y = g.v.y + p[1] - g.p[1]; viewChanged(); } else { s.x = g.s0[0] + (p[0] - g.p[0]) / V.z; s.y = g.s0[1] + (p[1] - g.p[1]) / V.z; siteChanged(); }
+  });
+  const up = e => { if (!st || !st.ptr.delete(e.pointerId)) return; const g = st.drag, s = siteOf(st.id); if (g && g.fresh && siteLen() * PXM * V.z < 20) { st.a = [0.25, 0.5]; st.b = [0.75, 0.5]; } begin(); placeSiteTool(); if (g && g.end && s.set) renderSiteBar(); };
+  ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', up);
+  ov.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01)); else { V.x -= e.deltaX; V.y -= e.deltaY; } viewChanged(); }, { passive: false });
+}
+$('#siteIn').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) bringSite(f); });
+
 /* ---------- Start ---------- */
 (async function start() {
   resize(); applyTheme(); placeGuides();

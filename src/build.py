@@ -79,3 +79,6 @@ T3 = vendor('three.min.js', '/home/claude/three-lib/node_modules/three/build/thr
 print(len(single))
 for f in ['manifold.js', 'manifold.wasm']:
     for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, '/home/claude/manifold/node_modules/manifold-3d/' + f), d + '/' + f)
+# pdf.js 4.10.38 (the legacy build, renamed .js), fetched only when a PDF is brought in.
+for f in ['pdf.min.js', 'pdf.worker.min.js']:
+    for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, ''), d + '/' + f)
