@@ -1,4 +1,4 @@
-"""The top bar is in groups with a hairline between them (0.9.25).
+"""The top bar is in groups with a hairline between them (0.9.25), with room between the buttons and none that does nothing (0.9.46).
  1. The groups and their order; every button is there once.
  2. The gap between two groups is wider than the gap inside one, and no hairline is left with nothing beside it.
  3. The bar clears both corners on each iPad size, in plan and 3D, and every working button can be tapped.
@@ -7,8 +7,8 @@ Pictures: OUT (default /tmp/tb)/*.png."""
 import asyncio, os, subprocess, sys, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); SITE = os.environ.get('SITE') or os.path.join(HERE, '..', 'dist', 'site'); PORT = 8837; OUT = os.environ.get('OUT') or '/tmp/tb'
-WANT = [['layers', 'diagram'], ['snap', 'grid'], ['floors', 'areas', 'dims'], ['views', 'section', 'sun', 'site'], ['export']]
-SIZES = [(1366, 1024), (1204, 1000), (1194, 834), (1041, 800), (1040, 800), (1024, 1366), (834, 1194), (821, 1180), (820, 1180), (744, 1133), (694, 834)]
+WANT = [['layers'], ['snap', 'grid'], ['floors', 'areas', 'dims'], ['views', 'sun', 'site'], ['export']]
+SIZES = [(1366, 1024), (1204, 1000), (1194, 834), (1041, 800), (1040, 800), (1024, 1366), (834, 1194), (821, 1180), (820, 1180), (880, 1000), (819, 1000), (761, 1000), (744, 1133), (694, 834)]
 BAR = """() => { const box = q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.right]; };
   const bs = [...document.querySelectorAll('#top .ib')].map(b => { const r = b.getBoundingClientRect(); return { k: b.dataset.k, g: [...document.querySelectorAll('#top .tgrp')].indexOf(b.closest('.tgrp')), l: r.left, r: r.right, w: r.width, hit: r.width > 0 && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; });
   return { tl: box('#tl'), top: box('#top'), tr: box('#tr'), bs }; }"""
@@ -32,6 +32,7 @@ async def main():
                     check(n + 'every button can be tapped', all(x['hit'] and x['w'] >= 37 for x in vis), vis)
                     gaps = [(a['g'] != c['g'], c['l'] - a['r']) for a, c in zip(vis, vis[1:])]; inside = [g for s, g in gaps if not s]; between = [g for s, g in gaps if s]
                     check(n + 'groups stand apart', len(between) == 4 and min(between) >= max(inside) + 4, gaps)
+                    if w >= 820: check(n + 'buttons side by side have room between them', min(inside) >= 5, inside)
                     if not in3d: await pg.screenshot(path=f'{OUT}/bar_{w}.png', clip={'x': 0, 'y': 0, 'width': w, 'height': 90})
                 await pg.set_viewport_size({'width': 1204, 'height': 1000})
             for k, pop in (('snap', '#snapPop'), ('grid', '#gridPop'), ('export', '#exportPop')):

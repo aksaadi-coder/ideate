@@ -30,11 +30,12 @@ svg{display:block}
 .ib.on{background:var(--soft)}
 .ib.off svg{opacity:.38}
 #top [data-k=snap].lit{color:#D9580F}.dark #top [data-k=snap].lit{color:#FF9A5C}
-/* Upright, the bar shares its row with the corners: closer buttons, and on a small screen only those that work. */
-#top .tgrp{display:flex;gap:2px;align-items:center}
-#top .tgrp+.tgrp::before{content:'';width:1px;height:24px;margin:0 5px;background:var(--hair)}
-@media (max-width:1040px){#top .tgrp{gap:0}#top .ib{width:37px}#top .tgrp+.tgrp::before{margin:0 3px 0 1px}}
-@media (max-width:833px){#top .ib.off{display:none}}
+/* Room between the buttons, so two that are lit side by side don't run together. Upright, the bar shares its row with the corners and draws in. */
+#top .tgrp{display:flex;gap:8px;align-items:center}
+#top .tgrp+.tgrp::before{content:'';width:1px;height:24px;margin:0 2px 0 10px;background:var(--hair)}
+@media (max-width:1040px){#top .tgrp{gap:5px}#top .ib{width:42px}#top .tgrp+.tgrp::before{margin:0 1px 0 6px}}
+@media (max-width:880px){#top .ib{width:38px}#top .tgrp+.tgrp::before{margin:0 0 0 4px}}
+@media (max-width:819px){#top .tgrp{gap:0}#top .ib{width:37px}#top .tgrp+.tgrp::before{margin:0 3px 0 1px}}
 @media (max-width:760px){body #tl{gap:0}#tl .ib,#tr .ib{width:37px}}
 @media (max-width:720px){body #top{gap:0;left:calc(50% - 6px)}#tl{margin-left:-10px}#tr{margin-right:-10px}}
 .hair{height:1px;background:var(--hair)}
@@ -467,13 +468,12 @@ const PENS = {
 const PALETTE = ['#1D1D1F','#5B5A57','#8C8A85','#C9C6BF','#FFFFFF','#7A5A3A','#C8372D','#D9774B','#E3A23B','#9BAF5A','#5E8F5B','#4F9AA3','#5F8FCB','#2F4F86','#7C6BB0','#C27BA0'];
 // The top bar, in groups with a hairline between them: what is drawn, drawing aids, building and its measures, 3D, sending out.
 const TOPGROUPS = [
-  ['Layers', [['layers', 'Layers', null], ['diagram', 'Diagram layer', 'The diagram layer arrives in a later stage']]],
-  ['Drawing aids', [['snap', 'Snapping', null], ['grid', 'Canvas grid', null]]],
-  ['Measures', [['floors', 'Floor lines', null], ['areas', 'Areas', null], ['dims', 'Dimensions', null]]],
-  ['3D', [['views', 'Views', null], ['section', 'Section cut', 'Section cuts arrive with 3D'], ['sun', 'Sun and shadows', null], ['site', 'Site plan', null]]],
-  ['Export', [['export', 'Export', null]]]
+  ['Layers', [['layers', 'Layers']]],
+  ['Drawing aids', [['snap', 'Snapping'], ['grid', 'Canvas grid']]],
+  ['Measures', [['floors', 'Floor lines'], ['areas', 'Areas'], ['dims', 'Dimensions']]],
+  ['3D', [['views', 'Views'], ['sun', 'Sun and shadows'], ['site', 'Site plan']]],
+  ['Export', [['export', 'Export']]]
 ];
-const TOPBAR = TOPGROUPS.flatMap(g => g[1]);
 
 /* ---------- Settings ---------- */
 const store = {
@@ -2048,9 +2048,9 @@ function renderTL() {
   b[1].classList.toggle('off', !H.length); b[2].classList.toggle('off', !F.length);
 }
 function renderTop() {
-  const btn = ([k, label, later]) => {
+  const btn = ([k, label]) => {
     const on = (k === 'floors' && P && P.showFloors !== false) || (k === 'areas' && P && (P.blocks || []).length && areasOpen) || (k === 'layers' && sheetsOpen) || (k === 'dims' && S.dims) || (k === 'snap' && (snapLit() || $('#snapPop').classList.contains('open'))) || (k === 'grid' && $('#gridPop').classList.contains('open')) || (k === 'sun' && (sunLit() || $('#sunPop').classList.contains('open'))) || (k === 'site' && ((P && (P.site || []).some(s => s.on)) || $('#sitePop').classList.contains('open'))) || (k === 'views' && $('#viewsPop').classList.contains('open')) || (k === 'export' && $('#exportPop').classList.contains('open'));
-    return `<button class="ib${on ? ' on' : ''}${later ? ' off' : ''}${k === 'snap' && snapLit() ? ' lit' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-expanded="${$('#snapPop').classList.contains('open')}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
+    return `<button class="ib${on ? ' on' : ''}${k === 'snap' && snapLit() ? ' lit' : ''}" data-act="top" data-k="${k}"${k === 'snap' ? ` aria-expanded="${$('#snapPop').classList.contains('open')}"` : ''} aria-label="${label}" title="${label}">${FLAT[k]}</button>`;
   };
   $('#top').innerHTML = TOPGROUPS.map(([name, items]) => `<div class="tgrp" role="group" aria-label="${name}">${items.map(btn).join('')}</div>`).join('');
   $('#tr').children[0].innerHTML = LINE.settings;
@@ -2080,8 +2080,6 @@ function setDims(on, msg) {
   renderRail(); renderPanel(); need(); if (T) render3D(); placeDims(); toast(msg);
 }
 function topAction(k) {
-  const item = TOPBAR.find(t => t[0] === k);
-  if (item[2]) { toast(item[2]); return; }
   if (k === 'layers') { sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); return; }
   if (k === 'floors') { P.showFloors = P.showFloors === false; dirty(); if (T) build3D(); renderTop(); toast(P.showFloors === false ? 'Floor lines off' : 'Floor lines on: ground ' + P.gf + ' m, typical ' + P.tf + ' m'); return; }
   if (k === 'dims') { setDims(!S.dims, S.dims ? 'Dimensions off: hidden, not deleted' : 'Dimensions on: pick something, then tap a size to change it'); return; }
@@ -2446,7 +2444,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.45 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.46 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
