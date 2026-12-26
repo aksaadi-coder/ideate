@@ -2200,10 +2200,12 @@ function renderGridPop() {
 function renderExportPop() {
   const item = (act, t, s, ic) => `<button class="mbtn" data-act="${act}">${ic}<span><b>${t}</b><i>${s}</i></span></button>`;
   $('#exportPop').innerHTML = `<span class="lbl" style="padding:0 4px">Export</span>` +
-    item('exView', 'This view', 'Picture of the screen, with the grid', LINE.image) +
+    item('exView', 'This view', v3d ? 'Picture of the 3D view' : 'Picture of the screen, with the grid', LINE.image) +
     item('exAll', 'Whole drawing', 'Every visible layer, fitted to the page', LINE.frame) +
     item('exFile', 'Project file', 'A .ideate file you can keep in iCloud Drive', LINE.file) +
-    `<div class="sub" style="padding:0 4px">PDF, OBJ, STL and the areas table arrive in a later stage. In 3D, This view saves the 3D picture.</div>`;
+    `<span class="lbl" style="padding:6px 4px 0">3D model</span>` +
+    item('ex3dm', 'Rhino', 'Solids, lines and layers (.3dm)', LINE.cube) +
+    item('exDxf', 'SketchUp and CAD', 'Components and lines (.dxf)', LINE.cad);
 }
 
 /* ---------- UI: tool rail and its panels ---------- */
@@ -2602,7 +2604,7 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.53 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.54 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2766,6 +2768,8 @@ document.addEventListener('click', async e => {
     case 'exView': closePops(); exportPNG(false); break;
     case 'exAll': closePops(); exportPNG(true); break;
     case 'exFile': closePops(); exportFile(); break;
+    case 'ex3dm': closePops(); exportModel('3dm'); break;
+    case 'exDxf': closePops(); exportModel('dxf'); break;
     case 'sheetsToggle': sheetsOpen = !sheetsOpen; renderSheets(); renderTop(); break;
     case 'sheet': if (sel) clearSel(); P.active = v; dirty(); need(); renderSheets(); if (v3d) build3D(); break;
     case 'eye': { const s = P.sheets.find(x => x.id === v), on = !ownOn(s); if (s.own !== undefined) s.own = on; else s.visible = on; if (!s.visible) letGo(new Set([v])); layersChanged(); break; }
@@ -7774,6 +7778,259 @@ const offWall = t => { const b = t && t.closest && t.closest('[data-act]'); retu
 // A button waits for its click: closed as the finger goes down, the button could be drawn again under it, and the tap lost.
 addEventListener('pointerdown', e => { if (wl && offWall(e.target) && !e.target.closest('[data-act]')) endWall(); }, true);
 for (const t of ['pointerup', 'pointercancel', 'click']) addEventListener(t, () => { if (!wl && wallView()) setTimeout(tryWall, 40); });
+
+/* ---------- The 3D model as a file: Rhino (.3dm) and CAD (.dxf, which SketchUp and AutoCAD open) ----------
+   Metres, z up. The plan's y runs down the sheet and theirs runs up it, so y changes sign on the way out and every loop
+   is written the other way round. What is switched off in the layers stays out, as in Whole drawing. */
+/* The flat faces of a closed body, from sets of loops that lie in planes: [{ n, d, loops: [[x, y, z]…] }]. Corners that
+   mean the same place become one, edges are cut where another face has a corner along them, and corners that only divide a
+   straight edge are taken out. Returns { V, F: [{ n, loops: [[corner…]] }], closed }: the first loop of a face is its
+   outline, anticlockwise seen from outside, and the others are its holes. */
+function weldFaces(planes, exact) {
+  const TOL = 1e-4, V = [], cells = new Map(), cell = (x, y, z) => x + ',' + y + ',' + z, at = p => p.map(a => Math.floor(a / 1e-3));
+  const near = (p, tol) => { const c = at(p); let best = -1, bd = tol; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) for (const i of cells.get(cell(c[0] + x, c[1] + y, c[2] + z)) || []) { const d = Math.hypot(...V3.sub(V[i], p)); if (d < bd) { bd = d; best = i; } } return best; };
+  const corner = p => { let i = near(p, TOL); if (i < 0) { i = V.length; V.push(p.slice()); const k = cell(...at(p)); cells.has(k) ? cells.get(k).push(i) : cells.set(k, [i]); } return i; };
+  if (exact) { const used = planes.flatMap(f => f.loops.flat()), key = new Set(used.flatMap(p => { const c = at(p), o = []; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) o.push(cell(c[0] + x, c[1] + y, c[2] + z)); return o; })); exact.forEach(p => { if (key.has(cell(...at(p)))) corner(p); }); }
+  const ids = planes.map(f => f.loops.map(l => l.map(corner)));
+  // Edges cut at every corner that lies along them.
+  const used = [...new Set(ids.flat(2))], cut = (i, j) => {
+    const a = V[i], ab = V3.sub(V[j], a), L = Math.hypot(...ab), d = V3.mul(ab, 1 / L), on = [];
+    for (const k of used) { if (k === i || k === j) continue; const r = V3.sub(V[k], a), t = V3.dot(r, d); if (t > TOL && t < L - TOL && Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t) < TOL) on.push([t, k]); }
+    return on.sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  };
+  let F = [];
+  planes.forEach((f, fi) => {
+    const parts = [], ax = faceAxes(f.n), uv = i => [V3.dot(V[i], ax.U), V3.dot(V[i], ax.V)], area = l => l.reduce((t, i, k) => { const p = uv(i), q = uv(l[(k + 1) % l.length]); return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+    // The sides of the loops, without those walked both ways: there one flat face only came in two pieces.
+    const go = new Map(), turn = (i, j) => { const p = uv(i), q = uv(j); return Math.atan2(q[1] - p[1], q[0] - p[0]); };
+    for (const l of ids[fi]) l.forEach((i, k) => { const j = l[(k + 1) % l.length]; if (i === j) return; const w = [i, ...cut(i, j), j];
+      for (let m = 0; m + 1 < w.length; m++) { const a = w[m], b = w[m + 1], back = go.get(b), n = back ? back.indexOf(a) : -1; if (n >= 0) back.splice(n, 1); else go.has(a) ? go.get(a).push(b) : go.set(a, [b]); } });
+    // Walked round again: at a corner where loops touch, on along the side that keeps to the same piece.
+    for (const [i0, l0] of go) while (l0.length) {
+      const ring = [i0]; let a = i0, b = l0.pop();
+      while (b !== undefined && b !== i0) {
+        ring.push(b); const l = go.get(b) || [], back = turn(b, a), by = l.map(q => { const t = (back - turn(b, q)) % (2 * Math.PI); return t > 1e-9 ? t : t + 2 * Math.PI; }); a = b; b = l.length ? l.splice(by.indexOf(Math.min(...by)), 1)[0] : undefined;
+      }
+      if (b === undefined) continue;
+      // A loop that comes back to a corner is two loops; one that only goes out and back is nothing.
+      const st = []; for (const i of ring) { const k = st.indexOf(i); if (k >= 0) { const sub = st.splice(k); if (sub.length > 2) parts.push(sub); } st.push(i); } if (st.length > 2) parts.push(st);
+    }
+    const all = parts.map(l => ({ l, a: area(l) })).filter(x => Math.abs(x.a) > 1e-7), outs = all.filter(x => x.a > 0).sort((x, y) => x.a - y.a).map(x => ({ n: f.n, d: f.d, a: x.a, loops: [x.l] }));
+    for (const h of all) if (h.a < 0) {
+      // A hole belongs to the smallest outline around it: looked at from the middle of one of its sides, as corners may touch.
+      const p = uv(h.l[0]), q = uv(h.l[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], o = outs.find(x => x.a > -h.a && inPoly(m, x.loops[0].map(uv))); if (o) o.loops.push(h.l);
+    }
+    F.push(...outs);
+  });
+  // Closed when every edge is walked as often one way as the other.
+  const edges = new Map(); F.forEach((f, fi) => f.loops.forEach(l => l.forEach((i, k) => { const j = l[(k + 1) % l.length], id = i < j ? i + ',' + j : j + ',' + i; let e = edges.get(id); if (!e) edges.set(id, e = { n: 0, f: [] }); e.n += i < j ? 1 : -1; e.f.push(fi); })));
+  const closed = F.length > 3 && [...edges.values()].every(e => !e.n);
+  // Corners along a straight edge between the same two faces.
+  const next = new Map(); for (const [id, e] of edges) { const [i, j] = id.split(',').map(Number), fs = e.f.slice().sort((x, y) => x - y).join(); for (const [a, b] of [[i, j], [j, i]]) next.has(a) ? next.get(a).push([b, fs]) : next.set(a, [[b, fs]]); }
+  const idle = new Set(); for (const [i, l] of next) if (l.length === 2 && l[0][1] === l[1][1]) { const a = V3.norm(V3.sub(V[i], V[l[0][0]])), b = V3.norm(V3.sub(V[l[1][0]], V[i])); if (V3.dot(a, b) > 0) idle.add(i); }
+  if (idle.size) F.forEach(f => { f.loops = f.loops.map(l => { const k = l.filter(i => !idle.has(i)); return k.length > 2 ? k : l; }); });
+  // Each corner is put where its faces meet, within the few hundredths of a millimetre the engine rounds to.
+  const meet = new Map(); F.forEach(f => new Set(f.loops.flat()).forEach(i => meet.has(i) ? meet.get(i).push(f) : meet.set(i, [f])));
+  for (const [i, fs] of meet) { let p = V[i]; for (let k = 0; k < 40; k++) for (const f of fs) p = V3.sub(p, V3.mul(f.n, V3.dot(f.n, p) - f.d)); if (Math.hypot(...V3.sub(p, V[i])) < 3 * TOL) V[i] = p; }
+  return { V, F, closed };
+}
+// A block as it stands, in plan metres: { V, F, closed } as above.
+function blockBody(b) {
+  const s = solidOf(b), planes = []; let exact = null;
+  if (!s) {
+    const cs = footCS(b), ls = cs.toPolygons(), z0 = baseOf(b), z1 = z0 + Math.max(0.05, b.h); cs.delete();
+    planes.push({ n: [0, 0, 1], d: z1, loops: ls.map(l => l.map(q => [q[0], q[1], z1])) }, { n: [0, 0, -1], d: -z0, loops: ls.map(l => l.map(q => [q[0], q[1], z0]).reverse()) });
+    for (const l of ls) l.forEach((p, i) => { const q = l[(i + 1) % l.length], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy); if (L < 1e-6) return; const n = [dy / L, -dx / L, 0]; planes.push({ n, d: n[0] * p[0] + n[1] * p[1], loops: [[[p[0], p[1], z0], [q[0], q[1], z0], [q[0], q[1], z1], [p[0], p[1], z1]]] }); });
+  } else {
+    const ctx = blockCtx(b), t = solidTris(s, ctx), tri = k => [0, 1, 2].map(i => t.P3(t.tv[k * 3 + i])), order = []; exact = ctx.pts;
+    for (let k = 0; k < t.nT; k++) if (!t.drop[k] && !t.thin[k] && t.area[k] > 1e-9) order.push(k);
+    order.sort((x, y) => t.area[y] - t.area[x]);
+    // The side of a circle can lie within two degrees of the block's own faces and be shaded as one of them: it isn't one
+    // if its corners don't lie flat that way.
+    const own = (n, q) => { const e = q.map(p => V3.dot(n, p)); return Math.max(...e) - Math.min(...e) < 5e-5 ? n : V3.norm(V3.cross(V3.sub(q[1], q[0]), V3.sub(q[2], q[0]))); };
+    // The triangles of one plane, the biggest first, as its direction is the surest.
+    const P = []; for (const k of order) { const q = tri(k), n = own(t.nrm[k], q); let g = P.find(g => V3.dot(g.n, n) > 1 - 5e-7 && q.every(p => Math.abs(V3.dot(g.n, p) - g.d) < 1e-4)); if (!g) P.push(g = { n, d: q.reduce((x, p) => x + V3.dot(n, p), 0) / 3, tris: [] }); g.tris.push(q); }
+    for (const g of P) {
+      const on = exact.filter(p => Math.abs(V3.dot(g.n, p) - g.d) < 2e-5); if (on.length) g.d = V3.dot(g.n, on[0]);
+      const ax = faceAxes(g.n), cs = MF.CrossSection.ofPolygons(g.tris.map(q => q.map(p => [V3.dot(p, ax.U), V3.dot(p, ax.V)])), 'Positive');
+      planes.push({ n: g.n, d: g.d, loops: cs.toPolygons().map(l => l.map(q => V3.add(V3.add(V3.mul(ax.U, q[0]), V3.mul(ax.V, q[1])), V3.mul(g.n, g.d)))) }); cs.delete();
+    }
+  }
+  const r = weldFaces(planes, exact);
+  if (b.tilt) { r.V = r.V.map(p => toStand(b, p)); r.F.forEach(f => { f.n = wayStand(b, f.n); }); }
+  return r;
+}
+// The volume a body's faces enclose.
+const bodyVolume = r => r.F.reduce((t, f) => t + f.loops.reduce((u, l) => { let s = 0; for (let k = 1; k + 1 < l.length; k++) s += V3.dot(r.V[l[0]], V3.cross(r.V[l[k]], r.V[l[k + 1]])); return u + s / 6; }, 0), 0);
+// Triangles of one face, as corners of the body.
+function faceTris(r, f) {
+  const l = f.loops; if (l.length === 1 && l[0].length === 3) return [l[0]];
+  const ax = faceAxes(f.n), flat = l.flat(); return MF.triangulate(l.map(k => k.map(i => [V3.dot(r.V[i], ax.U), V3.dot(r.V[i], ax.V)]))).map(t => t.map(i => flat[i]));
+}
+// Points nearer than `tol` to the line through their neighbours say nothing about a line drawn by hand.
+function thinLine(p, tol) {
+  const keep = new Uint8Array(p.length), st = [[0, p.length - 1]]; keep[0] = keep[p.length - 1] = 1;
+  while (st.length) { const [a, b] = st.pop(); let k = -1, m = tol; const ab = V3.sub(p[b], p[a]), L2 = V3.dot(ab, ab);
+    for (let i = a + 1; i < b; i++) { const r = V3.sub(p[i], p[a]), t = L2 ? clamp(V3.dot(r, ab) / L2, 0, 1) : 0, d = Math.hypot(...V3.sub(r, V3.mul(ab, t))); if (d > m) { m = d; k = i; } }
+    if (k > 0) { keep[k] = 1; st.push([a, k], [k, b]); } }
+  return p.filter((_, i) => keep[i]);
+}
+/* Everything that goes in the file, in its own directions (x right, y up the sheet, z height): layers from the top of the
+   list down, each with its blocks and lines. A line is { pts, closed, c } or, for a circle or arc on the plan, has
+   round: { c, r, a0, a1 } too, anticlockwise from a0 to a1. */
+function modelOut() {
+  const out = p => [p[0], -p[1], p[2]], lays = [];
+  const lineOf = (s, at, flat) => {
+    if (isNote(s) || s.tip === 'wash' || !s.p || s.p.length < 2) return null;   // notes, figures and washes of colour are drawing, not model
+    const g = s.g, z = at([0, 0])[2]; let pts = (g ? geoPoints(g) : s.p).map(q => at(q)).map(out), round = null; if (!pts.length) return null;
+    const c = q => out(at(q)), shut = Math.hypot(...V3.sub(pts[0], pts[pts.length - 1])) < 1e-6 && pts.length > 3; if (!g) pts = thinLine(pts, 0.002);
+    if (flat && g && g.type === 'circle') round = { c: c(g.c), r: g.r / PXM, a0: 0, a1: Math.PI * 2, z };
+    if (flat && g && g.type === 'arc') { const a = arcOf(g); if (a) round = { c: c(a.c), r: a.r / PXM, a0: a.sweep > 0 ? -a.a0 - a.sweep : -a.a0, a1: a.sweep > 0 ? -a.a0 : -a.a0 - a.sweep, z }; }
+    return Math.hypot(...V3.sub(pts[0], pts[pts.length - 1])) < 1e-6 && pts.length < 3 ? null : { pts, closed: shut, c: s.c, round };
+  };
+  const loose = blocks().some(b => !sheetOf(b)) ? [{ name: 'Blocks', visible: true, strokes: [], height: 0 }] : [];   // blocks whose layer is gone still show
+  for (const sh of P.sheets.slice().reverse().concat(loose)) {
+    if (!sh.visible) continue;
+    const L = { name: sh.name, group: sh.group ? groupOf(sh) : null, blocks: [], lines: [] };
+    for (const b of blocks()) if (sheetOf(b) === sh || !sh.id && !sheetOf(b)) {
+      const r = blockBody(b); L.blocks.push({ name: b.name || 'Block', id: b.id, closed: r.closed, V: r.V.map(out), F: r.F.map(f => ({ n: out(f.n), loops: f.loops.map(l => l.slice().reverse()) })) });
+    }
+    for (const s of sh.strokes) { const z = sh.height + zOf(s), l = lineOf(s, q => [q[0] / PXM, q[1] / PXM, z], true); if (l) L.lines.push(l); }
+    for (const w of P.walls || []) if (w.layer === sh.id) for (const s of w.strokes) { const l = lineOf(s, q => wallAt(w.th, q[0], q[1], zOf(s)), false); if (l) L.lines.push(l); }
+    if (L.blocks.length || L.lines.length) lays.push(L);
+  }
+  // The model keeps the sheet's directions, so a turned north is told by an arrow beside it.
+  const all = lays.flatMap(l => l.blocks.flatMap(b => b.V).concat(l.lines.flatMap(k => k.pts)));
+  if (all.length && P.north) {
+    const lo = k => all.reduce((m, p) => Math.min(m, p[k]), Infinity), hi = k => all.reduce((m, p) => Math.max(m, p[k]), -Infinity), size = clamp(Math.max(hi(0) - lo(0), hi(1) - lo(1)) * 0.12, 1, 20);
+    const a = P.north * Math.PI / 180, o = [lo(0) - size * 1.5, lo(1) + size, 0], at = (x, y) => [o[0] + (x * Math.cos(a) + y * Math.sin(a)) * size, o[1] + (y * Math.cos(a) - x * Math.sin(a)) * size, 0], ln = pts => ({ pts, closed: false, c: '#1D1D1F', round: null });
+    lays.push({ name: 'North', group: null, blocks: [], lines: [ln([at(0, -0.7), at(0, 0.7)]), ln([at(-0.22, 0.35), at(0, 0.7), at(0.22, 0.35)]), ln([at(-0.14, 0.85), at(-0.14, 1.2), at(0.14, 0.85), at(0.14, 1.2)])] });
+  }
+  return lays;
+}
+// Names for layers and blocks, each its own: "Walls", then "Walls 2".
+function ownNames() { const had = new Set(); return n => { let k = n, i = 2; while (had.has(k.toLowerCase())) k = n + ' ' + i++; had.add(k.toLowerCase()); return k; }; }
+
+/* Rhino. Its own library (rhino3dm, 4 MB) is fetched only when a Rhino file is asked for. */
+let RH = null, rhLoading = null;
+function ensureRhino() {
+  if (RH) return Promise.resolve(RH);
+  if (!rhLoading) rhLoading = import(new URL('rhino3dm.js', location.href).href).then(m => m.default({ locateFile: f => new URL(f, location.href).href })).then(R => RH = R).catch(e => { rhLoading = null; throw e; });
+  return rhLoading;
+}
+const rgbOf = c => { const m = /^#?([0-9a-f]{6})/i.exec(c || ''), v = m ? parseInt(m[1], 16) : 0x1D1D1F; return { r: v >> 16, g: v >> 8 & 255, b: v & 255, a: 255 }; };
+// A body as one closed solid with flat faces.
+function rhinoBrep(R, k) {
+  const p3 = p => ({ X: p[0], Y: p[1], Z: p[2] }), b = new R.Brep(), vi = new Map(), ei = new Map();
+  const vert = i => { if (!vi.has(i)) { vi.set(i, vi.size); b.vertices.add(p3(k.V[i]), 0).delete(); } return vi.get(i); };
+  const edge = (i, j) => { const a = Math.min(i, j), c = Math.max(i, j), id = a + ',' + c; if (!ei.has(id)) { const l = new R.LineCurve(p3(k.V[a]), p3(k.V[c])), e = b.edges.add(vert(a), vert(c), b.addEdgeCurve(l), 0); ei.set(id, e.edgeIndex); e.delete(); l.delete(); } return ei.get(id); };
+  for (const f of k.F) {
+    const ax = faceAxes(f.n), o = k.V[f.loops[0][0]], uv = i => { const r = V3.sub(k.V[i], o); return [V3.dot(r, ax.U), V3.dot(r, ax.V)]; }, us = f.loops[0].map(uv), side = a => new R.Interval(Math.min(...us.map(u => u[a])), Math.max(...us.map(u => u[a])));
+    const ps = new R.PlaneSurface(new R.Plane(p3(o), p3(ax.U), p3(ax.V)), side(0), side(1)), face = b.faces.add(b.addSurface(ps)); ps.delete();
+    f.loops.forEach((l, n) => {
+      const lp = b.loops.add(n ? R.BrepLoopType.Inner : R.BrepLoopType.Outer, face);
+      l.forEach((i, m) => { const j = l[(m + 1) % l.length], p = uv(i), q = uv(j), c = new R.LineCurve({ X: p[0], Y: p[1] }, { X: q[0], Y: q[1] }), e = b.edges.get(edge(i, j)); b.trims.add(e, i > j, lp, b.addTrimCurve(c)).delete(); e.delete(); c.delete(); });
+      lp.delete();
+    });
+    face.delete();
+  }
+  b.setTolerancesBoxesAndFlags();
+  // The library leaves each edge's tolerance unset and won't let it be written, which Rhino calls a bad object. They are
+  // set to 0 (the edges are exact) in the solid's stored form, and it is read back from that.
+  const j = b.encode(), s = atob(j.data), y = Uint8Array.from(s, c => c.charCodeAt(0)), un = new Uint8Array(new Float64Array([-1.23432101234321e308]).buffer); b.delete();
+  for (let i = 0; i + 8 <= y.length; i++) if (y[i] === un[0] && un.every((v, n) => y[i + n] === v)) y.fill(0, i, i + 8);
+  let t = ''; for (let i = 0; i < y.length; i += 8192) t += String.fromCharCode(...y.subarray(i, i + 8192));
+  return R.CommonObject.decode(Object.assign({}, j, { data: btoa(t) }));
+}
+function rhinoMesh(R, k) {
+  const m = new R.Mesh(); k.V.forEach(p => m.vertices.add({ X: p[0], Y: p[1], Z: p[2] })); k.F.forEach(f => faceTris(k, f).forEach(t => m.faces.addFace(t[0], t[1], t[2]))); m.normals.computeNormals(); m.compact(); return m;
+}
+function rhinoFile(R, lays) {
+  const d = new R.File3dm(), none = '00000000-0000-0000-0000-000000000000', top = ownNames(), groups = new Map(), grey = { r: 90, g: 90, b: 94, a: 255 };
+  const layer = (name, parent) => { const i = d.layers.addLayer(name, grey, parent || none), l = d.layers.findIndex(i), id = l.id; l.delete(); return { i, id }; };
+  d.settings.modelUnitSystem = R.UnitSystem.Meters; d.settings.modelAbsoluteTolerance = 0.001; d.applicationName = 'Ideate';
+  for (const L of lays) {
+    let g = null; if (L.group) { g = groups.get(L.group.id); if (!g) groups.set(L.group.id, g = Object.assign(layer(top(L.group.name)), { names: ownNames() })); }
+    const lay = layer((g ? g.names : top)(L.name), g && g.id), at = (name, c) => { const a = new R.ObjectAttributes(); a.layerIndex = lay.i; if (name) a.name = name; if (c) { a.colorSource = R.ObjectColorSource.ColorFromObject; a.objectColor = rgbOf(c); } return a; };
+    for (const b of L.blocks) {
+      const a = at(b.name); let s = b.closed ? rhinoBrep(R, b) : null; if (s && !(s.isValid && s.isSolid)) { s.delete(); s = null; }
+      if (s) d.objects.addBrep(s, a); else { s = rhinoMesh(R, b); d.objects.addMesh(s, a); } s.delete(); a.delete();
+    }
+    for (const l of L.lines) {
+      const p3 = p => ({ X: p[0], Y: p[1], Z: p[2] }), r = l.round, a = at('', l.c), full = r && r.a1 - r.a0 > Math.PI * 2 - 1e-9, on = t => p3([r.c[0] + r.r * Math.cos(t), r.c[1] + r.r * Math.sin(t), r.c[2]]);
+      const c = !r ? (l.pts.length === 2 ? new R.LineCurve(p3(l.pts[0]), p3(l.pts[1])) : new R.PolylineCurve(l.pts.map(p3))) : new R.ArcCurve(full ? new R.Circle(p3(r.c), r.r) : new R.Arc(on(r.a0), on((r.a0 + r.a1) / 2), on(r.a1)));
+      d.objects.addCurve(c, a); c.delete(); a.delete();
+    }
+  }
+  const o = new R.File3dmWriteOptions(); o.version = 7; const y = d.toByteArray(o); o.delete(); d.delete(); return y;
+}
+
+/* DXF (AutoCAD 2007, plain text). Each block is a component of its own, made of flat faces whose inner divisions are
+   marked not to be drawn; lines keep their layer and colour. */
+function dxfFile(lays) {
+  const out = [], w = (...a) => { for (let i = 0; i < a.length; i += 2) out.push(a[i], typeof a[i + 1] === 'number' && !Number.isInteger(a[i + 1]) ? +a[i + 1].toFixed(9) : a[i + 1]); }, pt = (c, p) => { [10, 20, 30].forEach((k, i) => out.push(c + k, +p[i].toFixed(9))); };
+  let hn = 0x100; const h = () => (hn++).toString(16).toUpperCase(), clean = n => (String(n).replace(/[<>\/\\":;?*|=`,\x00-\x1f]/g, '-').trim().slice(0, 200) || 'Untitled'), names = ownNames(), bnames = ownNames();
+  const near = c => { const { r, g, b } = rgbOf(c); return Math.max(r, g, b) < 70 ? 7 : [[1, 255, 0, 0], [2, 255, 255, 0], [3, 0, 255, 0], [4, 0, 255, 255], [5, 0, 0, 255], [6, 255, 0, 255], [8, 128, 128, 128], [9, 192, 192, 192], [30, 255, 127, 0], [94, 0, 129, 0], [34, 129, 64, 0], [140, 0, 191, 255], [210, 191, 0, 255]].map(k => [k[0], Math.hypot(k[1] - r, k[2] - g, k[3] - b)]).sort((x, y) => x[1] - y[1])[0][0]; };
+  const L = lays.map(l => ({ l, name: names(clean(l.group ? l.group.name + ' - ' + l.name : l.name)) })), comps = L.flatMap(k => k.l.blocks.map(b => ({ b, layer: k.name, name: bnames(clean(b.name)), rec: h(), blk: h(), end: h() })));
+  const all = lays.flatMap(l => l.blocks.flatMap(b => b.V).concat(l.lines.flatMap(k => k.pts))), lim = f => [0, 1, 2].map(k => all.reduce((m, p) => f(m, p[k]), f === Math.min ? Infinity : -Infinity));
+  const table = (name, hd, rows) => { w(0, 'TABLE', 2, name, 5, hd, 330, '0', 100, 'AcDbSymbolTable', 70, rows.length); if (name === 'DIMSTYLE') w(100, 'AcDbDimStyleTable', 71, 0); rows.forEach(r => r()); w(0, 'ENDTAB'); }, rec = (t, hd, own, sub, ...a) => () => w(0, t, ...(t === 'DIMSTYLE' ? [105, hd] : [5, hd]), 330, own, 100, 'AcDbSymbolTableRecord', 100, sub, ...a);
+  const seed = out.length;
+  w(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1021', 9, '$DWGCODEPAGE', 3, 'ANSI_1252', 9, '$INSUNITS', 70, 6, 9, '$MEASUREMENT', 70, 1, 9, '$LUNITS', 70, 2, 9, '$EXTMIN'); pt(0, lim(Math.min)); w(9, '$EXTMAX'); pt(0, lim(Math.max)); w(9, '$HANDSEED', 5, 'SEED', 0, 'ENDSEC');
+  w(0, 'SECTION', 2, 'CLASSES', 0, 'ENDSEC', 0, 'SECTION', 2, 'TABLES');
+  table('VPORT', '8', []); 
+  table('LTYPE', '5', [['14', 'ByBlock', ''], ['15', 'ByLayer', ''], ['16', 'Continuous', 'Solid line']].map(([i, n, t]) => rec('LTYPE', i, '5', 'AcDbLinetypeTableRecord', 2, n, 70, 0, 3, t, 72, 65, 73, 0, 40, 0)));
+  table('LAYER', '2', ['0', ...L.map(k => k.name)].map((n, i) => rec('LAYER', i ? h() : '10', '2', 'AcDbLayerTableRecord', 2, n, 70, 0, 62, 7, 6, 'Continuous', 370, -3, 390, 'F')));
+  table('STYLE', '3', [rec('STYLE', '11', '3', 'AcDbTextStyleTableRecord', 2, 'Standard', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 2.5, 3, 'txt', 4, '')]);
+  table('VIEW', '6', []); table('UCS', '7', []); table('APPID', '9', [rec('APPID', '12', '9', 'AcDbRegAppTableRecord', 2, 'ACAD', 70, 0)]);
+  table('DIMSTYLE', 'A', [rec('DIMSTYLE', '27', 'A', 'AcDbDimStyleTableRecord', 2, 'Standard', 70, 0)]);
+  table('BLOCK_RECORD', '1', [['1F', '*Model_Space'], ['1B', '*Paper_Space'], ...comps.map(c => [c.rec, c.name])].map(([i, n]) => rec('BLOCK_RECORD', i, '1', 'AcDbBlockTableRecord', 2, n, 340, '0', 70, 6, 280, 1, 281, 0)));
+  w(0, 'ENDSEC', 0, 'SECTION', 2, 'BLOCKS');
+  const block = (r, b, e, n, lay, body) => { w(0, 'BLOCK', 5, b, 330, r, 100, 'AcDbEntity', 8, lay, 100, 'AcDbBlockBegin', 2, n, 70, 0); pt(0, [0, 0, 0]); w(3, n, 1, ''); if (body) body(); w(0, 'ENDBLK', 5, e, 330, r, 100, 'AcDbEntity', 8, lay, 100, 'AcDbBlockEnd'); };
+  const ent = (t, own, lay, c) => { w(0, t, 5, h(), 330, own, 100, 'AcDbEntity', 8, lay); if (c) { const { r, g, b } = rgbOf(c); w(62, near(c), 420, r << 16 | g << 8 | b); } };
+  block('1F', '20', '21', '*Model_Space', '0'); block('1B', '1D', '1E', '*Paper_Space', '0');
+  for (const c of comps) block(c.rec, c.blk, c.end, c.name, c.layer, () => {
+    for (const f of c.b.F) {
+      const real = new Set(f.loops.flatMap(l => l.flatMap((i, k) => { const j = l[(k + 1) % l.length]; return [i + ',' + j, j + ',' + i]; }))), o = f.loops[0], quad = f.loops.length === 1 && o.length === 4 && [0, 1, 2, 3].every(k => V3.dot(V3.cross(V3.sub(c.b.V[o[(k + 1) % 4]], c.b.V[o[k]]), V3.sub(c.b.V[o[(k + 2) % 4]], c.b.V[o[(k + 1) % 4]])), f.n) > 0);
+      for (const t of quad ? [o] : faceTris(c.b, f)) { const q = t.length === 4 ? t : [...t, t[2]]; ent('3DFACE', c.rec, c.layer); w(100, 'AcDbFace'); q.forEach((i, k) => pt(k, c.b.V[i])); w(70, q.reduce((m, i, k) => { const j = q[(k + 1) % 4]; return i === j || real.has(i + ',' + j) ? m : m | 1 << k; }, 0)); }
+    }
+  });
+  w(0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
+  for (const c of comps) { ent('INSERT', '1F', c.layer); w(100, 'AcDbBlockReference', 2, c.name); pt(0, [0, 0, 0]); }
+  for (const { l, name } of L) for (const k of l.lines) {
+    const r = k.round, deg = a => ((a * 180 / Math.PI) % 360 + 360) % 360;
+    if (r) { const full = r.a1 - r.a0 > Math.PI * 2 - 1e-9; ent(full ? 'CIRCLE' : 'ARC', '1F', name, k.c); w(100, 'AcDbCircle'); pt(0, r.c); w(40, r.r); if (!full) w(100, 'AcDbArc', 50, deg(r.a0), 51, deg(r.a1)); continue; }
+    if (k.pts.length === 2) { ent('LINE', '1F', name, k.c); w(100, 'AcDbLine'); pt(0, k.pts[0]); pt(1, k.pts[1]); continue; }
+    ent('POLYLINE', '1F', name, k.c); const own = (hn - 1).toString(16).toUpperCase(); w(100, 'AcDb3dPolyline', 66, 1); pt(0, [0, 0, 0]); w(70, k.closed ? 9 : 8);
+    (k.closed ? k.pts.slice(0, -1) : k.pts).forEach(p => { w(0, 'VERTEX', 5, h(), 330, own, 100, 'AcDbEntity', 8, name, 100, 'AcDbVertex', 100, 'AcDb3dPolylineVertex'); pt(0, p); w(70, 32); });
+    w(0, 'SEQEND', 5, h(), 330, own, 100, 'AcDbEntity', 8, name);
+  }
+  w(0, 'ENDSEC', 0, 'SECTION', 2, 'OBJECTS', 0, 'DICTIONARY', 5, 'C', 330, '0', 100, 'AcDbDictionary', 281, 1, 3, 'ACAD_GROUP', 350, 'D', 3, 'ACAD_PLOTSTYLENAME', 350, 'E', 0, 'DICTIONARY', 5, 'D', 330, 'C', 100, 'AcDbDictionary', 281, 1,
+    0, 'ACDBDICTIONARYWDFLT', 5, 'E', 330, 'C', 100, 'AcDbDictionary', 281, 1, 3, 'Normal', 350, 'F', 100, 'AcDbDictionaryWithDefault', 340, 'F', 0, 'ACDBPLACEHOLDER', 5, 'F', 330, 'E', 0, 'ENDSEC', 0, 'EOF');
+  out[out.indexOf('SEED', seed)] = h(); return out.join('\r\n') + '\r\n';
+}
+
+// A zip with one file in it, not squeezed: Claude's own window saves zips, but not Rhino or CAD files as they are.
+function zipOne(name, y) {
+  let c = ~0; for (let i = 0; i < y.length; i++) { c ^= y[i]; for (let k = 0; k < 8; k++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } c = ~c >>> 0;
+  const n = new TextEncoder().encode(name), d = new Date(), day = (d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate(), hr = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1;
+  const rec = (sig, more, tail) => { const f = []; const u = (v, b) => { for (let i = 0; i < b; i++) f.push(v >>> 8 * i & 255); }; u(sig, 4); more.forEach(([v, b]) => u(v, b)); return [new Uint8Array(f), ...(tail || [])]; };
+  const info = [[20, 2], [0x800, 2], [0, 2], [hr, 2], [day, 2], [c, 4], [y.length, 4], [y.length, 4], [n.length, 2], [0, 2]], a = rec(0x04034b50, info, [n, y]), b = rec(0x02014b50, [[20, 2], ...info, [0, 2], [0, 2], [0, 2], [0, 4], [0, 4]], [n]), len = l => l.reduce((t, x) => t + x.length, 0);
+  return new Blob([...a, ...b, ...rec(0x06054b50, [[0, 2], [0, 2], [1, 2], [1, 2], [len(b), 4], [len(a), 4], [0, 2]])], { type: 'application/zip' });
+}
+let exporting = false;
+async function exportModel(kind) {
+  if (exporting) return; exporting = true;
+  const rhino = kind === '3dm', t0 = performance.now(); let y, lays;
+  if (rhino && !RH || !MF) toast('Making the file…');
+  try {
+    await ensureManifold(); underDia(() => { lays = modelOut(); }); if (!lays.length) { toast('Nothing to export: no blocks or lines are showing'); return; }
+    y = rhino ? rhinoFile(await ensureRhino(), lays) : new TextEncoder().encode(dxfFile(lays));
+  } catch (e) { console.error(e); toast("The file couldn't be made. Check your connection and try again"); return; } finally { exporting = false; }
+  const name = safe(P.name) + '.' + kind, label = rhino ? 'Rhino file' : 'CAD file', zip = !!DL, send = () => shareFile(zip ? zipOne(name, y) : new Blob([y], { type: 'application/octet-stream' }), zip ? name + '.zip' : name, label);
+  // The iPad only opens its share sheet soon after a tap: when making the file took longer, it asks for one more.
+  if (performance.now() - t0 < 900) return send();
+  dialog(`<h3>${label}</h3><p class="sub" style="margin:0">${esc(zip ? name + '.zip' : name)} is ready.</p><div class="btns"><button class="pill" data-dlg="no">Cancel</button><button class="pill dark" data-dlg="ok">Save</button></div>`, a => { if (a === 'ok') send(); });
+}
 
 /* ---------- Start ---------- */
 (async function start() {

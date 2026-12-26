@@ -108,6 +108,10 @@ window.__suite = async function (only, foot) {
         cs.delete(); } }
       eg.dispose(); if (stray) bad.push(stray + ' stray lines'); if (seam && !window.__noseam) bad.push(seam + ' seams across flat faces'); }
     const g = s.genus(); if (g < 0) bad.push('genus ' + g); // a ring of rooms (genus 1 or more) is a real shape
+    // What is exported: whole flat faces that close up around the same volume, every corner on its faces.
+    { const r = blockBody(b), v = bodyVolume(r), v0 = s.volume(); if (!r.closed) bad.push('export: not closed'); if (Math.abs(v - v0) > 1e-3 + v0 * 1e-5) bad.push('export: ' + v.toFixed(4) + ' m³ of ' + v0.toFixed(4));
+      let far = 0; for (const f of r.F) { const d = V3.dot(f.n, r.V[f.loops[0][0]]); for (const i of f.loops.flat()) far = Math.max(far, Math.abs(V3.dot(f.n, r.V[i]) - d)); } if (far > 1e-4) bad.push('export: a face ' + (far * 1000).toFixed(2) + ' mm out of flat');
+      const own = new Map(); let split = 0; r.F.forEach(f => f.loops.forEach(l => l.forEach((i, k) => own.set(i + ',' + l[(k + 1) % l.length], f)))); for (const [k, f] of own) { const [i, j] = k.split(','), g = own.get(j + ',' + i); if (g && g !== f && V3.dot(f.n, g.n) > 1 - 1e-6) split++; } if (split) bad.push('export: ' + split / 2 + ' lines across flat faces'); }
     // Separate pieces
     const parts = s.decompose(); if (parts.length !== 1) bad.push(parts.length + ' separate pieces (' + parts.map(p => p.volume().toExponential(2)).join(', ') + ' m³)'); parts.forEach(p => p.delete());
     return { vol: s.volume(), tris: nT, planes: nPl, fa: floorAreas(b), bad, detail };

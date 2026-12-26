@@ -47,6 +47,7 @@ LINE_P = {
  "filter": '<path d="M4 6h16M7 12h10M10 18h4"/>',
  "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  "cube": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ "cad": '<path d="M4 20V9.5L10 6v4.5L20 5v11.5L14 20z"/><path d="M10 10.5L4 14M14 20v-6.5L20 10M14 13.5l-4-3"/>',
  "trash": '<path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/>',
 }
 def line(k, size=22):
@@ -83,4 +84,7 @@ for f in ['manifold.js', 'manifold.wasm']:
     for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, '/home/claude/manifold/node_modules/manifold-3d/' + f), d + '/' + f)
 # pdf.js 4.10.38 (the legacy build, renamed .js), fetched only when a PDF is brought in.
 for f in ['pdf.min.js', 'pdf.worker.min.js']:
+    for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, ''), d + '/' + f)
+# rhino3dm 9.2.0 (openNURBS, MIT licence; the module build, renamed), fetched only when a Rhino file is asked for.
+for f in ['rhino3dm.js', 'rhino3dm.wasm']:
     for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, ''), d + '/' + f)
