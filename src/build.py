@@ -38,6 +38,7 @@ LINE_P = {
  "down": '<path d="M6 9l6 6 6-6"/>',
  "up": '<path d="M6 15l6-6 6 6"/>',
  "eye": '<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.5"/>',
+ "folder": '<path d="M3.5 18V6.5A1.5 1.5 0 015 5h4l2 2.5h8A1.5 1.5 0 0120.5 9v9a1.5 1.5 0 01-1.5 1.5H5A1.5 1.5 0 013.5 18z"/>',
  "eyeOff": '<path d="M2.5 12s3.5-6 9.5-6c1.6 0 3 .4 4.2 1M21.5 12s-3.5 6-9.5 6c-1.6 0-3-.4-4.2-1"/><path d="M4 20L20 4"/>',
  "more": '<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>',
  "plus": '<path d="M12 5v14M5 12h14"/>',
@@ -46,6 +47,7 @@ LINE_P = {
  "filter": '<path d="M4 6h16M7 12h10M10 18h4"/>',
  "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
  "cube": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+ "cad": '<path d="M4 20V9.5L10 6v4.5L20 5v11.5L14 20z"/><path d="M10 10.5L4 14M14 20v-6.5L20 10M14 13.5l-4-3"/>',
  "trash": '<path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/>',
 }
 def line(k, size=22):
@@ -61,7 +63,8 @@ GUIDE_IC = {
 mark = MARK.replace('width="26" height="26"', 'width="26" height="26"')
 icons = ('const GLYPH = ' + json.dumps(glyph) + ';\nconst FLAT = ' + json.dumps(flat) + ';\nconst LINE = ' + json.dumps(LINE) +
          ';\nconst GUIDE_IC = ' + json.dumps(GUIDE_IC) + ';\nconst MARK = ' + json.dumps(mark) + ';')
-src = open('app.html').read().replace('/*ICONS*/', icons)
+library = 'const LIFE = ' + open('gen/library.json').read() + ';'   # people and trees, drawn by gen/library.py
+src = open('app.html').read().replace('/*ICONS*/', icons).replace('/*LIBRARY*/', library)
 
 ati = 'data:image/png;base64,' + base64.b64encode(open('apple-touch-icon.png','rb').read()).decode()
 single = src.replace('%TOUCHICON%', ati).replace('%MANIFEST%\n', '')
@@ -79,3 +82,9 @@ T3 = vendor('three.min.js', '/home/claude/three-lib/node_modules/three/build/thr
 print(len(single))
 for f in ['manifold.js', 'manifold.wasm']:
     for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, '/home/claude/manifold/node_modules/manifold-3d/' + f), d + '/' + f)
+# pdf.js 4.10.38 (the legacy build, renamed .js), fetched only when a PDF is brought in.
+for f in ['pdf.min.js', 'pdf.worker.min.js']:
+    for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, ''), d + '/' + f)
+# rhino3dm 9.2.0 (openNURBS, MIT licence; the module build, renamed), fetched only when a Rhino file is asked for.
+for f in ['rhino3dm.js', 'rhino3dm.wasm']:
+    for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, ''), d + '/' + f)
