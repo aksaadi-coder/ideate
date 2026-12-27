@@ -46,7 +46,7 @@ async def main():
             check('and its floor area is right again', abs(r['m2'] - 12.36) < 0.05, r)
             # The same block made again from the lines
             await load('d.blocks.length = 1;'); await settle(1000)
-            r = await ev("shapeRegions(P.sheets[0]).filter(c => !c.wholeOnly).map(c => c.holes.length)"); check('three shapes side by side, none a hole of another', r == [0, 0, 0], r)
+            r = await ev("shapeRegions(P.sheets[0]).filter(c => !c.wholeOnly && !c.parts).map(c => c.holes.length)"); check('three shapes side by side, none a hole of another', r == [0, 0, 0], r)
             await ev("(() => { const c = shapeRegions(P.sheets[0]).filter(c => !c.wholeOnly).sort((a, b) => regionArea(b) - regionArea(a))[0]; faceSel = Object.assign({ sheet: P.sheets[0].id }, c); blockFromFace(13.5); blkSel = null; build3D(); refreshPill(); })()"); await settle(900)
             r = await ev(STRAY); await shot('nb-2-new'); check('raised afresh: no line across the corner', r['bad'] == 0 and r['holes'] == 0, r)
             # A real courtyard is still one

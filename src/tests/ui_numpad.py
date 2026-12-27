@@ -68,6 +68,7 @@ async def main():
             n2 = await pg.evaluate("(() => { const all = [...document.querySelectorAll('input[type=number]')]; return [all.length, all.filter(i => i.dataset.np === '1' && i.readOnly).length]; })()")
             check('settings fields too (' + str(n2[0]) + ')', n2[0] == n2[1] and n2[0] > 0, n2)
             if n2[0]:
+                await pg.evaluate("(() => { document.querySelector('#settings').classList.remove('open'); document.querySelector('#top [data-k=sun]').click(); })()"); await pg.wait_for_timeout(400)   # north is in the sun's menu
                 await pg.click('#northIn'); await pg.wait_for_timeout(200); await pg.screenshot(path='/tmp/np3.png')
                 hid = await pg.evaluate("[...document.querySelectorAll('#npU .u')].filter(b => !b.hidden).map(b => b.dataset.np)")
                 check('an angle field offers degrees only', hid == ['deg'], hid)
