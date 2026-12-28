@@ -12,8 +12,7 @@
 <meta name="theme-color" content="#F6F4EF">
 <link rel="apple-touch-icon" href="%TOUCHICON%">
 %MANIFEST%
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+%FONT%
 <style>
 :root{color-scheme:light;--paper:#F6F4EF;--ink:#1D1D1F;--sub:#6B6860;--panel:rgba(255,255,255,.82);--edge:rgba(0,0,0,.06);--hair:rgba(0,0,0,.08);--soft:rgba(29,29,31,.08);--field:#F6F4EF;--onInk:#fff;--gBody:#C3C6CC;--gCap:#9EA2AA;--gMetal:#6F737B;--gTip:#232427;--gLight:#E2E4E8;--gWhite:#fff;--bg:#F6F4EF;--panelSolid:#fff;--shadow:0 10px 30px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06)}
 :root.dark{color-scheme:dark;--paper:#17171A;--ink:#ECEAE5;--sub:#A3A19B;--panel:rgba(40,40,44,.84);--edge:rgba(255,255,255,.08);--hair:rgba(255,255,255,.10);--soft:rgba(242,241,237,.14);--field:#2A2A2E;--onInk:#1C1C1E;--gBody:#6E727A;--gCap:#575A61;--gMetal:#9A9EA6;--gTip:#F2F1ED;--gLight:#4A4D53;--gWhite:#8E9198;--bg:#17171A;--panelSolid:#28282C;--shadow:0 10px 30px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3)}
@@ -245,9 +244,10 @@ body.guide #gbar{display:flex}body.guide #top{display:none}
 .shapeBar .ib:disabled{opacity:.3}
 /* Upright iPad: the bars along the bottom keep clear of the view controls, and the areas sit above them. */
 @media (max-width:1000px){#selbar,.shapeBar{left:calc((100vw - 188px)/2);width:max-content;max-width:calc(100vw - 200px);gap:5px;flex-wrap:wrap}body.selon #areas{bottom:calc(100px + env(safe-area-inset-bottom))}}
-.tfDot{position:fixed;z-index:5;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:none;cursor:grab}
-.tfDot::after{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--panelSolid);border:2.5px solid #F26B1D;box-sizing:border-box}
-#tfBar .pill{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tfDot,.fmDot{position:fixed;z-index:5;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:none;cursor:grab}
+.tfDot::after,.fmDot::after{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--panelSolid);border:2.5px solid #F26B1D;box-sizing:border-box}
+.fmDot:not(.on)::after{border-color:var(--sub);inset:16px}
+#tfBar .pill,#fmBar .pill{white-space:nowrap;font-variant-numeric:tabular-nums}
 #selPop .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 #selPop .tcell{color:var(--ink)}
 #holdTip{position:fixed;z-index:40;padding:7px 11px;border-radius:10px;background:var(--ink);color:var(--onInk);font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
@@ -292,7 +292,7 @@ body.under #three{display:block}
 #three{z-index:-1}
 #viewSeg{display:none;width:150px;margin-right:4px}
 body.v3d #viewSeg{display:flex}
-#hp{position:fixed;display:none;align-items:center;flex-wrap:wrap;gap:4px;padding:5px;border-radius:16px;z-index:5;max-width:min(560px,calc(100% - 24px))}
+#hp{position:fixed;display:none;align-items:center;flex-wrap:wrap;gap:4px;padding:5px;border-radius:16px;z-index:5;max-width:min(620px,calc(100% - 24px))}
 #hp .hpmore{flex-basis:100%;display:flex;align-items:center;gap:10px;padding:6px 6px 2px;border-top:1px solid var(--hair);margin-top:2px}
 #hp .hpmore label{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600}
 #hp .hpmore input{width:58px;height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--field);text-align:center;font-size:15px;font-weight:600}
@@ -1751,6 +1751,13 @@ const KIND_IC = {
 const toolIc = inner => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 // Tool icons: what is there now is faint, what the tool makes is solid.
 const TOOL_IC = {
+  shape: toolIc('<path d="M4 20V4h16v16" opacity=".4" stroke-dasharray="1.5 2.8"/><path d="M4 20L8 9.5c2.5-3 5.5-3 8 0L20 20z"/>'),
+  leanAll: toolIc('<path d="M3 20V5M21 20V5" opacity=".4" stroke-dasharray="1.5 2.8"/><path d="M3 20L7.5 5h9L21 20z"/>'),
+  roof: toolIc('<path d="M4 20V9M20 20V9" opacity=".4"/><path d="M4 9h16"/>'),
+  roofarch: toolIc('<path d="M4 20v-7M20 20v-7" opacity=".4"/><path d="M4 13C6 5.5 18 5.5 20 13"/>'),
+  roofsweep: toolIc('<path d="M4 20v-5M20 20V6" opacity=".4"/><path d="M4 15C6 9 12 6 20 6"/>'),
+  roofdip: toolIc('<path d="M4 20V6M20 20V6" opacity=".4"/><path d="M4 6c3 7 13 7 16 0"/>'),
+  quarter: toolIc('<path d="M5 19V12a7 7 0 017-7h6"/><path d="M15 2l3 3-3 3"/><rect x="11" y="12" width="8" height="8" rx=".5" opacity=".4"/>'),
   wallWay: toolIc('<path d="M12 4v16" opacity=".45"/><path d="M9 12H3m2.5-2.5L3 12l2.5 2.5M15 12h6m-2.5-2.5L21 12l-2.5 2.5"/>'),
   play: toolIc('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
   stop: toolIc('<rect x="7" y="7" width="10" height="10" rx="1" fill="currentColor"/>'),
@@ -2628,7 +2635,8 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.55 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.57 web · one view for plan and 3D, drawing on faces, push and pull</span></div>${OFF.on ? '<div class="row" id="offRow"></div>' : ''}</div>${OFF.on && navigator.standalone === false ? '\n  <p class="sub">To use Ideate with no internet, tap Share › Add to Home Screen, then open it from there once while you are online. It starts with no projects: use Back up here, then Open file there.</p>' : ''}`;
+  offRow();
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2850,6 +2858,7 @@ document.addEventListener('click', async e => {
     case 'selCopy': sel.copy = !sel.copy; renderSelbar(); need('live'); toast(sel.copy ? 'Each move now leaves the original in place' : 'Moves move the original again'); break;
     case 'selLines': { commitMove(); const b = selBlocks()[0]; if (!b) break; sel.lines = !sel.lines; sel.ids = sel.lines ? outlineStrokes(b) : new Set(); sel.pv = selCentre(); renderSelbar(); need(); if (T) build3D();
       toast(sel.lines ? (sel.ids.size ? 'Its lines move with it' : 'No lines found along its outline') : 'Just the block'); break; }
+    case 'blkShape': startForm(blkSel); break;
     case 'blkMove': if (faceSel && !blkSel) moveShape(faceSel); else moveBlock(blkSel); break;
     case 'selPopFilter': case 'selPopSheet': {
       if (!sel) break; const k = a === 'selPopFilter' ? 'filter' : 'sheet', pop = $('#selPop'); if (pop.classList.contains('open') && pop.dataset.kind === k) pop.classList.remove('open'); else renderSelPop(k); break; }
@@ -2897,6 +2906,7 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'backup': backupAll(); break;
+    case 'useNew': saveNow().then(offUse); break;
   }
 });
 
@@ -2946,7 +2956,7 @@ const fromStand = (b, p) => { if (!b || !b.tilt) return p; const c = footOf(b); 
 const wayStand = (b, v) => b && b.tilt ? R3.at(b.tilt, v) : v;
 // The corners of its foot and roof where they stand, and its lowest and highest points (metres).
 const standPts = b => { const z = baseOf(b); return [z, z + b.h].flatMap(y => b.pts.map(q => toStand(b, [q[0] / PXM, q[1] / PXM, y]))); };
-const lowOf = b => b.tilt ? Math.min(...standPts(b).map(q => q[2])) : baseOf(b), topOf = b => b.tilt ? Math.max(...standPts(b).map(q => q[2])) : baseOf(b) + b.h;
+const lowOf = b => b.tilt ? Math.min(...standPts(b).map(q => q[2])) : baseOf(b), topOf = b => b.tilt ? Math.max(...standPts(b).map(q => q[2])) + riseOf(b) : baseOf(b) + b.h + riseOf(b);
 // What it covers seen from above, in plan px: its outline, or for a tilted block the shape round all its corners.
 // The corners of the box a block fills as it stands, with every push and pull counted.
 function fullPts(b) {
@@ -3276,8 +3286,8 @@ function build3D() {
       // A picked floor: its band takes the selection tint.
       const fl = expandStack(stackOf(b)); let y0 = 0; for (let i = 0; i < floorSel.i && i < fl.length; i++) y0 += fl[i].h;
       const fh = (fl[floorSel.i] || fl[fl.length - 1]).h, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
-      const big = b.pts.map(q => [cx + (q[0] - cx) * 1.006, cy + (q[1] - cy) * 1.006]);
-      const bg = new THREE.ExtrudeGeometry(shapeOf(THREE, big), { depth: fh, bevelEnabled: false }); bg.rotateX(-Math.PI / 2);
+      const lean = shaped(b) ? formOf(b) : null, big = b.pts.map(q => [cx + (q[0] - cx) * 1.006, cy + (q[1] - cy) * 1.006]);
+      let bg; if (lean) { const s = bandOf(b, y0, fh); bg = solidGeometry(THREE, s, null); s.delete(); bg.translate(0, -base - y0, 0); } else { bg = new THREE.ExtrudeGeometry(shapeOf(THREE, big), { depth: fh, bevelEnabled: false }); bg.rotateX(-Math.PI / 2); }
       const band = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: 0.5, depthWrite: false }));
       band.position.y = base + y0; gBlocks.add(band);
       const be = new THREE.LineSegments(new THREE.EdgesGeometry(bg, 25), new THREE.LineBasicMaterial({ color: dark ? 0xECEAE5 : 0x1D1D1F }));
@@ -3291,7 +3301,7 @@ function build3D() {
     }
     if (showFloors && sol) {
       // Floor lines follow the carved shape: a slice through the solid at each floor.
-      for (const lv of levelsOf(b, b.h)) { const cs = floorSlice(sol, base + lv); for (const l of cs.toPolygons()) { const pts = l.map(q => new THREE.Vector3(q[0], base + lv, q[1])); gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: pc.floor, transparent: true, opacity: 0.55 }))); } cs.delete(); }
+      for (const lv of levelsOf(b, b.h)) { const cs = floorSlice(sol, base + lv, b); for (const l of cs.toPolygons()) { const pts = l.map(q => new THREE.Vector3(q[0], base + lv, q[1])); gBlocks.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: pc.floor, transparent: true, opacity: 0.55 }))); } cs.delete(); }
     } else if (showFloors) {
       const n = floorsOf(b), cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
       for (const lv of levelsOf(b, b.h)) {
@@ -3304,6 +3314,7 @@ function build3D() {
   }
   tag(); tagId = null; seatAll();
   fadeBlocks();
+  if (fm) drawFormWall(THREE, gBlocks);
   { const n = gBlocks.children.length; drawFaceOverlay(THREE, gBlocks, dark); const fb = faceBlock(); if (fb && fb.tilt) for (const o of gBlocks.children.slice(n)) seatBlock(o, fb); } buildGizmo(THREE);
   // Lines lie at their own height; closed shapes get a faint fill you can tap.
   // A block moved off its lines no longer stands on them, so their shape can be picked again.
@@ -3517,7 +3528,7 @@ function render3D() { if (!T) return; if (!r3) r3 = requestAnimationFrame(() => 
       if (mv && sel.blocks.has(o.userData.bid)) { standBlock(o, sel.tl || { m, dz: sel.dz }); o.userData.xfm = 1; }
       else if (o.userData.xfm) { standBlock(o); o.userData.xfm = 0; } } }
   { const mv = selMoving() && !sel.copy && !sel.tl && sel.ids.size, m = mv ? selMat() : null; for (const o of T.gLife.children) { if (mv && sel.ids.has(o.userData.life)) { placeLife(o, m, sel.dz); o.userData.xfm = 1; } else if (o.userData.xfm) { placeLife(o); o.userData.xfm = 0; } } }
-  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placePill(); renderCam(); if (v3d) { placeDims(); placeShapeChip(); } placeDia();
+  const cam = placeCamera(); sizeGizmo(); T.r.render(T.scene, cam); if (v3d) drawGiz(); placeForm(); placePill(); renderCam(); if (v3d) { placeDims(); placeShapeChip(); } placeDia();
   if (v3d && !tilt) { const c = T.cam, key = [c.tx, c.ty, c.tz, c.th, c.ph, c.d, c.axo, c.elev, c.lens, c.two].map(v => typeof v === 'number' ? v.toFixed(3) : v).join('|'); if (S3 && key !== S3.camKey) { S3.camKey = key; clearTimeout(S3.timer); S3.timer = setTimeout(() => { if (!T.lo && !camAnim) sheets3Update(); else S3.camKey = ''; }, 180); } }
 }); }
 function camNow() { return T.cam.axo || T.cam.elev ? T.ortho : T.persp; }
@@ -3543,7 +3554,7 @@ function d3Down(e) {
   if (faceEd && e.button <= 0 && gizmoHit(e.clientX, e.clientY)) { fgripDown(e); return; }
   if (!faceEd && sel && sel.xf && e.button <= 0) { const k = xfHit(e.clientX, e.clientY); if (k) { xfDown(e, k); return; } }
   if (faceEd && faceDown(e)) return;
-  if (!faceEd && !tilt && sheetDown(e)) return;
+  if (!faceEd && !fm && !tilt && sheetDown(e)) return;
   T.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, type: e.pointerType });
   try { T.c.setPointerCapture(e.pointerId); } catch (_) {}
   if (!g3) g3 = { t0: performance.now(), max: 0, moved: 0, cam0: Object.assign({}, T.cam) };
@@ -3599,6 +3610,7 @@ function tap3(x, y) {
   if (panel || popOpen()) { closePops(); return; }
   if (tf) { if (tf.kind === 'trim') { const y0 = penPlane(x, y), h = planeHit(x, y, y0); if (h) applyTrim(findTrim(h, 20, scaleAt(h[0], h[1], y0))); } return; }
   const hit = pick(x, y);
+  if (fm) { formTap(hit); return; }
   if (faceEd) {
     // Tapping off the face finishes the edit; another face of the same block starts on that one.
     commitFace();
@@ -3736,10 +3748,10 @@ function followSketch() {
   P.blocks = blocks().map(b => {
     const sh = P.sheets.find(x => x.id === b.sheet); if (!sh) return b;
     // A block with pushes and pulls keeps its outline: refitting it would leave the edits off its walls.
-    if ((b.ops && b.ops.length) || b.free) return b;
+    if (hasEdits(b) || b.free) return b;
     const shapes = shapeRegions(sh), same = shapes.find(c => c.src === b.src);
     // Blocks made before corners were fitted get their outline redone from the same lines, once.
-    if (same) { if (b.fit || (b.ops && b.ops.length)) return b; changed = true; return Object.assign({}, b, { pts: fitFootprint(same.pts, b.sheet), clean: true, fit: true }); }
+    if (same) { if (b.fit || (b.ops && b.ops.length)) return b; changed = true; return keepLean(b, Object.assign({}, b, { pts: fitFootprint(same.pts, b.sheet), clean: true, fit: true })); }
     const A = Math.abs(polyArea(b.pts)), cb = b.pts.reduce((t, q) => [t[0] + q[0] / b.pts.length, t[1] + q[1] / b.pts.length], [0, 0]);
     let best = null, bs = Infinity;
     for (const c of shapes) {
@@ -3750,7 +3762,7 @@ function followSketch() {
     }
     if (!best) return b;
     changed = true;
-    const nb = Object.assign({}, b, { src: best.src, pts: fitFootprint(best.pts, b.sheet), clean: true, fit: true }); if (best.holes && best.holes.length) nb.holes = best.holes.map(h => fitFootprint(h, b.sheet)); else delete nb.holes; return nb;
+    const nb = Object.assign({}, b, { src: best.src, pts: fitFootprint(best.pts, b.sheet), clean: true, fit: true }); if (best.holes && best.holes.length) nb.holes = best.holes.map(h => fitFootprint(h, b.sheet)); else delete nb.holes; return keepLean(b, nb);
   });
   if (changed) { renderAreas(); dirty(true); need(); }
 }
@@ -3795,6 +3807,7 @@ function placeClear(el, at, avoids) {
 /* Height pill: drag the arrows up or down, type a height, or step a floor at a time. */
 function placePill() {
   const el = $('#hp'), sizes = placeFaceSizes(faceEd && v3d ? gizmoRect() : null);
+  if (fm) { el.classList.remove('open'); return; }   // its bar is at the foot of the screen
   if (faceEd && v3d) {
     if (tf && tf.face) { el.classList.remove('open'); return; }   // its bar is at the foot of the screen
     const prof = faceProfile(), pl = faceEd.plane; let cu = 0, cv = 0, n = 0, mv = -Infinity; prof.forEach(l => l.forEach(q => { cu += q[0]; cv += q[1]; n++; mv = Math.max(mv, q[1]); })); cu /= n; cv /= n;
@@ -3815,7 +3828,7 @@ function placePill() {
   const THREE = T.THREE, cx = b.pts.reduce((a, q) => a + q[0], 0) / b.pts.length, cy = b.pts.reduce((a, q) => a + q[1], 0) / b.pts.length;
   const top = project3(toThree(THREE, toStand(b, [cx / PXM, cy / PXM, baseOf(b) + b.h])));
   if (!el.classList.contains('open') || el.dataset.id !== b.id) { el.dataset.id = b.id; renderPill(b); el.classList.add('open'); }
-  const z0 = baseOf(b), z1 = z0 + (b.h || 0), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]);
+  const z0 = baseOf(b), z1 = z0 + (b.h || 0) + riseOf(b), ring = b.pts.map(q => [q[0] / PXM, q[1] / PXM]);
   placeClear(el, top, [screenRect(ring.map(q => [q[0], q[1], z0]).concat(ring.map(q => [q[0], q[1], z1])).map(q => toStand(b, q)))]);
 }
 let pillMore = false;
@@ -3827,7 +3840,7 @@ function renderPill(b) {
   <label class="hv"><input id="hpIn" type="number" inputmode="decimal" step="0.1" min="0.1" value="${fmtH(b.h)}" aria-label="Height in metres"><span>m</span></label>
   <span class="fl" id="hpFl">${b.face ? fmtArea(b.holes && b.holes.length ? regionArea(b) : polyAreaM2(cleanFootprint(b.pts))) : n + ' floor' + (n === 1 ? '' : 's')}</span>
   <button class="sb2" data-act="blkFloor" data-v="-1" aria-label="One floor less">−</button><button class="sb2" data-act="blkFloor" data-v="1" aria-label="One floor more">+</button>
-  ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Layer: ${esc((sheetOf(b) || {}).name || '')}. Move to another layer">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
+  ${b.face ? `<span class="sdiv"></span><button class="sb2" data-act="blkMove" aria-label="Move and turn this shape's lines" title="Move">${SEL_IC.move}</button>` : `<button class="shc" data-act="blkSheetPop" aria-label="Layer: ${esc((sheetOf(b) || {}).name || '')}. Move to another layer">${SEL_IC.sheet}<span>${esc((sheetOf(b) || {}).name || '')}</span></button><button class="sb2" data-act="blkLevels" aria-label="Floor stack for this block" aria-expanded="${stkOpen}">${LINE.settings}</button><button class="sb2" data-act="blkShape" aria-label="Shape: leaning walls and curved roof" title="Shape">${TOOL_IC.shape}</button><button class="sb2" data-act="blkMove" aria-label="Move and turn this block" title="Move">${SEL_IC.move}</button><span class="sdiv"></span><button class="sb2" data-act="blkDel" aria-label="Delete block">${LINE.trash}</button>`}`;
   $('#hpIn').addEventListener('change', e => {
     const v = parseFloat(e.target.value); if (!(v > 0 && v < 1000)) return;
     const h = r2(v);
@@ -4202,15 +4215,17 @@ const toThree = (THREE, p) => new THREE.Vector3(p[0], p[2], p[1]);
 // A face's own axes: U along it, V up it (or along plan y on a roof), N out of it. Right-handed, so extrusions stay solid.
 function faceAxes(n) {
   n = V3.norm(n);
-  const U = Math.abs(n[2]) > 0.99 ? [1, 0, 0] : V3.norm(V3.cross([0, 0, 1], n));
+  // Near level but not quite, as at the crown of a curved roof: along x, laid into the face.
+  const U = Math.abs(n[2]) > 0.99 ? (n[0] || n[1] ? V3.norm([1 - n[0] * n[0], -n[0] * n[1], -n[0] * n[2]]) : [1, 0, 0]) : V3.norm(V3.cross([0, 0, 1], n));
   return { U, V: V3.cross(n, U), N: n };
 }
-const hasOps = b => !!(b && b.ops && b.ops.length);
+// Pushed, pulled, split or combined; and whether its shape needs the modelling engine, as those and leaning walls and curved roofs do.
+const hasEdits = b => !!(b && b.ops && b.ops.length), hasOps = b => hasEdits(b) || shaped(b);
 // The world origin of an edit: stored against the block's base, or its top for edits on the roof, so they follow when the height changes.
 function opOrigin(b, op) { const base = baseOf(b); return [op.o[0], op.o[1], op.o[2] + (op.top ? base + b.h : base)]; }
 const solidCache = new Map();
-// A block's outline pulled straight up, before any edits.
-function prismOf(b) { const cs = footCS(b), s = cs.extrude(Math.max(0.05, b.h)), m = s.translate([0, 0, baseOf(b)]); cs.delete(); s.delete(); return m; }
+// A block's outline pulled straight up, or as its walls lean, before any edits.
+function prismOf(b) { if (shaped(b)) return formSolid(b); const cs = footCS(b), s = cs.extrude(Math.max(0.05, b.h)), m = s.translate([0, 0, baseOf(b)]); cs.delete(); s.delete(); return m; }
 const footCS = b => MF.CrossSection.ofPolygons([b.pts].concat(b.holes || []).map(l => l.map(q => [q[0] / PXM, q[1] / PXM])), 'EvenOdd');
 // One of the two blocks a combined block was made from, at the height it has in the result.
 const setPart = (b, o, k) => Object.assign({}, o[k], { id: b.id + '/' + k, bz: baseOf(b) + o['z' + k] });
@@ -4233,13 +4248,28 @@ function geomCtx(b, hmax) {
   (b.ops || []).forEach(o => { if (o.h0) zs.add(base + o.h0); });
   rings.forEach(ring => ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); if (l > 1e-9) normals.push([dy / l, -dx / l, 0], [-dy / l, dx / l, 0]); }));
   const ctx = { normals, pts, zs: [...zs] };
+  if (shaped(b)) { const f = formCtx(b, ctx.zs); ctx.normals = normals.slice(0, 2).concat(f.normals, (b.holes || []).length ? normals.slice(2 + 2 * rings[0].length) : []); pts.push(...f.pts); rings.shift(); }
   rings.forEach(ring => ring.forEach(a => ctx.zs.forEach(z => pts.push([a[0], a[1], z]))));
   return ctx;
+}
+/* A strip of a leaning wall that runs to the wall's corners stays flush with the walls beside it, which lean too: its sides close
+   in as it comes out and open as it goes in. Gives how far a point of the outline has shifted at the edit's full depth. */
+function flushSides(b, so) {
+  if (b.lean === undefined || Math.abs(so.N[2]) > 0.99 || so.round) return null; const f = formOf(b), base = baseOf(b), walls = f.ring.map((p, i) => { const w = wallOut(f, i); return { w, N: V3.norm([w[0], w[1], f.t[i]]), p: [p[0], p[1], base] }; }), h = V3.norm([so.N[0], so.N[1], 0]);
+  const W = q => V3.add(so.o, V3.add(V3.mul(so.U, q[0]), V3.mul(so.V, q[1]))), moves = []; let any = false;
+  for (const l of so.poly) {
+    const sg = Math.sign(turnOf(l)) || 1, t = l.map((q, i) => { const r = l[(i + 1) % l.length], L = Math.hypot(r[0] - q[0], r[1] - q[1]); if (L < 1e-6) return 0;
+      const by = walls.find(k => Math.abs(k.w[0] * h[0] + k.w[1] * h[1]) < 0.02 && [q, r].every(e => Math.abs(V3.dot(k.N, V3.sub(W(e), k.p))) < 1e-3)); if (!by) return 0;
+      const out = V3.add(V3.mul(so.U, sg * (r[1] - q[1]) / L), V3.mul(so.V, -sg * (r[0] - q[0]) / L)); return V3.dot(so.N, by.N) / V3.dot(by.N, out); });
+    if (!t.some(v => Math.abs(v) > 1e-9)) { moves.push([l, l]); continue; }
+    const st = leanStages(l, l.map((_, i) => i), t.map(v => v * Math.sign(so.d)), Math.abs(so.d)).st; if (st.length !== 1 || st[0].A.length !== l.length || st[0].z1 < Math.abs(so.d) - 1e-9) return null; moves.push([l, st[0].B]); any = true;
+  }
+  return any ? q => { let e = Infinity, m = [0, 0]; for (const [A, B] of moves) A.forEach((a, i) => { const j = (i + 1) % A.length, c = A[j], dx = c[0] - a[0], dy = c[1] - a[1], k = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), d = Math.hypot(q[0] - a[0] - dx * k, q[1] - a[1] - dy * k); if (d < e) { e = d; m = [0, 1].map(x => (B[i][x] - a[x]) * (1 - k) + (B[j][x] - c[x]) * k); } }); return m; } : null;
 }
 function ctxAddOp(ctx, so) {
   for (const v of [so.N, so.U, so.V]) ctx.normals.push(v, V3.mul(v, -1));
   for (const l of so.poly) for (const q of l) {
-    const p0 = V3.add(so.o, V3.add(V3.mul(so.U, q[0]), V3.mul(so.V, q[1]))), p1 = V3.add(p0, V3.mul(so.N, so.d));
+    const p0 = V3.add(so.o, V3.add(V3.mul(so.U, q[0]), V3.mul(so.V, q[1]))), m = so.far ? so.far(q) : null, p1 = V3.add(m ? V3.add(p0, V3.add(V3.mul(so.U, m[0]), V3.mul(so.V, m[1]))) : p0, V3.mul(so.N, so.d));
     ctx.pts.push(p0, p1); ctx.zs.forEach(z => { ctx.pts.push([p0[0], p0[1], z], [p1[0], p1[1], z]); });
   }
 }
@@ -4267,23 +4297,24 @@ function insideSolid(s, p, cuts) {
 }
 function solidOf(b) {
   if (!MF || !hasOps(b)) return null;
-  const key = JSON.stringify([b.pts, b.holes, b.h, baseOf(b), b.ops]);
+  const ops = b.ops || [], key = JSON.stringify([b.pts, b.holes, b.h, baseOf(b), ops, b.lean, b.roof]);
   const hit = solidCache.get(b.id); if (hit && hit.key === key) return hit.solid;
   const { Manifold, CrossSection } = MF, base = baseOf(b);
   // Edits are applied in the order they were made. Side edits belong to the height the block had when they were made:
   // one that reaches the top of the block carries on up through floors added later, so new floors follow every
   // extension and cut, and each is cut off at the block's present height, so floors taken away take their edits with
   // them. Edits on the roof, or on anything built up from it, ride on the roof.
-  const later = []; { let m = b.h; for (let i = b.ops.length - 1; i >= 0; i--) { if (!b.ops[i].top) m = Math.max(m, b.ops[i].h0 || b.h); later[i] = m; } }
-  const hmax = Math.max(0.05, b.h, ...b.ops.map(o => o.h0 || b.h));
-  const ctx = geomCtx(b, hmax), set = b.ops[0].set ? b.ops[0] : null;
+  const later = []; { let m = b.h; for (let i = ops.length - 1; i >= 0; i--) { if (!ops[i].top) m = Math.max(m, ops[i].h0 || b.h); later[i] = m; } }
+  const hmax = Math.max(0.05, b.h, ...ops.map(o => o.h0 || b.h));
+  const ctx = geomCtx(b, hmax), set = ops.length && ops[0].set ? ops[0] : null, rise = riseOf(b);
   if (set) for (const k of ['a', 'b']) { const c = blockCtx(setPart(b, set, k)); c.normals.forEach(n => ctx.normals.push(n)); c.pts.forEach(q => { ctx.pts.push(q); ctx.zs.forEach(z => ctx.pts.push([q[0], q[1], z])); }); }
   let s = set ? setSolid(b, set) : prismOf(b);
-  const apply = (so, clipZ) => {
+  // up: a cut from a roof that has a curve over it starts that much higher.
+  const apply = (so, clipZ, up) => {
     if (!so.d || Math.abs(so.d) < 0.01) return;
     // A push in starts a hundredth of a millimetre in front of the face, a pull out the same inside it: the face is
     // exact, so that is enough to leave no skin, and small enough never to reach anything else.
-    const out = so.d > 0, start = out ? -1e-5 : so.d, len = Math.abs(so.d) + 1e-5, { U, V, N } = so, O = V3.add(so.o, V3.mul(N, start));
+    const out = so.d > 0, start = out ? -1e-5 : so.d, len = Math.abs(so.d) + 1e-5 + (up || 0), { U, V, N } = so, O = V3.add(so.o, V3.mul(N, start));
     // Where a side of the cut or addition meets the block's own faces exactly, it is widened by three hundredths of a
     // millimetre across that side where that changes nothing that can be seen: into open air for a cut, into the
     // block for an addition (looked at just past the face and halfway along). It then goes cleanly past those faces
@@ -4315,7 +4346,8 @@ function solidOf(b) {
     }
     cuts.forEach(c => c.delete());
     if (strips.length) { const st = CrossSection.ofPolygons(strips, 'NonZero'), c2 = cs.add(st); cs.delete(); st.delete(); cs = c2; }
-    let pr = cs.extrude(len).transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]); cs.delete();
+    let ex = cs.extrude(len); if (so.far) { const w = ex.warp(v => { if (out === v[2] > len / 2) { const m = so.far(v); v[0] += m[0]; v[1] += m[1]; } }); ex.delete(); ex = w; }
+    let pr = ex.transform([U[0], U[1], U[2], 0, V[0], V[1], V[2], 0, N[0], N[1], N[2], 0, O[0], O[1], O[2], 1]); cs.delete(); ex.delete();
     if (clipZ !== undefined) {
       const bx = pr.boundingBox(); if (bx.max[2] > clipZ + 1e-9) {
         if (bx.min[2] >= clipZ - 1e-9) { pr.delete(); return; }
@@ -4324,19 +4356,36 @@ function solidOf(b) {
     }
     const ns = out ? s.add(pr) : s.subtract(pr); s.delete(); pr.delete(); s = ns;
   };
-  b.ops.forEach((op, i) => {
+  const make = (op, i) => {
     if (op.set) return;
     const so = snapOp(b, op, ctx);
-    if (op.top) { apply(so); ctxAddOp(ctx, so); return; }
+    if (op.top) { apply(so, undefined, so.d < 0 && so.N[2] > 0.99 ? rise : 0); ctxAddOp(ctx, so); return; }
     const top = base + (op.h0 || b.h);
-    if (Math.abs(so.N[2]) < 1e-9 && later[i] > (op.h0 || b.h) + 1e-6) {
+    if (!rise && Math.abs(so.N[2]) < 1e-9 && later[i] > (op.h0 || b.h) + 1e-6) {
       // On a wall, V points straight up: stretch the edit's top edge to the highest the block has been since.
-      so.poly = so.poly.map(l => l.map(q => Math.abs(so.o[2] + q[1] - top) < 1e-6 ? [q[0], base + later[i] - so.o[2]] : q));
+      so.poly = so.poly.map(l => l.map(q => Math.abs(so.o[2] + q[1] - top) < 1e-6 ? [q[0], base + later[i] - so.o[2]] : op.arc && so.o[2] + q[1] > top ? [q[0], q[1] + later[i] - op.h0] : q));
     }
+    else if (Math.abs(so.N[2]) < 0.99 && (rise || later[i] > (op.h0 || b.h) + 1e-6)) {
+      // The same on a leaning wall, along its slope. Under a curved roof the edit goes on up past the curve, which trims it.
+      const more = Math.max(0, later[i] - (op.h0 || b.h)) + rise + (rise ? 0.05 : 0); so.poly = so.poly.map(l => l.map(q => {
+        const z = so.o[2] + q[1] * so.V[2]; if (z < top - 1e-6) return q;
+        // A corner of the wall runs on along the corner, which leans both ways.
+        if (b.lean !== undefined && z - base < b.h + 1e-6) { const f = formOf(b), p = V3.add(so.o, V3.add(V3.mul(so.U, q[0]), V3.mul(so.V, q[1]))), k = formRing(f, z - base).find(c => Math.hypot(c.p[0] - p[0], c.p[1] - p[1]) < 0.002), z1 = Math.min(z - base + more, f.H + (rise ? rise + 0.05 : 0)), n = k && formRing(f, z1).find(c => c.e === k.e); if (n) { const w = V3.sub([n.p[0], n.p[1], base + z1], so.o); return [V3.dot(w, so.U), V3.dot(w, so.V)]; } }
+        return [q[0], q[1] + more / so.V[2]];
+      }));
+    }
+    so.far = flushSides(b, so);
     // An addition stops at the roof. A cut is not cut short: above the roof there is only what was built up on it.
-    apply(so, so.d > 0 ? base + b.h : undefined);
+    apply(so, so.d > 0 && !rise ? base + b.h : undefined);
     ctxAddOp(ctx, so);
-  });
+  };
+  if (!rise) ops.forEach(make);
+  else {
+    // The curve trims the walls and all that was pulled out of them; what stands on the roof comes after it.
+    ops.forEach((op, i) => { if (!op.top) make(op, i); }); const u = underRoof(b), t = s.intersect(u); s.delete(); u.delete(); s = t; ops.forEach((op, i) => { if (op.top) make(op, i); });
+  }
+  // What was pulled square out of a wall that leans outwards doesn't go below the ground it stands on.
+  if (b.lean !== undefined && s.boundingBox().min[2] < base - 1e-6 && !ops.some(o => !o.top && !o.set && o.o[2] + Math.min(...o.poly.flat().map(q => q[1] * o.V[2] + q[0] * o.U[2])) < -1e-3)) { const t = s.trimByPlane([0, 0, 1], base); s.delete(); s = t; }
   // Specks with no volume that a join can leave floating are dropped.
   { const parts = s.decompose(); if (parts.length > 1) { const keep = parts.filter(p => p.volume() > 1e-6); const c = Manifold.compose(keep); parts.forEach(p => p.delete()); s.delete(); s = c; } else parts.forEach(p => p.delete()); }
   // No mesh simplification: Manifold's simplify can fold long thin triangles out of their plane. Hair-thin leftovers are
@@ -4407,8 +4456,9 @@ function solidTris(s, ctx) {
 /* Where a floor line runs: the walls that carry on through that level, taken a millimetre below and above it. A terrace
    or soffit lying exactly at the level is left out, so two roofs meeting there show as one surface, not with a line
    along where they join. */
-function floorSlice(sol, z) {
-  const lo = sol.slice(z - 1e-3), hi = sol.slice(z + 1e-3), cs = lo.intersect(hi); lo.delete(); hi.delete(); return cs;
+function floorSlice(sol, z, b) {
+  const lo = sol.slice(z - 1e-3), hi = sol.slice(z + 1e-3), cs = lo.intersect(hi); lo.delete(); hi.delete();
+  if (!b || b.lean === undefined) return cs; const o = cs.offset(1e-3 * Math.max(...formOf(b).t.map(Math.abs)) + 1e-3, 'Miter', 4); cs.delete(); return o;   // on a leaning wall, back out to its face
 }
 function solidEdges(THREE, s, ctx) {
   const { tv, nT, nrm, area, thin, drop, P3 } = solidTris(s, ctx);
@@ -4467,9 +4517,168 @@ function floorAreas(b) {
   const fl = expandStack(stackOf(b)), s = solidOf(b);
   if (!s) { const a = blockArea(b); return fl.map(() => a); }
   const base = baseOf(b); let y = 0;
-  return fl.map(f => { const cs = s.slice(base + y + 0.05); const a = cs.area(); cs.delete(); y += f.h; return a; });
+  return fl.map(f => { const cs = s.slice(base + y + (b.lean !== undefined ? 1e-3 : 0.05)); const a = cs.area(); cs.delete(); y += f.h; return a; });
 }
 const gfaOf = b => floorAreas(b).reduce((a, x) => a + x, 0);
+
+/* ---------- Leaning walls and curved roofs ----------
+   Two things a block can have on top of its outline, height and edits:
+   lean: how far its walls lean in for each metre they go up (less than nothing: out). One number for the whole outline, or a
+     list with one for each side of it. A wall keeps its foot and stays flat; its neighbours run on to meet it. Holes stay upright.
+   roof: { k: 'arch' | 'sweep' | 'dip', r, a, c, w }. A curve of rise r (metres) standing on the block's height, the same all
+     along the direction a (radians in plan). It spans the top of the block, or the width w about the point c (plan metres)
+     where the block is a piece of a wider one.
+   Floors, areas and the height stay those of the block below the curve. Both are part of the block before its edits are
+   made, and the roof trims whatever is pulled out of the walls under it. */
+const shaped = b => !!(b && (b.lean !== undefined || b.roof));
+const riseOf = b => b.roof ? b.roof.r : 0;
+const leanList = b => Array.isArray(b.lean) ? b.lean : b.pts.map(() => b.lean || 0);
+const turnOf = r => r.reduce((t, q, i) => { const p = r[(i + 1) % r.length]; return t + q[0] * p[1] - p[0] * q[1]; }, 0) / 2;
+/* An outline going up with its sides leaning by t: stages between the heights where a side shrinks to nothing and drops out.
+   Each has the ring at its foot (A) and at its head (B), corner for corner, and the side each corner starts (e). end: how high
+   it gets, up to H, before nothing is left or two sides can no longer meet. */
+function leanStages(ring, ids, t, H) {
+  const sg = Math.sign(turnOf(ring)) || 1, st = []; let z = 0, V = [], E = [];
+  ring.forEach((a, i) => { const c = ring[(i + 1) % ring.length], dx = c[0] - a[0], dy = c[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-7) return; V.push(a); E.push({ i: ids[i], t: t[ids[i]], d: [dx / L, dy / L], n: [sg * dy / L, -sg * dx / L] }); });
+  while (z < H - 1e-9) {
+    const m = V.length; if (m < 3 || Math.abs(turnOf(V)) < 1e-7) break;
+    const go = V.map((_, k) => { const e = E[(k + m - 1) % m], f = E[k], c = e.n[0] * f.n[0] + e.n[1] * f.n[1], a = -(e.t + f.t) / 2, b = (f.t - e.t) / 2, far = Math.abs(b) < 1e-12 ? 0 : 1 - c < 1e-5 ? NaN : b / (1 - c); return 1 + c < 1e-6 ? [NaN, NaN] : [0, 1].map(j => a * (e.n[j] + f.n[j]) / (1 + c) + far * (e.n[j] - f.n[j])); });
+    if (go.some(v => isNaN(v[0]))) break;
+    const len = k => { const p = V[k], q = V[(k + 1) % m], u = go[k], v = go[(k + 1) % m], d = E[k].d; return [(q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1], (v[0] - u[0]) * d[0] + (v[1] - u[1]) * d[1]]; }, ls = V.map((_, k) => len(k));
+    const dz = Math.min(H - z, ...ls.filter(l => l[1] < -1e-12).map(l => Math.max(0, -l[0] / l[1]))), B = V.map((p, k) => [p[0] + go[k][0] * dz, p[1] + go[k][1] * dz]), gone = ls.map(l => l[0] + l[1] * dz < 1e-6);
+    if (dz > 1e-9) st.push({ z0: z, z1: z + dz, A: V, B, e: E.map(e => e.i) }); z += dz;
+    if (!gone.some(Boolean)) { if (dz < 1e-9) break; V = B; continue; }
+    // The sides that are gone drop out, and the corners at their two ends are one.
+    V = B.filter((_, k) => !gone[k]); E = E.filter((_, k) => !gone[k]);
+  }
+  return { st, end: z };
+}
+// The outline at a height, with the side each corner starts. Corners that have come together are one.
+function stageAt(st, z) {
+  const s = st.find(x => z <= x.z1 + 1e-9) || st[st.length - 1], f = clamp((z - s.z0) / (s.z1 - s.z0), 0, 1), l = s.A.map((p, k) => ({ p: f === 1 ? s.B[k] : [p[0] + (s.B[k][0] - p[0]) * f, p[1] + (s.B[k][1] - p[1]) * f], e: s.e[k] }));
+  return l.filter((q, k) => { const n = l[(k + 1) % l.length].p; return Math.hypot(n[0] - q.p[0], n[1] - q.p[1]) > 1e-6; });
+}
+const isRound = ring => { const s = turnOf(ring) < 0 ? -1 : 1; return ring.every((b, i) => { const a = ring[(i + ring.length - 1) % ring.length], c = ring[(i + 1) % ring.length]; return s * ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) > -1e-7; }); };   // no corner points inwards
+// Does no side of these rings cross another?
+function ringsApart(rings) {
+  const sides = rings.flatMap((r, k) => r.map((a, i) => ({ a, b: r[(i + 1) % r.length], k, i, n: r.length }))), o = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let x = 0; x < sides.length; x++) for (let y = x + 1; y < sides.length; y++) { const s = sides[x], q = sides[y]; if (s.k === q.k && (q.i - s.i === 1 || (s.i === 0 && q.i === q.n - 1))) continue; if (o(s.a, s.b, q.a) * o(s.a, s.b, q.b) <= 0 && o(q.a, q.b, s.a) * o(q.a, q.b, s.b) <= 0) return false; }
+  return rings.slice(1).every(h => inPoly(h[0], rings[0]));
+}
+// The curve of a roof across its span, as [across, height above the eaves] from one side to the other, in steps of two degrees.
+function roofCurve(k, r, s0, s1) {
+  const w = s1 - s0, half = k === 'sweep' ? w : w / 2, mid = k === 'sweep' ? s1 : (s0 + s1) / 2, tall = r > half, R = tall ? 0 : (half * half + r * r) / (2 * r), phi = tall ? Math.PI / 2 : Math.asin(Math.min(1, half / R)), to = k === 'sweep' ? 0 : phi;
+  const n = Math.max(4, Math.ceil((to + phi) * 90 / Math.PI * (tall ? r / half : 1))), up = v => k === 'dip' ? r - v : v;
+  return Array.from({ length: n + 1 }, (_, i) => { const t = -phi + (to + phi) * i / n; return i === 0 ? [s0, up(0)] : i === n ? [s1, up(k === 'sweep' ? r : 0)] : tall ? [mid + half * Math.sin(t), up(r * Math.cos(t))] : [mid + R * Math.sin(t), up(R * Math.cos(t) - (R - r))]; });
+}
+/* A shaped block worked out: t the lean of each side as it can be (walls that would meet below the roof lean less, all in
+   the same measure: k), the stages up to the eaves and those behind the curve, and the curve itself. Heights from its base. */
+const formCache = new WeakMap();
+function formOf(b) {
+  const was = formCache.get(b); if (was && was.pts === b.pts && was.h === b.h && was.lean === b.lean && was.roof === b.roof) return was;
+  const m = l => l.map(q => [q[0] / PXM, q[1] / PXM]), ring = m(b.pts), holes = (b.holes || []).map(m), ids = ring.map((_, i) => i), raw = leanList(b), h = Math.max(0.05, b.h), bent = holes.length || !isRound(ring);
+  let t = raw, k = 1, s = leanStages(ring, ids, t, h), end = s.end;
+  if (bent && raw.some(v => v)) {   // two walls can also run into each other, or into a hole
+    const ok = z => ringsApart([stageAt(s.st, z).map(q => q.p)].concat(holes)); let lo = 0, hi = end; if (ok(end * 0.998)) lo = end; else for (let i = 0; i < 30; i++) { const z = (lo + hi) / 2; if (ok(z)) lo = z; else hi = z; }
+    end = lo < h - 1e-9 ? lo * 0.99 : lo;
+  }
+  if (end < h - 1e-9) { k = Math.max(0, end / h * (1 - 1e-9)); t = raw.map(v => v * k); s = leanStages(ring, ids, t, h); }
+  const f = { pts: b.pts, h: b.h, lean: b.lean, roof: b.roof, H: h, ring, holes, raw, t, k, st: s.st, round: !bent, over: null, rf: null }; formCache.set(b, f);
+  if (b.roof) {
+    const { k: kind, r, a, c, w } = b.roof, ax = [Math.cos(a), Math.sin(a)], ac = [-ax[1], ax[0]], top = stageAt(s.st, h), at = top.map(q => q.p[0] * ac[0] + q.p[1] * ac[1]), mid = c ? c[0] * ac[0] + c[1] * ac[1] : 0;
+    const s0 = c ? mid - w / 2 : Math.min(...at), s1 = c ? mid + w / 2 : Math.max(...at); f.rf = { ax, ac, s0, s1, r, curve: roofCurve(kind, r, s0, Math.max(s1, s0 + 0.01)) };
+    // Behind the curve, the walls at its ends carry on as they lean and those along it go straight up.
+    const sg = Math.sign(turnOf(ring)) || 1, H2 = r + 0.1; let t2 = t.map((v, i) => { const p = ring[i], q = ring[(i + 1) % ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return Math.abs(sg * (q[1] - p[1]) / L * ax[0] - sg * (q[0] - p[0]) / L * ax[1]) > 0.7 ? v : 0; });
+    const go = l => leanStages(top.map(q => q.p), top.map(q => q.e), l, H2); let o = go(t2); if (o.end < H2 - 1e-9) { t2 = t2.map(v => v * o.end / H2 * 0.99); o = go(t2); } if (o.end < H2 - 1e-9) { t2 = t2.map(() => 0); o = go(t2); } f.over = o.st; f.t2 = t2;
+  }
+  return f;
+}
+// The outline of a shaped block at a height above its base, up into the curve of its roof.
+const formRing = (f, z) => f.over && z > f.H + 1e-9 ? stageAt(f.over, z - f.H) : stageAt(f.st, z);
+const wallOut = (f, i) => { const s = Math.sign(turnOf(f.ring)) || 1, p = f.ring[i], q = f.ring[(i + 1) % f.ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [s * (q[1] - p[1]) / L, -s * (q[0] - p[0]) / L]; };
+// Solids: the walls, up to the eaves or behind the curve; and everything under the curve, as far as any pull goes.
+function formSolid(b) {
+  const f = formOf(b), base = baseOf(b), { Manifold, CrossSection } = MF, parts = [], ends = f.holes.length ? CrossSection.ofPolygons(f.holes, 'EvenOdd') : null;
+  for (const [st, z] of [[f.st, 0], [f.over, f.H]]) if (st && st.length) {
+    if (f.round) { const seen = new Set(), P3 = []; st.forEach(s => [[s.A, s.z0], [s.B, s.z1]].forEach(([l, y]) => l.forEach(p => { const v = [p[0], p[1], base + z + y], k = v.map(x => Math.round(x * 1e6)).join(); if (!seen.has(k)) { seen.add(k); P3.push(v); } }))); parts.push(Manifold.hull(P3)); }
+    else for (const s of st) {
+      const cs = CrossSection.ofPolygons([s.A], 'EvenOdd'), e = cs.extrude(s.z1 - s.z0), w = e.warp(v => { if (v[2] > (s.z1 - s.z0) / 2) { let k = 0, d = Infinity; s.A.forEach((p, i) => { const l = Math.hypot(p[0] - v[0], p[1] - v[1]); if (l < d) { d = l; k = i; } }); v[0] = s.B[k][0]; v[1] = s.B[k][1]; } });
+      parts.push(w.translate([0, 0, base + z + s.z0])); [cs, e, w].forEach(x => x.delete());
+    }
+  }
+  let s = parts.length > 1 ? Manifold.union(parts) : parts[0]; if (parts.length > 1) parts.forEach(p => p.delete());
+  if (ends) { const e = ends.extrude(f.H + riseOf(b) + 2), c = e.translate([0, 0, base - 1]), n = s.subtract(c); [ends, e, c, s].forEach(x => x.delete()); s = n; }
+  return s;
+}
+// One floor of it, a hair larger all round, to tint.
+function bandOf(b, y0, fh) { const g = 0.03, f = formOf(b), n = Object.assign({}, b, { lean: f.t, roof: undefined }), s = formSolid(n), z = baseOf(b) + y0, a = s.trimByPlane([0, 0, 1], z), c = a.trimByPlane([0, 0, -1], -(z + fh)), bb = c.boundingBox(), m = [0, 1].map(i => (bb.min[i] + bb.max[i]) / 2), k = [0, 1].map(i => 1 + 2 * g / Math.max(0.1, bb.max[i] - bb.min[i])), r = c.translate([-m[0], -m[1], 0]).scale([k[0], k[1], 1]).translate([m[0], m[1], 0]); [s, a, c].forEach(x => x.delete()); return r; }
+// Does a point of the block lie on the curve of its roof?
+function onCurve(b, p) {
+  if (!b.roof) return false; const { ac, curve } = formOf(b).rf, s = p[0] * ac[0] + p[1] * ac[1], z = p[2] - baseOf(b) - b.h, i = curve.findIndex((q, k) => k && s <= q[0]); if (i < 0 || s < curve[0][0]) return false;
+  const u = curve[i - 1], v = curve[i]; return Math.abs((z - u[1]) * (v[0] - u[0]) - (s - u[0]) * (v[1] - u[1])) < 0.02 * Math.hypot(v[0] - u[0], v[1] - u[1]);
+}
+function underRoof(b) {
+  const { rf, ring } = formOf(b), z = baseOf(b) + b.h, R = 1000, c = rf.curve, mid = [0, 1].map(i => ring.reduce((t, q) => t + q[i], 0) / ring.length), m = mid[0] * rf.ac[0] + mid[1] * rf.ac[1], u = mid[0] * rf.ax[0] + mid[1] * rf.ax[1], { ax, ac } = rf;
+  const cs = MF.CrossSection.ofPolygons([[[m - R, z - R], [m + R, z - R], [m + R, z + c[c.length - 1][1]]].concat(c.slice().reverse().map(q => [q[0], z + q[1]]), [[m - R, z + c[0][1]]])], 'NonZero'), e = cs.extrude(2 * R);
+  const s = e.transform([ac[0], ac[1], 0, 0, 0, 0, 1, 0, ax[0], ax[1], 0, 0, ax[0] * (u - R), ax[1] * (u - R), 0, 1]); cs.delete(); e.delete(); return s;
+}
+// What faces picked on a shaped block, and its edits, are snapped to: its walls as they lean, their corners at each level, and the curve.
+function formCtx(b, zs) {
+  const f = formOf(b), base = baseOf(b), normals = [], pts = [], sides = f.ring.map((_, i) => ({ n: wallOut(f, i), t: f.t[i] }));
+  for (const { n, t } of sides) { for (const v of f.rf ? [t, f.t2[sides.findIndex(s => s.n === n)]] : [t]) { const N = V3.norm([n[0], n[1], v]); normals.push(N, V3.mul(N, -1)); } }
+  const top = f.H + (f.rf ? f.rf.r : 0); for (const z of zs) if (z - base > -1e-9 && z - base < top + 1e-6) formRing(f, z - base).forEach(q => pts.push([q.p[0], q.p[1], z]));
+  for (const [st, y] of [[f.st, 0], [f.over || [], f.H]]) for (const s of st) if (s.z1 + y < top + 1e-6) stageAt([s], s.z1).forEach(q => pts.push([q.p[0], q.p[1], base + y + s.z1]));
+  if (f.rf) {
+    const { ax, ac, curve } = f.rf, zt = base + b.h, eaves = formRing(f, f.H);
+    curve.forEach((q, i) => { if (i) { const p = curve[i - 1]; normals.push(V3.norm([ac[0] * (p[1] - q[1]), ac[1] * (p[1] - q[1]), q[0] - p[0]])); } });
+    // Where the steps of the curve meet the walls across it.
+    const on = (p, q, n, t) => { const d = n[0] * ax[0] + n[1] * ax[1]; if (Math.abs(d) < 0.05) return; const u0 = p[0] * ac[0] + p[1] * ac[1], u1 = q[0] * ac[0] + q[1] * ac[1], c = n[0] * p[0] + n[1] * p[1]; for (const [s, z] of curve) { const v = c - t * z, x = (v - s * (n[0] * ac[0] + n[1] * ac[1])) / d; if (s > Math.min(u0, u1) - 0.01 && s < Math.max(u0, u1) + 0.01) pts.push([ac[0] * s + ax[0] * x, ac[1] * s + ax[1] * x, zt + z]); } };
+    eaves.forEach((q, i) => on(q.p, eaves[(i + 1) % eaves.length].p, sides[q.e].n, f.t2[q.e]));
+    for (const h of f.holes) h.forEach((p, i) => { const q = h[(i + 1) % h.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; on(p, q, [(q[1] - p[1]) / L, -(q[0] - p[0]) / L], 0); });
+  }
+  return { normals, pts };
+}
+/* A block given another lean or roof. What was pushed or pulled on a wall goes with the wall: a whole floor's strip still runs
+   from corner to corner, and an opening keeps its size and its height. */
+function reshaped(b, lean, roof) {
+  const n = Object.assign({}, b); if (Array.isArray(lean) && lean.every(v => Math.abs(v - lean[0]) < 1e-9)) lean = lean[0];
+  if (lean) n.lean = lean; else delete n.lean; if (roof) n.roof = roof; else delete n.roof;
+  if (n.lean !== undefined) { const f = formOf(n); if (f.k < 1) n.lean = Array.isArray(lean) ? f.t : lean * f.k; }   // as far as the walls can go
+  if (!(b.ops || []).some(o => !o.top && !o.set)) return n;
+  const F0 = formOf(b), F1 = formOf(n), base = baseOf(b), reach = F0.ring.map(() => [0]), dir = F0.ring.map((p, i) => { const q = F0.ring[(i + 1) % F0.ring.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / L, (q[1] - p[1]) / L]; });
+  const side = (f, i, z) => { const l = formRing(f, clamp(z, 0, f.H + (f.rf ? f.rf.r : 0))), k = l.findIndex(q => q.e === i); if (k < 0) return null; const p = l[k].p, q = l[(k + 1) % l.length].p, at = v => v[0] * dir[i][0] + v[1] * dir[i][1]; return [at(p), at(q)]; };
+  n.ops = b.ops.map(o => {
+    if (o.top || o.set) return o; const w0 = opOrigin(b, o); let i = -1, out = 0;
+    F0.ring.forEach((p, k) => { if (i >= 0) return; const w = wallOut(F0, k), N = V3.norm([w[0], w[1], F0.t[k]]); if (V3.dot(N, o.N) < 0.99999) return; const d = V3.dot(N, V3.sub(w0, [p[0], p[1], base])); if (reach[k].some(r => Math.abs(r - d) < 0.02)) { i = k; out = d; } });
+    if (i < 0) return o; reach[i].push(out + o.d); if (Math.abs(F0.t[i] - F1.t[i]) < 1e-12 && [0, F0.H].every(z => { const a = side(F0, i, z), c = side(F1, i, z); return a && c && Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) < 1e-9; })) return o;
+    const w = wallOut(F1, i), ax = faceAxes([w[0], w[1], F1.t[i]]), p0 = F1.ring[i], c = w[0] * p0[0] + w[1] * p0[1], a0 = p0[0] * dir[i][0] + p0[1] * dir[i][1];
+    const world = q => V3.add(w0, V3.add(V3.mul(o.U, q[0]), V3.mul(o.V, q[1]))), flat = q => { const p = V3.sub(world(q), V3.mul(o.N, out)); return [p[0] * dir[i][0] + p[1] * dir[i][1], p[2] - base]; };
+    const put = (a, z) => { const k = c - F1.t[i] * z; return V3.add([w[0] * k + dir[i][0] * a, w[1] * k + dir[i][1] * a, base + z], V3.mul(ax.N, out)); };
+    const ends = q => { const [a, z] = flat(q), s = side(F0, i, z); return s ? Math.min(Math.abs(a - s[0]), Math.abs(a - s[1])) : 0; }, whole = !o.shape || o.poly.flat().some(q => ends(q) < 0.011);
+    let O, to; if (!whole) { const m = shapeMid(o.shape), s = flat(m); O = V3.sub(put(s[0], s[1]), V3.add(V3.mul(ax.U, m[0]), V3.mul(ax.V, m[1]))); to = q => [q[0], q[1]]; }
+    else { const move = q => { const [a, z] = flat(q), s = side(F0, i, z), e = side(F1, i, z); return put(s && e && Math.abs(s[1] - s[0]) > 1e-6 ? e[0] + (a - s[0]) / (s[1] - s[0]) * (e[1] - e[0]) : a, z); }; O = move([0, 0]); to = q => { const r = V3.sub(move(q), O); return [V3.dot(r, ax.U), V3.dot(r, ax.V)]; }; }
+    const r = Object.assign({}, o, { U: ax.U, V: ax.V, N: ax.N, o: [O[0], O[1], O[2] - base], poly: o.poly.map(l => l.map(to)) }); if (o.face) r.face = o.face.map(l => l.map(to));
+    if (whole && o.shape) { delete r.shape; delete r.rep; delete r.round; } return r;
+  });
+  return n;
+}
+/* A block's outline changed: each side of the new one leans as the side of the old one it comes from. cut: it is a piece of
+   the old one, so a side that lies on none of the old ones was made by the cut and stands upright. */
+function keepLean(b, n, cut) {
+  if (!Array.isArray(b.lean) && !(cut && b.lean)) return n; const old = b.pts, l = leanList(b), len = q => Math.hypot(q[0], q[1]) || 1;
+  const t = n.pts.map((p, i) => { const q = n.pts[(i + 1) % n.pts.length], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], d = vsub(q, p); let best = 0, bd = Infinity;
+    old.forEach((a, k) => { const c = old[(k + 1) % old.length], e = vsub(c, a), s = vdot(d, e) / len(d) / len(e); if (s < (cut ? 0.9999 : 0.9)) return; const g = segDist(m, a, c); if (g < bd && (!cut || g < 0.02 * PXM)) { bd = g; best = l[k]; } }); return best; });
+  const r = Object.assign({}, n); if (t.every(v => v === t[0])) { if (t[0]) r.lean = t[0]; else delete r.lean; } else r.lean = t; return r;
+}
+// The span of a roof written down, for a piece of the block it was made on.
+const heldRoof = b => { if (!b.roof || b.roof.c) return b.roof; const { rf, ring } = formOf(b), m = (rf.s0 + rf.s1) / 2, u = ring[0][0] * rf.ax[0] + ring[0][1] * rf.ax[1]; return Object.assign({}, b.roof, { c: [rf.ac[0] * m + rf.ax[0] * u, rf.ac[1] * m + rf.ax[1] * u], w: rf.s1 - rf.s0 }); };
+// Lean and roof of a block whose plan is turned, scaled or mirrored by m.
+function mapForm(b, m, det) {
+  // Heights stay as they are, so a plan twice the size leans twice as far.
+  const r = {}, k = Math.abs(det - 1) < 1e-9 ? 1 : Math.sqrt(Math.abs(det)); if (b.lean !== undefined) { r.lean = b.lean; if (Array.isArray(b.lean) && det < 0) { const n = b.lean.length; r.lean = b.lean.map((_, j) => b.lean[(2 * n - 2 - j) % n]); } if (Math.abs(k - 1) > 1e-9) r.lean = Array.isArray(r.lean) ? r.lean.map(v => v * k) : r.lean * k; }
+  if (b.roof) { const c = Math.cos(b.roof.a), s = Math.sin(b.roof.a); let a = Math.atan2(m.b * c + m.d * s, m.a * c + m.c * s); if (det < 0 && b.roof.k === 'sweep') a += Math.PI; r.roof = Object.assign({}, b.roof, { a }); if (b.roof.c) { const p = mapPt(m, b.roof.c.map(v => v * PXM)); r.roof.c = [p[0] / PXM, p[1] / PXM]; r.roof.w = b.roof.w * k; } }
+  return r;
+}
 
 /* Face editing state. */
 let faceEd = null;   // { id, plane: {o, U, V, N}, loops: [[u,v]...], tool, regions: [{poly, rect}], lines: [[a,b]], sel, dragD, op }
@@ -4585,7 +4794,7 @@ function snapFace(q, from) {
   // Level with a corner, or straight above or below it.
   const lined = [null, null]; if (faceEd.tool !== 'circle' || !from) for (const i of [0, 1]) { let e = Math.min(0.3, 10 / ppm); for (const p of pts) { const d = Math.abs(p[i] - q[i]) + (Math.abs(p[2]) < 0.01 ? 0 : 1 / ppm) + Math.min(1, Math.abs(p[1 - i] - q[1 - i]) / 100) / ppm; if (d < e && !(from && faceEd.tool === 'rect' && Math.abs(p[i] - from[i]) < 0.05)) { e = d; lined[i] = p; s[i] = p[i]; } } }
   // On a wall, the lines between floors pull too.
-  if (isWall()) { const b = faceBlock(), dz = baseOf(b) - faceEd.plane.o[2]; let d = Math.min(near, 0.26); for (const y of levelsOf(b, b.h)) if (Math.abs(q[1] - dz - y) < d) { d = Math.abs(q[1] - dz - y); s[1] = y + dz; } }
+  if (isWall()) { const b = faceBlock(), k = faceEd.plane.V[2], z0 = baseOf(b) - faceEd.plane.o[2]; let d = Math.min(near, 0.26); for (const y of levelsOf(b, b.h)) { const v = (y + z0) / k; if (Math.abs(q[1] - v) < d) { d = Math.abs(q[1] - v); s[1] = v; } } }
   for (const [a, b] of faceEd.loops.concat(drawn).flatMap(l => l.map((k, i) => [k, l[(i + 1) % l.length]])).concat(geo ? geo.flat : [])) {
     const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = clamp(((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2, 0, 1), px = a[0] + dx * t, py = a[1] + dy * t;
     if (Math.hypot(q[0] - px, q[1] - py) < near) { // on an edge: stay on it, but keep the grid along it
@@ -4598,6 +4807,8 @@ function snapFace(q, from) {
 function enterFace(b, mesh, hit) {
   if (!MF) { ensureManifold().then(() => { const m2 = T.gBlocks.children.find(o => o.userData.kind === 'block' && o.userData.id === b.id); toast('Ready. Tap the face again'); }); toast('Loading the modelling tools…'); return; }
   const f = faceFromHit(mesh, hit); if (!f.loops.length) return;
+  // The curve of a roof isn't one face to draw on: a tap on it opens the tool that shapes it.
+  if (f.plane.N[2] > 1e-3 && onCurve(b, fromStand(b, toPlan(hit.point)))) { startForm(b.id); return; }
   faceEd = { sid: uid(), id: b.id, plane: f.plane, loops: f.loops, tool: faceEd && faceEd.tool || 'rect', regions: [], lines: [], sel: -1, d: 0, draft: null };
   floorSel = null;
   // On a wall, a tap picks that floor's strip of the face; a double tap takes the whole face.
@@ -4608,17 +4819,17 @@ function enterFace(b, mesh, hit) {
   refreshPill(); build3D();
   toast(isWall() ? 'Floor picked. Draw on the face, or double-tap for all of it' : 'Draw on this face, or drag the arrow');
 }
-const isWall = () => faceEd && Math.abs(faceEd.plane.N[2]) < 0.01;
+const isWall = () => faceEd && Math.abs(faceEd.plane.N[2]) < 0.98;   // upright or leaning
 // The strip of a wall between two floor lines, as a shape on the face.
 function pickBand(q) {
   const b = blocks().find(k => k.id === faceEd.id); if (!b) return;
-  const pl = faceEd.plane, base = baseOf(b), z = pl.o[2] + q[1], fl = expandStack(stackOf(b));
+  const pl = faceEd.plane, base = baseOf(b), z = pl.o[2] + q[1] * pl.V[2], fl = expandStack(stackOf(b));
   let z0 = base, idx = -1; for (let k = 0; k < fl.length; k++) { if (z < z0 + fl[k].h || k === fl.length - 1) { idx = k; break; } z0 += fl[k].h; }
   if (idx < 0 || z < base - 0.01) { faceEd.sel = -1; return; }
   const z1 = idx === fl.length - 1 ? Math.max(z0 + fl[idx].h, base + b.h + 50) : z0 + fl[idx].h;
   let i = faceEd.regions.findIndex(r => r.band === idx);
   if (i < 0) {
-    const v0 = z0 - pl.o[2], v1 = z1 - pl.o[2], r = clipToFace([[-1e3, v0], [1e3, v0], [1e3, v1], [-1e3, v1]]);
+    const v0 = (z0 - pl.o[2]) / pl.V[2], v1 = (z1 - pl.o[2]) / pl.V[2], r = clipToFace([[-1e3, v0], [1e3, v0], [1e3, v1], [-1e3, v1]]);
     if (!r) { faceEd.sel = -1; return; }
     r.band = idx; faceEd.regions.push(r); i = faceEd.regions.length - 1;
   }
@@ -4792,7 +5003,7 @@ function startFaceRepeat() {
   const c0 = shapeMid(g), w = g.type === 'circle' ? 2 * g.r : Math.abs(g.b[0] - g.a[0]), h = g.type === 'circle' ? 2 * g.r : Math.abs(g.b[1] - g.a[1]), px = q => [q[0] * PXM, q[1] * PXM], gap = v => Math.max(1, Math.ceil(v * 3) / 2);
   const l = f.loops.concat(reg.own || []).flat(), lo = [0, 1].map(i => Math.min(...l.map(q => q[i]))), hi = [0, 1].map(i => Math.max(...l.map(q => q[i]))), mid = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2], side = i => hi[i] - c0[i] >= c0[i] - lo[i] ? 1 : -1;
   // Towards the longer side of the face. Up a wall, a row for each floor.
-  let up = gap(h); if (isWall()) { let y = baseOf(faceBlock()) - f.plane.o[2]; const fl = expandStack(stackOf(faceBlock())).find(k => c0[1] < (y += k.h)); if (fl && fl.h > h) up = fl.h; }
+  let up = gap(h); if (isWall()) { let y = baseOf(faceBlock()) - f.plane.o[2]; const vz = f.plane.V[2], fl = expandStack(stackOf(faceBlock())).find(k => c0[1] * vz < (y += k.h)); if (fl && fl.h / vz > h) up = fl.h / vz; }
   const room = side(1) > 0 ? hi[1] - c0[1] - h / 2 : c0[1] - h / 2 - lo[1], r = reg.rep || { mode: 'row', n: 3, m: clamp(1 + Math.floor(room / up + 1e-6), 2, 100), ring: 6, v: [side(0) * gap(w), 0], w: [0, side(1) * up], c: D(mid[0] - c0[0], mid[1] - c0[1]) > 0.7 * Math.max(w, h) ? mid : [c0[0], c0[1] + side(1) * gap(Math.max(w, h))] };
   tf = { kind: 'repeat', face: true, mode: r.mode, n: r.n, m: r.m, ring: r.ring, v: px(r.v), w: px(r.w), c: px(r.c), c0: px(c0), was: reg, blocks: blocks().slice() };
   document.body.classList.add('selon'); toast('Drag the dot to space the copies, or type it'); liveFaceRepeat(); renderTfBar(); refreshPill(); need(); renderRail();
@@ -4836,18 +5047,20 @@ function trimOp(b, p, N) {
 /* A block split in two by a level or an upright plane through p, with n across it. The two (or more, where the plane leaves
    separate pieces) keep every push, pull and floor. Gives nothing back unless together they make exactly the block. */
 function splitByPlane(b, p, n) {
+  if (shaped(b)) { b = Object.assign({}, b); if (b.lean !== undefined) b.lean = Array.isArray(b.lean) ? formOf(b).t : b.lean * formOf(b).k; if (b.roof) b.roof = heldRoof(b); }
   // Along a wall or through a corner means exactly so: a hair to one side would leave a film.
   { const ctx = blockCtx(b), m = snapN(n, ctx); if (ctx.pts.every(q => Math.abs(V3.dot(V3.sub(q, p), V3.sub(m, n))) < 0.01)) n = m; let best = 0.005, by = 0; for (const q of ctx.pts) { const e = V3.dot(V3.sub(q, p), n); if (Math.abs(e) < best) { best = Math.abs(e); by = e; } } p = V3.add(p, V3.mul(n, by)); }
   const base = baseOf(b), V0 = volumeOf(b), whole = hasOps(b) ? solidOf(b) : prismOf(b), out = [], flat = Math.abs(n[2]) > 0.999, okV = (x, v) => Math.abs(x - v) <= 1e-3 * Math.max(1, v);
   const want = N => { const t = whole.trimByPlane(V3.mul(N, -1), -V3.dot(N, p)), v = t.volume(); t.delete(); return v; };   // the volume behind the plane, seen along N
-  const done = (nb, N, solo) => { if (!hasOps(nb) || !solo) { out.push(nb); return true; } const v = want(N); if (!okV(volumeOf(nb), v)) nb = Object.assign({}, nb, { ops: nb.ops.concat([trimOp(nb, p, N)]) }); out.push(nb); return okV(volumeOf(nb), v); };
+  const done = (nb, N, solo) => { if (!hasOps(nb) || !solo) { out.push(nb); return true; } const v = want(N); if (!okV(volumeOf(nb), v)) nb = Object.assign({}, nb, { ops: (nb.ops || []).concat([trimOp(nb, p, N)]) }); out.push(nb); return okV(volumeOf(nb), v); };
   let ok = true;
   if (flat) {
     const h1 = r2(p[2] - base); if (h1 < 0.1 || h1 > b.h - 0.1) { if (!hasOps(b)) whole.delete(); return null; } p = [p[0], p[1], base + h1];
     const low = withCrop(Object.assign({}, b, { id: uid() }), cropStack(b, 0, h1)), up = atZ(withCrop(Object.assign({}, b, { id: uid() }), cropStack(b, h1, b.h)), zOf(b) + h1), H0 = b.h;
-    if (hasOps(b) && b.ops[0].set) ok = false;
+    delete low.roof; if (b.lean !== undefined) { const l = formRing(formOf(b), h1); up.pts = l.map(q => [q.p[0] * PXM, q.p[1] * PXM]); if (Array.isArray(b.lean)) up.lean = l.map(q => b.lean[q.e]); }
+    if (hasEdits(b) && b.ops[0].set) ok = false;
     else {
-      if (hasOps(b)) {
+      if (hasEdits(b)) {
         low.ops = b.ops.map(o => o.top ? Object.assign({}, o, { top: false, o: [o.o[0], o.o[1], o.o[2] + H0], h0: H0 }) : Object.assign({}, o, { h0: o.h0 || H0 }));
         up.ops = b.ops.map(o => o.top ? o : Object.assign({}, o, { o: [o.o[0], o.o[1], o.o[2] - h1], h0: r2(Math.max(0.01, (o.h0 || H0) - h1)) }));
       }
@@ -4858,8 +5071,8 @@ function splitByPlane(b, p, n) {
     for (const s of [1, -1]) {
       const N = V3.mul(n, s), H = MF.CrossSection.ofPolygons([[[p[0] - u[0] * R, p[1] - u[1] * R], [p[0] + u[0] * R, p[1] + u[1] * R], [p[0] + u[0] * R - N[0] * R, p[1] + u[1] * R - N[1] * R], [p[0] - u[0] * R - N[0] * R, p[1] - u[1] * R - N[1] * R]]], 'NonZero'), I = F.intersect(H), E = I.offset(-1e-3, 'Miter', 8), O = E.offset(1e-3, 'Miter', 8);   // pieces left holding on by a hair (walls drawn a hair out of line) come apart
       let ls = outlinesOf(I, b.pts); const l2 = outlinesOf(O, b.pts); if (l2.length > ls.length) ls = l2; [H, I, E, O].forEach(x => x.delete());
-      if (!ls.length || (hasOps(b) && ls.length > 1)) { ok = false; break; }
-      for (const l of ls) ok = done(asOutline(Object.assign({}, b, { id: uid() }), l), N, ls.length === 1) && ok;
+      if (!ls.length || (hasEdits(b) && ls.length > 1)) { ok = false; break; }
+      for (const l of ls) ok = done(keepLean(b, asOutline(Object.assign({}, b, { id: uid() }), l), true), N, ls.length === 1) && ok;
     }
     F.delete();
   }
@@ -4870,7 +5083,9 @@ const nextName = more => { let n = blocks().length + 1; const all = blocks().con
 function splitAtLine() {
   const f = faceEd, l = f.lines[f.lines.length - 1], b = faceBlock(); if (!l || !b) return;
   if (b.tilt) { toast('Stand the block upright first, then split it'); return; }
-  const A = planeToWorld(f.plane, l[0][0], l[0][1]), B = planeToWorld(f.plane, l[1][0], l[1][1]), n = V3.norm(V3.cross(V3.sub(B, A), f.plane.N));
+  const A = planeToWorld(f.plane, l[0][0], l[0][1]), B = planeToWorld(f.plane, l[1][0], l[1][1]), n0 = V3.norm(V3.cross(V3.sub(B, A), f.plane.N)), steep = isWall() && Math.abs(f.plane.N[2]) > 0.001, run = V3.norm(V3.sub(B, A));
+  // On a leaning wall a level line cuts level, and one straight up it cuts upright.
+  const n = !steep ? n0 : Math.abs(run[2]) < 1e-3 ? [0, 0, 1] : Math.abs(V3.dot(run, f.plane.U)) < 1e-3 ? V3.norm([f.plane.U[0], f.plane.U[1], 0]) : [0, 0, 0.5];
   if (Math.abs(n[2]) > 0.001 && Math.abs(n[2]) < 0.999) { toast('On a wall, draw the line level or upright to split the block'); return; }
   const before = blocks().slice(), parts = splitByPlane(b, A, Math.abs(n[2]) < 0.001 ? V3.norm([n[0], n[1], 0]) : [0, 0, Math.sign(n[2])]);
   if (!parts) { toast("This block can't be split there. Try the line somewhere else"); return; }
@@ -4892,6 +5107,7 @@ function combined(A, B, how) {
   if (A.tilt || B.tilt) return 'Stand both blocks upright first';
   if (how !== 'join' && volumeOf(B) > volumeOf(A)) [A, B] = [B, A];
   const strip = k => { const n = Object.assign({}, k); ['id', 'sheet', 'src', 'z', 'free', 'name', 'tilt'].forEach(q => delete n[q]); return n; };
+  const plain = k => { const n = Object.assign({}, k); delete n.lean; delete n.roof; return n; };   // the result has its shape from the two inside it
   const za = baseOf(A), zb = baseOf(B), sols = [A, B].map(k => hasOps(k) ? solidOf(k) : prismOf(k)), s = how === 'join' ? sols[0].add(sols[1]) : how === 'cut' ? sols[0].subtract(sols[1]) : sols[0].intersect(sols[1]), I = sols[0].intersect(sols[1]), shared = I.volume(); I.delete();
   const v = s.volume(), va = sols[0].volume(), parts = s.decompose().filter(k => k.volume() > 1e-3); [A, B].forEach((k, i) => { if (!hasOps(k)) sols[i].delete(); }); s.delete();
   if (how !== 'join' && shared < 1e-3) return "These blocks don't overlap";
@@ -4906,7 +5122,7 @@ function combined(A, B, how) {
     // Its outline in plan: the part's own shape seen from above.
     const cs = part.project(), flat = how === 'join' ? FA.add(FB) : how === 'cut' ? FA.subtract(FB) : FA.intersect(FB), ex = outlinesOf(flat, A.pts), mine = outlinesOf(cs, A.pts)[0], near = mine && ex.find(o => Math.abs(o.a - mine.a) < 1e-3 * mine.a && Math.hypot(...V3.sub([...bboxMid(o.pts), 0], [...bboxMid(mine.pts), 0])) < 0.01 * PXM), use = near || mine; [cs, flat].forEach(x => x.delete());
     const at = pointIn(part); if (!use || !at || !fl.length) return;
-    let nb = withCrop(asOutline(Object.assign({}, A, { id: uid(), name: out.length ? '' : A.name, ops: [] }), use), fl); nb = atZ(nb, z0 - baseOf(Object.assign({}, A, { z: 0 })));
+    let nb = withCrop(asOutline(Object.assign(plain(A), { id: uid(), name: out.length ? '' : A.name, ops: [] }), use), fl); nb = atZ(nb, z0 - baseOf(Object.assign({}, A, { z: 0 })));
     nb.ops = [{ id: uid(), set: how, a: strip(A), b: strip(B), za: za - z0, zb: zb - z0, at: [at[0], at[1], at[2] - z0], h0: nb.h }];
     out.push({ nb, v: part.volume() });
   });
@@ -4935,7 +5151,7 @@ function previewDepth(d, on) {
   const pl = faceEd.plane, base = baseOf(b), zlo = Math.min(...prof.flat().map(q => pl.o[2] + q[1] * pl.V[2] + q[0] * pl.U[2]));
   const fl = expandStack(stackOf(b)), topFl = fl.length ? fl[fl.length - 1].h : b.h;
   const top = zlo >= base + b.h - 0.02 || (pl.N[2] > 0.999 && zlo > base + b.h - topFl + 0.02);
-  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], pl.o[2] - (top ? base + b.h : base)], top, poly: prof.map(l => l.map(q => [q[0], q[1]])), face: faceEd.loops.map(l => l.map(q => [q[0], q[1]])), d: faceEd.d, h0: b.h }; if (prof.round) op.round = true; if (prof.shape) { op.shape = prof.shape; prof.op = op.id; if (prof.rep) op.rep = prof.rep; }
+  const op = { id: faceEd.opId || (faceEd.opId = uid()), U: pl.U, V: pl.V, N: pl.N, o: [pl.o[0], pl.o[1], pl.o[2] - (top ? base + b.h : base)], top, poly: prof.map(l => l.map(q => [q[0], q[1]])), face: faceEd.loops.map(l => l.map(q => [q[0], q[1]])), d: faceEd.d, h0: b.h }; if (b.roof && !top) op.arc = true; if (prof.round) op.round = true; if (prof.shape) { op.shape = prof.shape; prof.op = op.id; if (prof.rep) op.rep = prof.rep; }
   // One already made keeps its place among the others, since later ones may stand on it.
   const old = b.ops || [], ops = !faceEd.d ? old.filter(o => o.id !== op.id) : old.some(o => o.id === op.id) ? old.map(o => o.id === op.id ? op : o) : old.concat([op]);
   P.blocks = blocks().map(k => k.id === b.id ? Object.assign({}, k, { ops }) : k);
@@ -5464,7 +5680,7 @@ function mapBlock(b, m) {
   const det = m.a * m.d - m.b * m.c; if (Math.abs(det - 1) > 1e-9) return reshapeBlock(b, m, det);
   const r = Math.atan2(m.b, m.a), c = Math.cos(r), s = Math.sin(r), rot = v => [c * v[0] - s * v[1], s * v[0] + c * v[1], v[2]];
   const mm = q => { const p = mapPt(m, [q[0] * PXM, q[1] * PXM]); return [p[0] / PXM, p[1] / PXM]; };
-  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }, mapTilt(b, m, 1)); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
+  const nb = Object.assign({}, b, { pts: b.pts.map(q => mapPt(m, q)) }, mapTilt(b, m, 1), mapForm(b, m, 1)); if (b.holes) nb.holes = b.holes.map(h => h.map(q => mapPt(m, q)));
   if (b.ops) nb.ops = b.ops.map(o => { if (o.set) return mapSet(o, m); const xy = mm(o.o); return Object.assign({}, o, { o: [xy[0], xy[1], o.o[2]], U: rot(o.U), V: rot(o.V), N: rot(o.N) }); });
   return nb;
 }
@@ -5474,11 +5690,11 @@ function mapSet(o, m) { const p = mapPt(m, [o.at[0] * PXM, o.at[1] * PXM]); retu
 // that go sideways get deeper or shallower with the plan.
 function reshapeBlock(b, m, det) {
   const k = Math.sqrt(Math.abs(det)), ring = l => { const q = l.map(p => mapPt(m, p)); return det < 0 ? q.reverse() : q; };
-  const nb = Object.assign({}, b, { pts: ring(b.pts) }, mapTilt(b, m, k)); if (b.holes) nb.holes = b.holes.map(ring);
+  const nb = Object.assign({}, b, { pts: ring(b.pts) }, mapTilt(b, m, k), mapForm(b, m, det)); if (b.holes) nb.holes = b.holes.map(ring);
   const lin = v => [(m.a * v[0] + m.c * v[1]), (m.b * v[0] + m.d * v[1]), v[2]];
   if (b.ops) nb.ops = b.ops.map(o => {
     if (o.set) return mapSet(o, m);
-    const xy = mapPt(m, [o.o[0] * PXM, o.o[1] * PXM]), ax = faceAxes(lin(o.N));
+    const xy = mapPt(m, [o.o[0] * PXM, o.o[1] * PXM]), n0 = lin(o.N), ax = faceAxes([n0[0] / k / k, n0[1] / k / k, n0[2]]);
     const loop = l => l.map(q => { const w = lin(V3.add(V3.mul(o.U, q[0]), V3.mul(o.V, q[1]))); return [V3.dot(w, ax.U), V3.dot(w, ax.V)]; });
     const n = Object.assign({}, o, { o: [xy[0] / PXM, xy[1] / PXM, o.o[2]], U: ax.U, V: ax.V, N: ax.N, poly: o.poly.map(loop), d: Math.abs(o.N[2]) > 0.99 ? o.d : o.d * k }, mapShape(o, q => loop([q])[0]));
     if (o.face) n.face = o.face.map(loop); return n;
@@ -7016,12 +7232,125 @@ function tfBarClick(e) {
   if (k === 'v' || k === 'w') metres('Spacing', D(t[k][0], t[k][1]) / PXM, v => { t[k] = along(t[k], v); });
   if (k === 'c') metres('Radius', D(t.c[0] - t.c0[0], t.c[1] - t.c0[1]) / PXM, v => { const d = along([t.c[0] - t.c0[0], t.c[1] - t.c0[1] || 1e-6], v); t.c = [t.c0[0] + d[0], t.c0[1] + d[1]]; });
 }
-// A value typed on the number pad, opened over a button.
-function askNum(btn, title, unit, v, apply) {
+// A value typed on the number pad, opened over a button. any: it may be nothing or less.
+function askNum(btn, title, unit, v, apply, any) {
   let inp = $('#tfIn'); if (inp) inp.remove(); inp = document.createElement('input'); inp.type = 'number'; inp.id = 'tfIn'; inp.className = 'xfIn'; document.body.appendChild(inp);
   inp.value = String(Math.round(v * 1000) / 1000); inp.step = '0.01'; inp.dataset.title = title; inp.setAttribute('aria-label', title + unit);
   const r = btn.getBoundingClientRect(); Object.assign(inp.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  inp.addEventListener('change', () => { const x = parseFloat(inp.value); if (isFinite(x) && x > 0) apply(x); }); npPrep(inp); npOpen(inp);
+  inp.addEventListener('change', () => { const x = parseFloat(inp.value); if (isFinite(x) && (any || x > 0)) apply(x); }); npPrep(inp); npOpen(inp);
+}
+/* ---------- The Shape tool: leaning walls and curved roofs by hand ----------
+   Opened from a picked block's menu. A dot at the top of the wall that faces you leans all the walls together; tap a wall, and
+   only that one leans. With a curved roof, a dot at its crown sets how high it rises. Sizes can be typed in the bar. Each drag
+   or typed size is one step in the history. */
+let fm = null;   // { id, wall: which wall (-1: all), drag }
+// The walls as you would count them: sides that turn less than 20 degrees from one to the next are one curved wall.
+function wallRuns(b) {
+  const r = b.pts, n = r.length, way = i => { const p = r[i], q = r[(i + 1) % n], L = D(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / L, (q[1] - p[1]) / L]; }, starts = r.map((_, i) => i).filter(i => vdot(way((i + n - 1) % n), way(i)) < 0.94);
+  if (!starts.length) return [r.map((_, i) => i)];
+  return starts.map((s, k) => { const e = starts[(k + 1) % starts.length], l = []; let i = s; do { l.push(i); i = (i + 1) % n; } while (i !== e); return l; });
+}
+const fmBlock = () => fm ? blocks().find(b => b.id === fm.id) : null;
+function startForm(id) {
+  const b = blocks().find(k => k.id === id); if (!b) return;
+  if (!MF) { toast('Loading the modelling tools…'); ensureManifold().then(() => startForm(id)).catch(() => {}); return; }
+  if (hasEdits(b) && b.ops[0].set) { toast('Lean or curve the blocks before joining or cutting them'); return; }
+  if (faceEd) commitFace(); floorSel = null; stkOpen = false; renderStack(); blkSel = id; fm = { id, wall: -1 }; document.body.classList.add('selon'); refreshPill(); build3D(); toast('Drag the dot to lean the walls. Tap a wall to lean only that one');
+}
+function endForm() { if (!fm) return; fm = null; $('#fdim').classList.remove('open'); if (!sel) document.body.classList.remove('selon'); placeForm(); if (T) { refreshPill(); build3D(); } }
+// The wall most turned towards you, of those standing.
+function facingWall(b) {
+  const f = formOf(b), l = formRing(f, f.H), c = T.cam, eye = [Math.sin(c.th), Math.cos(c.th)]; let best = 0, bd = -Infinity;
+  wallRuns(b).forEach((run, k) => { for (const i of run) if (l.some(q => q.e === i)) { const w = wallOut(f, i), d = V3.dot(wayStand(b, [w[0], w[1], 0]), [eye[0], eye[1], 0]); if (d > bd + 1e-6) { bd = d; best = k; } } }); return best;
+}
+// Where the dots go: on the top edge of a wall, and at the crown of the roof. Each with the way it is dragged.
+function formDots() {
+  const b = fmBlock(); if (!b) return []; const f = formOf(b), base = baseOf(b), l = formRing(f, f.H), c = T.cam, eye = [Math.sin(c.th), Math.cos(c.th), 0], out = [], runs = wallRuns(b);
+  const spot = k => { let best = null, bs = -Infinity; const run = runs[k]; for (const i of run) { const j = l.findIndex(q => q.e === i); if (j < 0) continue; const p = l[j].p, q = l[(j + 1) % l.length].p, L = Math.hypot(q[0] - p[0], q[1] - p[1]), w = wallOut(f, i), s = run.length > 3 ? V3.dot(wayStand(b, [w[0], w[1], 0]), eye) : L; if (s > bs) { bs = s; best = { k: 'w' + k, side: i, p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, base + b.h], n: [w[0], w[1], 0], L }; } } return best; };
+  const walls = fm.drag && fm.drag.k[0] === 'w' ? [+fm.drag.k.slice(1)] : fm.wall < 0 ? [facingWall(b)] : runs.map((_, k) => k); let ds = walls.map(spot).filter(Boolean); if (ds.length > 24) ds = ds.sort((p, q) => (q.k === 'w' + fm.wall) - (p.k === 'w' + fm.wall) || q.L - p.L).slice(0, 24); out.push(...ds);
+  if (f.rf) { const { ax, ac, s0, s1, r } = f.rf, m = (s0 + s1) / 2, at = l.map(q => q.p), u = at.map(q => q[0] * ax[0] + q[1] * ax[1]), um = (Math.min(...u) + Math.max(...u)) / 2, s = b.roof.k === 'arch' ? m : s1; out.push({ k: 'r', p: [ac[0] * s + ax[0] * um, ac[1] * s + ax[1] * um, base + b.h + r], n: [0, 0, 1] }); }
+  return out;
+}
+const fmLean = b => { const t = formOf(b).t, l = fm.wall < 0 ? t : (wallRuns(b)[fm.wall] || [0]).map(i => t[i]); return l.every(v => Math.abs(v - l[0]) < 1e-9) ? l[0] : null; };   // null: not all the same
+const tidy = v => Math.abs(v) < 1e-9 ? 0 : v;
+function formLean(b, t) { if (fm.wall < 0) return reshaped(b, t, b.roof); const run = wallRuns(b)[fm.wall] || [], l = formOf(b).t.slice(); run.forEach(i => { l[i] = t; }); return reshaped(b, l, b.roof); }
+function formShow(n) { P.blocks = blocks().map(k => k.id === n.id ? n : k); build3D(); renderAreas(); }
+function formSet(make) { const before = blocks().slice(), b = fmBlock(); if (!b) return; const n = make(b); if (!n || JSON.stringify(n) === JSON.stringify(b)) { renderFormBar(); return; } formShow(n); recordBlocks(before); }
+// How far a lean may go: flat enough to walk on is a roof, not a wall.
+const LEANMAX = Math.tan(75 * Math.PI / 180);
+// A first curve for a roof: along the longer side of the top, rising a fifth of the width it spans.
+function newRoof(b, k) {
+  if (!k) return undefined; if (b.roof) return Object.assign({}, b.roof, { k }); const f = formOf(b), l = formRing(f, f.H); let a = 0, L = 0; l.forEach((q, i) => { const r = l[(i + 1) % l.length].p, d = Math.hypot(r[0] - q.p[0], r[1] - q.p[1]); if (d > L + 1e-6) { L = d; a = Math.atan2(r[1] - q.p[1], r[0] - q.p[0]); } });
+  const wide = a => { const s = l.map(q => q.p[1] * Math.cos(a) - q.p[0] * Math.sin(a)); return Math.max(...s) - Math.min(...s); }; if (wide(a) > wide(a + Math.PI / 2) + 1e-6) a += Math.PI / 2; return { k, r: Math.max(0.5, Math.round(wide(a) * 0.4) / 2), a };
+}
+const ROOFS = [['', 'Flat roof'], ['arch', 'Arched roof'], ['sweep', 'Roof that curves up to one side'], ['dip', 'Dipped roof']];
+function renderFormBar() {
+  let el = $('#fmBar'); const b = v3d ? fmBlock() : null; if (!b) { if (el) el.style.display = 'none'; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'fmBar'; el.className = 'panel shapeBar'; document.body.appendChild(el); el.addEventListener('click', formBarClick); }
+  const t = fmLean(b), way = t < -1e-9 ? 'Out ' : 'In ', deg = t === null ? 'Mixed' : Math.round(Math.abs(Math.atan(t)) * 1800 / Math.PI) / 10 + '°', top = t === null ? 'Mixed' : fmtM(Math.abs(t * b.h)), pill = (k, name, txt) => `<button class="pill" data-fm="${k}" aria-label="${name}: ${txt}" data-tip>${txt}</button>`, rk = b.roof ? b.roof.k : '';
+  const html = toolBtn(TOOL_IC.leanAll, 'All walls together', 'data-fm="all"', fm.wall < 0) + pill('deg', 'Lean of the walls, in degrees', t === 0 ? 'Upright' : (t ? way : '') + deg) + pill('top', 'How far the top is in or out, in metres', (t ? way : '') + top) + '<span class="sdiv"></span>'
+    + ROOFS.map(([k, name]) => toolBtn(TOOL_IC['roof' + k], name, `data-fm="roof" data-v="${k}"`, rk === k)).join('') + (rk ? pill('rise', 'Rise of the roof above the walls, in metres', '↑ ' + fmtM(b.roof.r)) + toolBtn(TOOL_IC.quarter, 'Turn the roof a quarter', 'data-fm="turn"') : '') + '<span class="sdiv"></span>' + doneBtn('Done', 'data-fm="done"');
+  el.style.display = 'flex'; if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
+}
+function formBarClick(e) {
+  const btn = e.target.closest('[data-fm]'), b = fmBlock(); if (!btn || !b) return; e.stopPropagation(); const k = btn.dataset.fm, t = fmLean(b) || 0;
+  if (k === 'done') { endForm(); return; }
+  if (k === 'all') { fm.wall = fm.wall < 0 ? facingWall(b) : -1; build3D(); return; }
+  if (k === 'roof') { formSet(x => reshaped(x, x.lean, newRoof(x, btn.dataset.v))); return; }
+  if (k === 'turn') { formSet(x => reshaped(x, x.lean, Object.assign({}, x.roof, { a: x.roof.a + Math.PI / 2, c: undefined, w: undefined }))); return; }
+  const lean = v => { formSet(x => formLean(x, clamp(v, -LEANMAX, LEANMAX))); const n = fmBlock(), got = n && fmLean(n); if (n && got !== null && Math.abs(got - v) > 1e-6) toast(Math.abs(v) > LEANMAX && Math.abs(got) > LEANMAX - 1e-6 ? 'A wall can lean up to 75 degrees' : 'The walls meet there, so they lean no further'); };
+  if (k === 'deg') askNum(btn, 'Lean, minus is outwards', ', in degrees', tidy(Math.atan(t) * 180 / Math.PI), v => lean(Math.tan(clamp(v, -80, 80) * Math.PI / 180)), true);
+  if (k === 'top') askNum(btn, 'Top in from the foot, minus is outwards', ', in metres', tidy(t * b.h), v => lean(v / b.h), true);
+  if (k === 'rise') askNum(btn, 'Rise', ', in metres', b.roof.r, v => formSet(x => reshaped(x, x.lean, Object.assign({}, x.roof, { r: clamp(v, 0.1, 200) }))));
+}
+// Follows the camera, and closes when the block is put down by anything else.
+function placeForm() {
+  if (fm && (!v3d || wl || dg || faceEd || sel || blkSel !== fm.id || !fmBlock())) { fm = null; $('#fdim').classList.remove('open'); if (!sel) document.body.classList.remove('selon'); setTimeout(() => { if (T) { refreshPill(); build3D(); } }); }
+  const ds = fm ? formDots() : [], b = fmBlock(), els = [...document.querySelectorAll('.fmDot')], on = fm && fm.drag && fm.drag.el; renderFormBar();
+  ds.forEach(d => {
+    let el = els.find(x => x.dataset.k === d.k); if (el) els.splice(els.indexOf(el), 1); else { el = document.createElement('div'); el.className = 'fmDot'; el.dataset.k = d.k; el.addEventListener('pointerdown', formDown); document.body.appendChild(el); }
+    const s = project3(toThree(T.THREE, toStand(b, d.p))); el.setAttribute('aria-label', d.k === 'r' ? 'Drag to raise the roof' : fm.wall < 0 ? 'Drag to lean the walls' : 'Drag to lean this wall'); el.classList.toggle('on', d.k === 'r' || fm.wall < 0 || d.k === 'w' + fm.wall); el.style.display = s[2] < 1 ? 'block' : 'none'; el.style.left = s[0] + 'px'; el.style.top = s[1] + 'px';
+  });
+  els.forEach(x => { if (x !== on) x.remove(); });
+}
+function formDown(e) {
+  e.preventDefault(); e.stopPropagation(); const b = fmBlock(); if (!b || e.button > 0 || fm.drag) return; const el = e.currentTarget, d = formDots().find(x => x.k === el.dataset.k); if (!d) return;
+  if (d.k !== 'r' && fm.wall >= 0) fm.wall = +d.k.slice(1);
+  const o = toStand(b, d.p), N = wayStand(b, d.n), a = project3(toThree(T.THREE, o)), c = project3(toThree(T.THREE, V3.add(o, N)));
+  fm.drag = { id: e.pointerId, k: d.k, el, o, N, x0: e.clientX, y0: e.clientY, dir: [c[0] - a[0], c[1] - a[1]], b, before: blocks().slice(), v0: d.k === 'r' ? b.roof.r : formOf(b).t[d.side] * b.h };
+  try { el.setPointerCapture(e.pointerId); } catch (_) {} build3D();
+}
+addEventListener('pointermove', e => {
+  const g = fm && fm.drag; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x0, dy = e.clientY - g.y0; if (!g.moved && Math.hypot(dx, dy) < 4) return; g.moved = true;
+  // Along the line it moves on; where that points at you, by the distance on screen.
+  const ppm = Math.hypot(...g.dir), along = Math.abs(V3.dot(gizRay(e.clientX, e.clientY).d, g.N)) < 0.97 ? alongAt(g.o, g.N, e.clientX, e.clientY) - alongAt(g.o, g.N, g.x0, g.y0) : (dx * g.dir[0] + dy * g.dir[1]) / Math.max(ppm * ppm, 16);
+  setLo(true); let label;
+  if (g.k === 'r') { const r = clamp(Math.round((g.v0 + along) * 10) / 10, 0.1, 200); if (r !== g.v) { g.v = r; formShow(reshaped(g.b, g.b.lean, Object.assign({}, g.b.roof, { r }))); } label = 'Rise ' + fmtM(r); }
+  else {
+    const h = g.b.h; let v = Math.round((g.v0 - along) * 10) / 10; if (Math.abs(v) < 0.15) v = 0; v = clamp(v, -LEANMAX * h, LEANMAX * h); if (v !== g.v) { g.v = v; formShow(formLean(g.b, v / h)); }
+    const t = fmLean(fmBlock()) || 0; label = t ? (t < 0 ? 'Out ' : 'In ') + fmtM(Math.abs(t * h)) + ', ' + Math.round(Math.abs(Math.atan(t)) * 1800 / Math.PI) / 10 + '°' : 'Upright';
+  }
+  showDim(e.clientX, e.clientY, label);
+});
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => {
+  const g = fm && fm.drag; if (!g || e.pointerId !== g.id) return; fm.drag = null; $('#fdim').classList.remove('open'); setLo(false);
+  if (k === 'pointercancel') P.blocks = g.before; else if (g.moved && JSON.stringify(fmBlock()) !== JSON.stringify(g.b)) recordBlocks(g.before);
+  T.r.shadowMap.needsUpdate = true; build3D(); renderAreas();
+});
+// A tap while shaping: a wall of the block is picked on its own; anywhere else puts the tool down.
+function formTap(hit) {
+  const b = fmBlock(); if (!b || !hit || hit.kind !== 'block' || hit.id !== fm.id || !hit.raw) { endForm(); return; }
+  const at = hit.raw.object.geometry.attributes.normal, i = hit.raw.faceIndex * 3, up = [at.getX(i), at.getZ(i), at.getY(i)]; if (Math.hypot(up[0], up[1]) < 0.2) return;
+  const f = formOf(b), p = fromStand(b, toPlan(hit.point)), z = clamp(p[2] - baseOf(b), 0, f.H), l = formRing(f, z), runs = wallRuns(b); let best = -1, bd = 0.75;
+  l.forEach((q, k) => { const w = wallOut(f, q.e); if (w[0] * up[0] + w[1] * up[1] < 0.5 * Math.hypot(up[0], up[1])) return; const d = segDist([p[0], p[1]], q.p, l[(k + 1) % l.length].p); if (d < bd) { bd = d; best = q.e; } });
+  if (best < 0) return; fm.wall = runs.findIndex(r => r.includes(best)); build3D();
+}
+// The wall being leaned on its own, tinted.
+function drawFormWall(THREE, g) {
+  const b = fmBlock(); if (!b || fm.wall < 0) return; const run = wallRuns(b)[fm.wall], f = formOf(b), base = baseOf(b), pos = [], line = []; if (!run) { fm.wall = -1; return; }
+  for (const s of f.st) s.A.forEach((p, k) => { if (!run.includes(s.e[k])) return; const j = (k + 1) % s.A.length, w = wallOut(f, s.e[k]), at = (q, z) => { const v = toStand(b, [q[0] + w[0] * 0.02, q[1] + w[1] * 0.02, base + z]); return [v[0], v[2], v[1]]; }, a = at(p, s.z0), c = at(s.A[j], s.z0), d = at(s.B[j], s.z1), e = at(s.B[k], s.z1); pos.push(...a, ...c, ...d, ...a, ...d, ...e); line.push(...a, ...c, ...e, ...d); });
+  const m = new THREE.BufferGeometry(), l = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); l.setAttribute('position', new THREE.Float32BufferAttribute(line, 3));
+  g.add(new THREE.Mesh(m, new THREE.MeshBasicMaterial({ color: SEL_TINT, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })), new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: SEL_TINT })));
 }
 /* ---------- Dimensions on what is picked ----------
    A switch in the top bar. While it is on, whatever is picked shows its sizes: the length of each straight side, the radius
@@ -7172,7 +7501,7 @@ function chainEdit(sh, s, change) {
 
 // What the sizes are for: the selection, or in 3D the block or closed shape that was tapped.
 function dimSubject() {
-  if (!P || !S.dims || tf || shEd || faceEd || floorSel || draft || live || tilt || selMoving()) return null;
+  if (!P || !S.dims || tf || fm || shEd || faceEd || floorSel || draft || live || tilt || selMoving()) return null;
   const from = b => { const sh = sheetOf(b), ids = b.free ? new Set() : outlineStrokes(b); return sh ? sh.strokes.filter(s => ids.has(s.id)) : []; };
   if (sel) { const sh = P.sheets.find(x => x.id === sel.sheet), bl = selBlocks(), st = new Set(selStrokes()), bare = []; if (!sh) return null; for (const b of bl) { const o = from(b); if (o.length) o.forEach(s => st.add(s)); else bare.push(b); } return { sh, st: [...st], bl, bare }; }
   if (!v3d) return null; const b = blocks().find(k => k.id === blkSel);
@@ -7184,10 +7513,10 @@ function dimSubject() {
 let dimCache = { key: '', list: [] }, dimOn = null;   // dimOn: the size being typed
 function dimList() {
   const sheet = sel ? sel.sheet : '', sh0 = P && P.sheets.find(x => x.id === sheet), on = sel ? [...sel.ids].join() + ';' + [...(sel.blocks || [])].join() : blkSel + ';' + (faceSel ? faceSel.src : '');
-  const quiet = !P || dg || !S.dims || tf || shEd || faceEd || floorSel || draft || live || tilt || selMoving() || (!sel && !(v3d && (blkSel || faceSel))); if (quiet) return [];
+  const quiet = !P || dg || !S.dims || tf || fm || shEd || faceEd || floorSel || draft || live || tilt || selMoving() || (!sel && !(v3d && (blkSel || faceSel))); if (quiet) return [];
   const key = [sheet, on, v3d, sh0 ? strokesKey(sh0.strokes) : sketchKey(), P.sheets.map(s => s.height).join(), arrKey(blocks())].join('|'); if (dimCache.key === key) return dimCache.list;
   const sub = dimSubject(), list = []; dimCache = { key, list }; if (!sub) return list;
-  const { sh, st, bl, bare } = sub, held = new Set(); blocks().forEach(b => { if (b.sheet === sh.id && !b.free && hasOps(b)) outlineStrokes(b).forEach(id => held.add(id)); });
+  const { sh, st, bl, bare } = sub, held = new Set(); blocks().forEach(b => { if (b.sheet === sh.id && !b.free && hasEdits(b)) outlineStrokes(b).forEach(id => held.add(id)); });
   const all = st.flatMap(s => s.p).concat(bare.flatMap(b => b.pts)), mid = all.length ? bboxMid(all) : [0, 0], push = o => list.push(Object.assign({ key: list.length }, o));
   // The sides and curves of one path. Of two equal sides facing each other only one is marked (twin: the other one). h: how
   // tall the block on them is.
@@ -7219,7 +7548,7 @@ function dimList() {
   }
   // A block with no lines of its own is measured, and changed, by its outline.
   for (const b of bare) {
-    const n0 = list.length, g = ringGeo(b.pts), z = baseOf(b), h = b.h, lock = hasOps(b), put = pts => pts && commitRing(b, pts);
+    const n0 = list.length, g = ringGeo(b.pts), z = baseOf(b), h = b.h, lock = hasEdits(b), put = pts => pts && commitRing(b, pts);
     if (g.type === 'circle') push({ kind: 'rad', full: true, c: g.c, r: g.r, a: -Math.PI / 4, z, h, lock, v: g.r, set: v => put(b.pts.map(q => vadd(g.c, vsub(q, g.c), v / g.r))) });
     else sizes(g, z, lock, change => { const q = change(g, 0, [false, false]); return put(q && pathPoints(q).slice(0, -1)); }, h);
     if (b.tilt) list.slice(n0).forEach(d => { d.on = b; });
@@ -7231,7 +7560,7 @@ function dimList() {
 function commitDim(sh, next, moved) {
   if (!next || !next.size) return false;
   const on = blocks().filter(b => b.sheet === sh.id && !b.free).map(b => ({ b, ids: outlineStrokes(b) })).filter(x => [...x.ids].some(id => next.has(id)));
-  if (on.some(x => hasOps(x.b))) { toast(DIM_HELD); return null; }
+  if (on.some(x => hasEdits(x.b))) { toast(DIM_HELD); return null; }
   const face = faceSel && faceSel.sheet === sh.id ? outlineStrokes(faceSel) : null, before = sh.strokes.slice(), bBefore = blocks().slice();
   const went = q => { const m = (moved || []).find(([a]) => D(a[0] - q[0], a[1] - q[1]) < 0.5); return m && [q[0] + m[1][0] - m[0][0], q[1] + m[1][1] - m[0][1]]; }, z = zOf(next.values().next().value);
   sh.strokes = before.map(s => {
@@ -7242,13 +7571,13 @@ function commitDim(sh, next, moved) {
   // The closed shape the same lines make now.
   const regions = on.length || face ? shapeRegions(sh).map(c => ({ c, ids: outlineStrokes({ sheet: sh.id, z: c.z, pts: c.pts, holes: c.holes }) })) : [];
   const same = (ids, o) => { let best = null, bs = 0.5; for (const r of regions) { if ((r.c.holes || []).length !== (o.holes || []).length || zOf(r.c) !== zOf(o)) continue; const k = [...ids].filter(i => r.ids.has(i)).length, v = k / (ids.size + r.ids.size - k) - 1e-3 * Math.abs(Math.log(polyArea(r.c.pts) / polyArea(o.pts))); if (v > bs) { bs = v; best = r.c; } } return best; };
-  if (on.length) P.blocks = blocks().map(b => { const x = on.find(o => o.b === b), c = x && same(x.ids, b); if (!c) return b; const nb = Object.assign({}, b, { src: c.src, pts: fitFootprint(c.pts, b.sheet), clean: true, fit: true }); if (b.holes && b.holes.length) nb.holes = c.holes.map(h => fitFootprint(h, b.sheet)); return nb; });
+  if (on.length) P.blocks = blocks().map(b => { const x = on.find(o => o.b === b), c = x && same(x.ids, b); if (!c) return b; const nb = Object.assign({}, b, { src: c.src, pts: fitFootprint(c.pts, b.sheet), clean: true, fit: true }); if (b.holes && b.holes.length) nb.holes = c.holes.map(h => fitFootprint(h, b.sheet)); return keepLean(b, nb); });
   if (face) { const c = same(face, faceSel); faceSel = c ? { sheet: sh.id, z: c.z, src: c.src, pts: c.pts, holes: c.holes || [] } : null; }
   H.push({ id: sh.id, before, after: sh.strokes.slice(), blocks: on.length ? { before: bBefore, after: blocks().slice() } : undefined }); if (H.length > 300) H.shift(); F = []; dimDone(); return true;
 }
 function commitRing(b, pts) {
   if ((b.holes || []).some(h => !h.every(q => inPoly(q, pts)))) return false;
-  let nb = Object.assign({}, b, { pts });
+  let nb = keepLean(b, Object.assign({}, b, { pts }));
   // Tilted: a corner that keeps its place on the block keeps its place in the model too.
   if (b.tilt) { const q = pts.find(p => b.pts.some(o => D(o[0] - p[0], o[1] - p[1]) < 1e-6)) || pts[0], p = [q[0] / PXM, q[1] / PXM, baseOf(b)], d = V3.sub(toStand(b, p), toStand(nb, p)); nb = atZ(mapBlock(nb, { a: 1, b: 0, c: 0, d: 1, e: d[0] * PXM, f: d[1] * PXM }), zOf(b) + d[2]); }
   const before = blocks().slice(); P.blocks = before.map(k => k.id === b.id ? nb : k); recordBlocks(before); dimDone(); return true;
@@ -7714,7 +8043,8 @@ function wallFaces(b, th, z) {
   if (ops || (Math.min(...at) < z + 0.01 && Math.max(...at) > z - 0.01)) {
     const s = ops ? solidOf(b) : prismOf(b), c = footOf(b), t = b.tilt || [1, 0, 0, 0, 1, 0, 0, 0, 1], c2 = V3.sub(c, R3.at(t, c)), col = i => { const v = [t[i], t[i + 3], t[i + 6]]; return [-V3.dot(v, R), v[2], V3.dot(v, N), 0]; };
     const m = s.transform([...col(0), ...col(1), ...col(2), -V3.dot(c2, R), c2[2], V3.dot(c2, N), 1]), back = m.slice(z - 2e-3), front = m.slice(z + 2e-3);
-    for (const [cs, on] of [[back.subtract(front), true], [front.subtract(back), false]]) { cs.decompose().forEach(p => { if (p.area() > 0.05) out.push({ on, loops: p.simplify(1e-4).toPolygons().filter(l => Math.abs(polyArea(l)) > 0.01).map(l => l.map(q => [-q[0] * PXM, -q[1] * PXM])) }); p.delete(); }); cs.delete(); }
+    for (const [cs, on] of [[back.subtract(front), true], [front.subtract(back), false]]) { cs.decompose().forEach(p => { if (shaped(b)) { const i = p.offset(-0.24, 'Miter'), thin = i.isEmpty(); i.delete(); if (thin) { p.delete(); return; } }   // a leaning wall crosses the plane, and only a strip of it lies in it
+      if (p.area() > 0.05) out.push({ on, loops: p.simplify(1e-4).toPolygons().filter(l => Math.abs(polyArea(l)) > 0.01).map(l => l.map(q => [-q[0] * PXM, -q[1] * PXM])) }); p.delete(); }); cs.delete(); }
     [m, back, front].forEach(x => x.delete()); if (!ops) s.delete();
   }
   if (!hit) wallFaceCache.set(b, new Map([[key, out]])); else hit.set(key, out); return out;
@@ -8177,7 +8507,7 @@ function pdfEdges(v, box, scale) {
       const [p, q] = id.split(',').map(i => r.V[i]); lines.push([p, q, op, 'edge']);
     }
     if (P.showFloors !== false && v.key !== 'plan') { const s = solidOf(b), base = baseOf(b); for (const lv of levelsOf(b, b.h)) {
-      let ls; if (s) { const cs = floorSlice(s, base + lv); ls = cs.toPolygons(); cs.delete(); } else ls = [b.pts].concat(b.holes || []).map(l => l.map(q => [q[0] / PXM, q[1] / PXM]));
+      let ls; if (s) { const cs = floorSlice(s, base + lv, b); ls = cs.toPolygons(); cs.delete(); } else ls = [b.pts].concat(b.holes || []).map(l => l.map(q => [q[0] / PXM, q[1] / PXM]));
       for (const l of ls) { const w = l.map(q => toStand(b, [q[0], q[1], base + lv])); w.forEach((p, i) => lines.push([p, w[(i + 1) % w.length], op, 'floor'])); } } }
   }
   for (let [p, q, op, kind] of lines) {
@@ -8409,6 +8739,49 @@ async function savePDF() {
   if (n.again) { n.file = null; refreshPDF(); return; }
   // The iPad only opens its share sheet soon after a tap: when making the file took longer, the button asks for one more.
   if (n.file && n === pdfNow) { if (performance.now() - t0 < 900) send(); else { b.textContent = 'Ready, tap to save'; } }
+}
+
+/* ---------- Working offline (the website only; sw.js keeps the files) ----------
+   A new version is fetched in the background. It opens by itself if nothing has been touched yet, otherwise the next time Ideate is opened. */
+const OFF = { on: '%COPY%' === 'site' && 'serviceWorker' in navigator && /\/(index\.html)?$/.test(location.pathname), reg: null, ready: false, fresh: false, failed: false, touched: false, asked: 0 };
+function offRow() {
+  const el = $('#offRow'); if (!el) return;
+  const t = OFF.ready ? 'Ready' : OFF.failed ? (navigator.onLine ? 'Not ready yet' : 'Needs internet once') : 'Getting ready…';
+  el.innerHTML = OFF.fresh ? '<span>A new version is ready</span><button class="pill" data-act="useNew">Update now</button>' : `<span>Works offline</span><span class="sub">${t}</span>`;
+}
+function offCheck() {
+  if (Date.now() - OFF.asked < 60000) return; OFF.asked = Date.now();
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    if (OFF.reg !== reg) { OFF.reg = reg; reg.addEventListener('updatefound', () => offFollow(reg.installing)); if (reg.installing) offFollow(reg.installing); }
+    OFF.ready = !!reg.active; offRow();
+    if (reg.waiting) offFresh();
+    if (reg.active) return reg.update();   // no internet: the version here goes on
+  }).catch(() => { OFF.failed = !OFF.ready; offRow(); });
+}
+function offFollow(w) {
+  if (!w || w.followed) return; w.followed = true; const first = !OFF.reg.active; OFF.failed = false; offRow();
+  w.addEventListener('statechange', () => {
+    if (w.state === 'installed' && !first) offFresh();
+    if (w.state === 'activated' && first) { OFF.ready = true; offRow(); toast('Ideate now works offline'); }
+    if (w.state === 'redundant' && first) { OFF.failed = true; OFF.asked = 0; offRow(); }
+  });
+}
+function offFresh() {
+  if (OFF.fresh) return;
+  if (!OFF.touched) return offUse();
+  OFF.fresh = true; offRow(); toast('A new version is ready for the next time you open Ideate');
+}
+async function offUse() {
+  const w = OFF.reg && OFF.reg.waiting; if (!w) return location.reload();   // another window has already moved to it
+  const asked = OFF.fresh; let done = false;
+  const go = () => { if (done) return; done = true; if (asked || !OFF.touched) location.reload(); else offFresh(); };
+  navigator.serviceWorker.addEventListener('controllerchange', go); w.addEventListener('statechange', () => { if (w.state === 'activated') go(); });
+  w.postMessage('use');
+}
+if (OFF.on) {
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => OFF.touched = true, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) offCheck(); }); addEventListener('online', () => { OFF.asked = 0; offCheck(); });
+  offCheck();
 }
 
 /* ---------- Start ---------- */
