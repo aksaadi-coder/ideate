@@ -12,8 +12,7 @@
 <meta name="theme-color" content="#F6F4EF">
 <link rel="apple-touch-icon" href="%TOUCHICON%">
 %MANIFEST%
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+%FONT%
 <style>
 :root{color-scheme:light;--paper:#F6F4EF;--ink:#1D1D1F;--sub:#6B6860;--panel:rgba(255,255,255,.82);--edge:rgba(0,0,0,.06);--hair:rgba(0,0,0,.08);--soft:rgba(29,29,31,.08);--field:#F6F4EF;--onInk:#fff;--gBody:#C3C6CC;--gCap:#9EA2AA;--gMetal:#6F737B;--gTip:#232427;--gLight:#E2E4E8;--gWhite:#fff;--bg:#F6F4EF;--panelSolid:#fff;--shadow:0 10px 30px rgba(0,0,0,.08),0 1px 3px rgba(0,0,0,.06)}
 :root.dark{color-scheme:dark;--paper:#17171A;--ink:#ECEAE5;--sub:#A3A19B;--panel:rgba(40,40,44,.84);--edge:rgba(255,255,255,.08);--hair:rgba(255,255,255,.10);--soft:rgba(242,241,237,.14);--field:#2A2A2E;--onInk:#1C1C1E;--gBody:#6E727A;--gCap:#575A61;--gMetal:#9A9EA6;--gTip:#F2F1ED;--gLight:#4A4D53;--gWhite:#8E9198;--bg:#17171A;--panelSolid:#28282C;--shadow:0 10px 30px rgba(0,0,0,.35),0 1px 3px rgba(0,0,0,.3)}
@@ -2636,7 +2635,8 @@ async function openSettings() {
    <div class="row"><span>Bring in a project or backup</span><button class="pill" data-act="import">Open file</button></div>
   </div>
   <p class="sub">Back up now and then and save the file to iCloud Drive › Ideate. A copy there is safe even if the iPad is reset.</p>
-  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.56 web · one view for plan and 3D, drawing on faces, push and pull</span></div></div>`;
+  <div class="sec">About</div><div class="box"><div class="row"><span>Ideate</span><span class="sub">0.9.57 web · one view for plan and 3D, drawing on faces, push and pull</span></div>${OFF.on ? '<div class="row" id="offRow"></div>' : ''}</div>${OFF.on && navigator.standalone === false ? '\n  <p class="sub">To use Ideate with no internet, tap Share › Add to Home Screen, then open it from there once while you are online. It starts with no projects: use Back up here, then Open file there.</p>' : ''}`;
+  offRow();
   $('#holdIn').addEventListener('input', e => { S.hold = +e.target.value; $('#holdV').textContent = S.hold.toFixed(2) + ' s'; saveSettings(); });
   for (const [id, k] of [['#gfIn', 'gf'], ['#tfIn', 'tf']]) $(id).addEventListener('change', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 100) { P[k] = Math.round(v * 100) / 100; if (k === 'tf') P.f2f = P.tf; dirty(); renderSheets(); renderAreas(); need(); if (T) build3D(); } });
   $('#settings').classList.add('open');
@@ -2906,6 +2906,7 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'backup': backupAll(); break;
+    case 'useNew': saveNow().then(offUse); break;
   }
 });
 
@@ -8738,6 +8739,49 @@ async function savePDF() {
   if (n.again) { n.file = null; refreshPDF(); return; }
   // The iPad only opens its share sheet soon after a tap: when making the file took longer, the button asks for one more.
   if (n.file && n === pdfNow) { if (performance.now() - t0 < 900) send(); else { b.textContent = 'Ready, tap to save'; } }
+}
+
+/* ---------- Working offline (the website only; sw.js keeps the files) ----------
+   A new version is fetched in the background. It opens by itself if nothing has been touched yet, otherwise the next time Ideate is opened. */
+const OFF = { on: '%COPY%' === 'site' && 'serviceWorker' in navigator && /\/(index\.html)?$/.test(location.pathname), reg: null, ready: false, fresh: false, failed: false, touched: false, asked: 0 };
+function offRow() {
+  const el = $('#offRow'); if (!el) return;
+  const t = OFF.ready ? 'Ready' : OFF.failed ? (navigator.onLine ? 'Not ready yet' : 'Needs internet once') : 'Getting ready…';
+  el.innerHTML = OFF.fresh ? '<span>A new version is ready</span><button class="pill" data-act="useNew">Update now</button>' : `<span>Works offline</span><span class="sub">${t}</span>`;
+}
+function offCheck() {
+  if (Date.now() - OFF.asked < 60000) return; OFF.asked = Date.now();
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    if (OFF.reg !== reg) { OFF.reg = reg; reg.addEventListener('updatefound', () => offFollow(reg.installing)); if (reg.installing) offFollow(reg.installing); }
+    OFF.ready = !!reg.active; offRow();
+    if (reg.waiting) offFresh();
+    if (reg.active) return reg.update();   // no internet: the version here goes on
+  }).catch(() => { OFF.failed = !OFF.ready; offRow(); });
+}
+function offFollow(w) {
+  if (!w || w.followed) return; w.followed = true; const first = !OFF.reg.active; OFF.failed = false; offRow();
+  w.addEventListener('statechange', () => {
+    if (w.state === 'installed' && !first) offFresh();
+    if (w.state === 'activated' && first) { OFF.ready = true; offRow(); toast('Ideate now works offline'); }
+    if (w.state === 'redundant' && first) { OFF.failed = true; OFF.asked = 0; offRow(); }
+  });
+}
+function offFresh() {
+  if (OFF.fresh) return;
+  if (!OFF.touched) return offUse();
+  OFF.fresh = true; offRow(); toast('A new version is ready for the next time you open Ideate');
+}
+async function offUse() {
+  const w = OFF.reg && OFF.reg.waiting; if (!w) return location.reload();   // another window has already moved to it
+  const asked = OFF.fresh; let done = false;
+  const go = () => { if (done) return; done = true; if (asked || !OFF.touched) location.reload(); else offFresh(); };
+  navigator.serviceWorker.addEventListener('controllerchange', go); w.addEventListener('statechange', () => { if (w.state === 'activated') go(); });
+  w.postMessage('use');
+}
+if (OFF.on) {
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => OFF.touched = true, true);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) offCheck(); }); addEventListener('online', () => { OFF.asked = 0; offCheck(); });
+  offCheck();
 }
 
 /* ---------- Start ---------- */

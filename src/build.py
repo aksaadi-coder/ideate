@@ -1,4 +1,4 @@
-import re, sys, json, base64, os
+import re, sys, json, base64, os, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); os.chdir(HERE)
 sys.path.insert(0, os.path.join(HERE, 'gen') if os.path.isdir(os.path.join(HERE, 'gen')) else '/home/claude/gen')
 # three.js r128 and manifold-3d 3.5.5: from node_modules if installed, else the copies already in the repo root.
@@ -68,11 +68,13 @@ library = 'const LIFE = ' + open('gen/library.json').read() + ';'   # people and
 src = open('app.html').read().replace('/*ICONS*/', icons).replace('/*LIBRARY*/', library)
 
 ati = 'data:image/png;base64,' + base64.b64encode(open('apple-touch-icon.png','rb').read()).decode()
-single = src.replace('%TOUCHICON%', ati).replace('%MANIFEST%\n', '')
+GOOGLE = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+          '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">')
+single = src.replace('%TOUCHICON%', ati).replace('%MANIFEST%\n', '').replace('%FONT%', GOOGLE).replace('%COPY%', 'artifact')
 import os
 os.makedirs('dist/artifact', exist_ok=True); os.makedirs('dist/site', exist_ok=True)
 open('dist/artifact/index.html','w').write(single)
-site = src.replace('%TOUCHICON%', 'apple-touch-icon.png').replace('%MANIFEST%', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">')
+site = src.replace('%TOUCHICON%', 'apple-touch-icon.png').replace('%MANIFEST%', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">').replace('%FONT%', '<style>\n' + open('fonts/inter.css').read() + '</style>').replace('%COPY%', 'site')
 open('dist/site/index.html','w').write(site)
 json.dump({"name":"Ideate","short_name":"Ideate","display":"standalone","orientation":"any","start_url":"./","scope":"./",
   "background_color":"#F6F4EF","theme_color":"#F6F4EF","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]},
@@ -89,3 +91,16 @@ for f in ['pdf.min.js', 'pdf.worker.min.js']:
 # rhino3dm 9.2.0 (openNURBS, MIT licence; the module build, renamed), fetched only when a Rhino file is asked for.
 for f in ['rhino3dm.js', 'rhino3dm.wasm']:
     for d in ['dist/site', 'dist/artifact']: shutil.copy(vendor(f, ''), d + '/' + f)
+# The font, kept with the site so that it is there offline (the artifact still asks Google Fonts for it).
+FONTS = sorted(f for f in os.listdir('fonts') if f.endswith('.woff2'))
+for f in FONTS + ['OFL.txt']: shutil.copy('fonts/' + f, 'dist/site/' + f)
+# sw.js keeps every file of the site on the iPad. A file left out of APP, or whose hash is wrong, breaks opening offline.
+APP = ['index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'three.min.js', 'manifold.js', 'manifold.wasm',
+       'pdf.min.js', 'pdf.worker.min.js', 'rhino3dm.js', 'rhino3dm.wasm'] + FONTS
+files = {f: hashlib.sha256(open('dist/site/' + f, 'rb').read()).hexdigest()[:16] for f in APP}
+open('dist/site/sw.js', 'w').write(open('sw.js').read().replace('{/*FILES*/}', json.dumps(files, indent=1)))
+# --release: the whole site into the repo root, which is what GitHub Pages serves. index.html must never go without sw.js:
+# an iPad that has Ideate stored learns of a new version only from sw.js.
+if '--release' in sys.argv:
+    for f in APP + ['sw.js', 'OFL.txt']: shutil.copy('dist/site/' + f, '../' + f)
+    print('copied to the repo root')
